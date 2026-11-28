@@ -591,8 +591,15 @@ async function start() {
 
   // ----- player preferences (kept between games) -----
   const PREFS_KEY = 'aoc2-prefs';
-  let prefs = { battleReports: true, moveHints: true };
+  let prefs = { battleReports: true, moveHints: 'compass' };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (e) {}
+  if (!['compass', 'letters', 'off'].includes(prefs.moveHints)) prefs.moveHints = 'compass';
+  const HINT_NAMES = { compass: 'a compass in the map corner', letters: 'small letters around the unit', off: 'off' };
+  function cycleHints() {
+    const order = ['compass', 'letters', 'off'];
+    prefs.moveHints = order[(order.indexOf(prefs.moveHints) + 1) % order.length]; ui.hints = prefs.moveHints; savePrefs();
+    setStatus(`Movement key hints: ${HINT_NAMES[prefs.moveHints]}. Press K to switch.`); R.draw();
+  }
   function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {} }
 
   // ----- saving -----
@@ -686,7 +693,7 @@ async function start() {
     else if (k === 'r') order('road');
     else if (k === 's') order('sentry');
     else if (k === 'g') order('goto');
-    else if (k === 'k') { prefs.moveHints = !prefs.moveHints; ui.hints = prefs.moveHints; savePrefs(); setStatus(`Movement key hints ${prefs.moveHints ? 'on' : 'off'} (K).`); R.draw(); }
+    else if (k === 'k') cycleHints();
     else if (k === 'h' && ui.active) order('gotocampus');
     else if (k === 'n') nextUnit(ui.active);
     else if (k === 'c') { const h = ui.active ? ui.active.hex : myCampuses()[0].hex; R.centerOn(...h); }
@@ -709,7 +716,7 @@ async function start() {
     'zoom-in': () => R.zoom(1), 'zoom-out': () => R.zoom(-1),
     center: () => R.centerOn(...(ui.active ? ui.active.hex : myCampuses()[0].hex)),
     grid: () => { R.view.grid = !R.view.grid; R.draw(); },
-    hints: () => { prefs.moveHints = !prefs.moveHints; ui.hints = prefs.moveHints; savePrefs(); setStatus(`Movement key hints ${prefs.moveHints ? 'on' : 'off'} (K).`); R.draw(); },
+    hints: () => cycleHints(),
     battlereports: () => { prefs.battleReports = !prefs.battleReports; savePrefs(); setStatus(`Battle reports ${prefs.battleReports ? 'on: a report pauses the game after every fight' : 'off: results show in the status bar only'}.`); },
     reveal: () => {
       ui.revealAll = !ui.revealAll;
@@ -735,7 +742,7 @@ async function start() {
     help: () => dialog('How to play', `<table>
       <tr><th>Select</th><td>Click a unit or campus. Click a campus again to pick a unit standing in it. Units waiting for orders blink.</td></tr>
       <tr><th>Move</th><td>Click any hex to send the active unit there (right-click to move onto your own campus), use the <kbd>arrow keys</kbd> (Shift + arrows scrolls the map), or the keys: <kbd>W</kbd>/<kbd>E</kbd> up-left/up-right, <kbd>A</kbd>/<kbd>D</kbd> left/right, <kbd>Z</kbd>/<kbd>X</kbd> down-left/down-right.</td></tr>
-      <tr><th>Six directions</th><td>Hexes have six neighbors. With a unit selected, the key for each neighbor shows on the map (<kbd>K</kbd> hides them): <kbd>W</kbd> <kbd>E</kbd> up-left/up-right, <kbd>A</kbd> <kbd>D</kbd> left/right, <kbd>Z</kbd> <kbd>X</kbd> down-left/down-right. Arrow keys work too: press <kbd>↑</kbd>+<kbd>←</kbd> together for up-left, and so on; <kbd>↑</kbd> alone zigzags straight up. The number pad works like Civ II (7 9 4 6 1 3).</td></tr>
+      <tr><th>Six directions</th><td>Hexes have six neighbors. With a unit selected, a small compass in the corner of the map shows the key for each neighbor, red where an enemy is (<kbd>K</kbd> switches to small letters around the unit, or off): <kbd>W</kbd> <kbd>E</kbd> up-left/up-right, <kbd>A</kbd> <kbd>D</kbd> left/right, <kbd>Z</kbd> <kbd>X</kbd> down-left/down-right. Arrow keys work too: press <kbd>↑</kbd>+<kbd>←</kbd> together for up-left, and so on; <kbd>↑</kbd> alone zigzags straight up. The number pad works like Civ II (7 9 4 6 1 3).</td></tr>
       <tr><th>Go To</th><td>Press <kbd>G</kbd> (or Orders → Go to), then click anywhere on the map. A yellow line shows the route and how many turns it takes. The unit walks there by itself over the next turns, rerouting around anything in the way. <kbd>H</kbd> picks one of your campuses from a list. <kbd>Esc</kbd> cancels.</td></tr>
       <tr><th>Orders</th><td><kbd>B</kbd> found campus, <kbd>R</kbd> build road, <kbd>Space</kbd> skip, <kbd>S</kbd> sentry, <kbd>N</kbd> next unit.</td></tr>
       <tr><th>Turn</th><td><kbd>Enter</kbd> ends the turn (two years pass).</td></tr>

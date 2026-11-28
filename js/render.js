@@ -260,25 +260,6 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
         ctx.closePath(); ctx.fillStyle = a.flash ? '#fff7b0' : '#ffb347'; ctx.fill(); ctx.strokeStyle = '#7a2e00'; ctx.lineWidth = 2; ctx.stroke();
       }
     }
-    // movement hints: the key for each of the six neighboring hexes around the active unit
-    if (ui.active && ui.hints && !ui.anim && !ui.gotoMode && hw >= 30) {
-      const [c, r] = ui.active.hex, odd = r % 2;
-      const keys = { W: odd ? [c, r - 1] : [c - 1, r - 1], E: odd ? [c + 1, r - 1] : [c, r - 1], A: [c - 1, r], D: [c + 1, r], Z: odd ? [c, r + 1] : [c - 1, r + 1], X: odd ? [c + 1, r + 1] : [c, r + 1] };
-      const [ux, uy] = toScreen(...world.uv(c, r));
-      ctx.font = `bold ${Math.max(10, Math.round(hw * 0.26))}px Tahoma, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      Object.entries(keys).forEach(([k, h]) => {
-        if (!world.inside(...h)) return;
-        const [x, y] = toScreen(...world.uv(...h));
-        const mx = ux + (x - ux) * 0.62, my = uy + (y - uy) * 0.62, s2 = Math.max(9, hw * 0.2);
-        const enemy = (game.campusAt(...h) && game.campusAt(...h).civ !== ui.active.civ) || state.units.some(o => o.civ !== ui.active.civ && o.hex[0] === h[0] && o.hex[1] === h[1]);
-        const water = world.isWater(...h);
-        ctx.globalAlpha = water ? 0.35 : 0.9;
-        ctx.fillStyle = enemy ? '#c62828' : 'rgba(20,20,20,.75)'; ctx.fillRect(mx - s2, my - s2, s2 * 2, s2 * 2);
-        ctx.strokeStyle = enemy ? '#ffd1d1' : '#ffe9a8'; ctx.lineWidth = 1.5; ctx.strokeRect(mx - s2 + 0.5, my - s2 + 0.5, s2 * 2 - 1, s2 * 2 - 1);
-        ctx.fillStyle = '#fff'; ctx.fillText(k, mx, my + 1);
-        ctx.globalAlpha = 1;
-      });
-    }
     const tNow = performance.now();
     (ui.ghosts || []).forEach(g => {
       const left = (g.until - tNow) / g.ms; if (left <= 0) return;
@@ -303,6 +284,37 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     if (ui.tile) {
       const [cx, cy] = toScreen(...world.uv(...ui.tile));
       hexPath(cx, cy, hw * 0.96); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // movement hints. ui.hints: 'compass' (small rose in the map corner), 'letters' (tiny letters at the unit's hex edges) or 'off'
+    if (ui.active && !ui.anim && !ui.gotoMode && ui.hints && ui.hints !== 'off') {
+      const [c, r] = ui.active.hex, odd = r % 2;
+      const dirs = [['E', odd ? [c + 1, r - 1] : [c, r - 1], -60], ['D', [c + 1, r], 0], ['X', odd ? [c + 1, r + 1] : [c, r + 1], 60],
+        ['Z', odd ? [c, r + 1] : [c - 1, r + 1], 120], ['A', [c - 1, r], 180], ['W', odd ? [c, r - 1] : [c - 1, r - 1], 240]];
+      const kind = h => !world.inside(...h) || world.isWater(...h) ? 'water'
+        : (game.campusAt(...h) && game.campusAt(...h).civ !== ui.active.civ) || state.units.some(o => o.civ !== ui.active.civ && o.hex[0] === h[0] && o.hex[1] === h[1] && fog[h[1]][h[0]] === 2) ? 'enemy' : 'ok';
+      const color = k => k === 'enemy' ? '#ff6b5b' : k === 'water' ? 'rgba(255,255,255,.3)' : '#fff';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (ui.hints === 'letters' && hw >= 30) {
+        const [ux, uy] = toScreen(...world.uv(c, r));
+        ctx.font = `bold ${Math.max(9, Math.round(hw * 0.2))}px Tahoma, sans-serif`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)';
+        dirs.forEach(([k, h, ang]) => {
+          const t = kind(h); if (t === 'water') return;
+          const x = ux + Math.cos(ang * Math.PI / 180) * hw * 0.78, y = uy + Math.sin(ang * Math.PI / 180) * hw * 0.78;
+          ctx.globalAlpha = 0.85; ctx.strokeText(k, x, y); ctx.fillStyle = color(t); ctx.fillText(k, x, y); ctx.globalAlpha = 1;
+        });
+      } else if (ui.hints === 'compass') {
+        const R = 30, cx = 14 + R + 6, cy = view.h - 14 - R - 6;
+        ctx.fillStyle = 'rgba(15,15,15,.62)'; ctx.beginPath(); ctx.arc(cx, cy, R + 12, 0, Math.PI * 2); ctx.fill();
+        // a little hex in the middle
+        ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = (60 * i - 90) * Math.PI / 180; ctx.lineTo(cx + Math.cos(a) * 9, cy + Math.sin(a) * 9); } ctx.closePath();
+        ctx.fillStyle = civColor(ui.active.civ); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.font = 'bold 12px Tahoma, sans-serif';
+        dirs.forEach(([k, h, ang]) => {
+          const t = kind(h), a = ang * Math.PI / 180;
+          ctx.strokeStyle = color(t); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * 11, cy + Math.sin(a) * 11); ctx.lineTo(cx + Math.cos(a) * (R - 9), cy + Math.sin(a) * (R - 9)); ctx.stroke();
+          ctx.fillStyle = color(t); ctx.fillText(k, cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+        });
+      }
     }
     // 7. Go To: preview while choosing, and the destination flag of the active unit
     const pathLine = (from, path, color) => {
