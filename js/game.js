@@ -880,7 +880,11 @@ export function createGame(world, opts = {}) {
       let score;
       if (kind === 'national') {
         const spend = cp.buildings.reduce((a, b) => a + (b.startsWith('w:') ? 0.15 : BUILDINGS[b].upkeep), 0);
-        score = spend / Math.max(1, cp.size) * 150 + (cp.size >= campusCap(cp) && cp.size >= 6 ? 6 : 0) + c.prestige * 0.3 + cp.size * 0.4
+        // endowment per student (game dollars): rich, small systems score high, as in the real rankings' financial-resources measures
+        const sysStudents = state.campuses.filter(x => x.civ === cp.civ).reduce((t, x) => t + x.size * 250, 0) || 1;
+        const perStudent = c.treasury * 1e6 / sysStudents;
+        // prestige has diminishing returns, so a huge reputation can't drown out money per student
+        score = Math.min(40, perStudent / 250) + spend / Math.max(1, cp.size) * 150 + (cp.size >= campusCap(cp) && cp.size >= 6 ? 6 : 0) + 20 * Math.log10(1 + c.prestige / 5) + cp.size * 0.4
           + (cp.buildings.includes('alumnihall') ? 3 : 0) + (cp.buildings.includes('investment') ? 4 : 0) + cp.buildings.filter(b => b.startsWith('w:')).length * 4 + (knows(cp.civ, 'testoptional') ? 3 : 0);
       } else {
         const fac = state.units.filter(u => u.civ === cp.civ && u.type === 'faculty' && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1]).length;

@@ -24,7 +24,7 @@ const CONCEPTS = `<table>
   <tr><th>Fictional colleges</th><td>Some Independent Colleges are famous fakes from movies, TV and books: ${MEDIA_COLLEGES.map(m => m[0] + (m[1] ? ` (${m[1]})` : '')).join('; ')}.</td></tr>
   <tr><th>Governance</th><td>Founder-for-Life, Board of Trustees, Shared Governance (with a Faculty Senate that can veto) and, from 1982, Private Equity. Switching brings an Interim President.</td></tr>
   <tr><th>Unrest and Homecoming</th><td>Civ II's happiness. Campuses bigger than their "content" level protest and stop working. Financial Aid, Rec Centers, Cultural Centers and Prestige keep students content; generous aid at a happy campus brings Homecoming Week.</td></tr>
-  <tr><th>Rankings</th><td>The American Bulletin & National Report Ranking (from 1984) and the Opportune British World University Rankings (from 2006). Report honestly, fudge the data, or boycott.</td></tr>
+  <tr><th>Rankings</th><td>The American Bulletin & National Report Ranking (from 1984) and the Opportune British World University Rankings (from 2006). Report honestly, fudge the data, or boycott. The national ranking rewards endowment per student, so small, rich systems do well.</td></tr>
   <tr><th>Student Debt</th><td>Civ II's pollution. High tuition across the country fills the national debt meter; at 500 a Debt Crisis cuts tuition revenue for everyone.</td></tr>
   <tr><th>Sources</th><td>Each entry will cite the real history it parodies. (Coming soon.)</td></tr></table>`;
 const money = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(1) + 'M';

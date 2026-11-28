@@ -24,7 +24,7 @@ export const TECHS = [
   { id: 'intlagents', name: 'International Recruitment Agents', year: 2000, cost: 50, req: [], text: 'Full-pay students from abroad. Unlocks the International Student Center.' },
   { id: 'opm', name: 'Online Program Managers', year: 2000, cost: 50, req: [], text: 'Outsourced online degrees; split the revenue. Unlocks the Online Division.' },
   { id: 'moocs', name: 'MOOCs', year: 2000, cost: 55, req: [], text: 'Massive open online courses. Hyped for two turns: +3 Prestige, then nothing. (A trap.)' },
-  { id: 'endowment', name: 'The Endowment Model', year: 2000, cost: 60, req: ['alumni'], text: 'Invest the endowment in stocks instead of bonds: full market returns, good years and bad. Unlocks the Investment Office and the $50 Billion Endowment.' },
+  { id: 'endowment', name: 'The Endowment Model', year: 1982, cost: 40, req: ['alumni'], text: 'Invest the endowment like Yale in the mid-1980s: stocks and alternatives instead of bonds. Full market returns, good years and bad. Unlocks the Investment Office and the $50 Billion Endowment.' },
   { id: 'testoptional', name: 'Test-Optional', year: 2000, cost: 45, req: [], text: 'More applicants, a lower acceptance rate. +2 Prestige every turn.' },
   // COVID Era
   { id: 'hyflex', name: 'HyFlex', year: 2020, cost: 70, req: ['opm'], text: 'Teach in person and online at once, badly. Unlocks the Zoom Studio.' },
