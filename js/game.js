@@ -1034,7 +1034,7 @@ export function createGame(world, opts = {}) {
     CIVS.uc.name = civNameIn('uc', state.year);
     const stage = stageOf(P0, state.year, state.civs[P0].techs), civNow = civNameIn(P0, state.year);
     if (stage !== prevStage) events.push({ title: 'Now known as…', text: `<p>Your campuses are now <b>${stage === 'UC' ? 'UC campuses' : stage === 'Cal State' ? 'Cal State campuses' : stage + 's'}</b>. ${STAGE_NOTES[P0 + ':' + stage] || ''}</p>` });
-    if (civNow !== prevCivName) events.push({ title: 'A new name for the system', text: `<p>Your civ is now <b>${civNow}</b>. ${STAGE_NOTES[P0 + ':civ:' + civNow] || ''}</p>` });
+    if (civNow !== prevCivName) events.push({ title: 'A new name for the system', text: `<p>Your university system is now <b>${civNow}</b>. ${STAGE_NOTES[P0 + ':civ:' + civNow] || ''}</p>` });
     if (state.year >= 1956 && !state.seenEvents.includes('interstates')) {
       state.seenEvents.push('interstates');
       events.push({ title: 'The Interstates arrive', text: '<p>The 1956 Highway Act lays down the Interstate system. Units move fast along it, and the Parking Structure is now possible.</p><p>The GI Bill wave has also crested: suburbs and cities no longer give its bonus to Students.</p>' });
@@ -1059,7 +1059,7 @@ export function createGame(world, opts = {}) {
     once('varsityblues', 2019, () => { state.civs.ivy.prestige = Math.max(0, state.civs.ivy.prestige - 6); return { title: 'Varsity Blues', text: '<p>An admissions bribery scandal breaks. Rich parents faked athletic records to buy their kids in. The <b>Ivy League loses 6 Prestige</b>.</p>' }; });
     once('covid', 2020, () => { let hit = 0; state.campuses.forEach(c => { if (!c.buildings.includes('zoom') && !c.buildings.includes('online') && c.size > 3) { c.size--; hit++; } }); return { title: 'COVID-19', text: `<p>Campuses close overnight. Every campus above size 3 without an Online Division or Zoom Studio <b>loses 1 size</b> (${hit} campuses hit).</p>` }; });
     once('relief', 2022, () => { Object.values(state.civs).forEach(c => { c.treasury += 1; }); return { title: 'Federal Relief Funds', text: '<p>Washington sends emergency money: <b>+$1.0M</b> to everyone.</p>' }; });
-    once('aicred', 2026, () => { let n = 0; state.campuses.filter(c => c.buildings.includes('online') && c.size >= 10).forEach(c => { state.civs[c.civ].prestige = Math.max(0, state.civs[c.civ].prestige - 3); n++; }); return { title: 'The AI Credibility Crisis', text: `<p>Employers start assuming online coursework was written by AI. Every big campus leaning on an Online Division costs its civ <b>3 Prestige</b> (${n} hit). Physical campuses look better than ever.</p>` }; });
+    once('aicred', 2026, () => { let n = 0; state.campuses.filter(c => c.buildings.includes('online') && c.size >= 10).forEach(c => { state.civs[c.civ].prestige = Math.max(0, state.civs[c.civ].prestige - 3); n++; }); return { title: 'The AI Credibility Crisis', text: `<p>Employers start assuming online coursework was written by AI. Every big campus leaning on an Online Division costs its system <b>3 Prestige</b> (${n} hit). Physical campuses look better than ever.</p>` }; });
     once('cliff', 2026, () => { state.flags.cliff = true; return { title: 'The Enrollment Cliff', text: '<p>Fewer babies were born after 2008, and now there are fewer high school graduates. Suburbs and cities in the <b>Northeast and Midwest give 1 fewer Student</b> from now on. Mergers are cheaper than ever.</p>' }; });
     // victory and defeat (the player)
     const P = state.player, total = state.campuses.reduce((a, c) => a + c.size, 0), mineSize = state.campuses.filter(c => c.civ === P).reduce((a, c) => a + c.size, 0);
@@ -1110,7 +1110,7 @@ export function createGame(world, opts = {}) {
       cp.guardCap = guards;
       for (let i = 0; i < guards; i++) addUnit('ivyplus', 'faculty', [...hex]).sentry = true;
       if (state.fog[hex[1]][hex[0]] === 0) state.fog[hex[1]][hex[0]] = 1;
-      events.push({ title: `${name} opens`, text: `<p>A new elite rival appears: <b>${name}</b>, an <b>Ivy Plus</b> campus. It starts at size ${cp.size} with a Library, Alumni Hall and Science Building, guarded by ${guards} Tenured Faculty.</p><p>It belongs to no one. Take it over and your civ gains <b>+6 Prestige</b>. The Ivy League will be trying too.</p>` });
+      events.push({ title: `${name} opens`, text: `<p>A new elite rival appears: <b>${name}</b>, an <b>Ivy Plus</b> campus. It starts at size ${cp.size} with a Library, Alumni Hall and Science Building, guarded by ${guards} Tenured Faculty.</p><p>It belongs to no one. Take it over and your university system gains <b>+6 Prestige</b>. The Ivy League will be trying too.</p>` });
     });
   }
 

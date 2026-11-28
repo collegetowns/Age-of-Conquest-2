@@ -17,8 +17,8 @@ const CONCEPTS = `<table>
   <tr><th>Conquest</th><td>Attack like Civ II, or poach students until a campus is Distressed, then choose a Merger, a Teach-Out or letting it close. American higher ed has been consolidating this way since the 2010s.</td></tr>
   <tr><th>Ivy Plus</th><td>Elite independents that appear one per era: Midway University (1966), Leland Junior University (1982), Tobacco Road University (2000) and Hedge Hall University (2020). Each opens big, well built and guarded by Tenured Faculty. Take one over for +6 Prestige, before the Ivy League does.</td></tr>
   <tr><th>Battle</th><td>Odds are attack ÷ (attack + defense). Campuses give defenders +50%, standing guard +25%, hills +25%. Every fight leaves the whole garrison Shaken: −1 defense each for the rest of the turn, so attack in waves. Attackers: Transfer Recruiting Team (1960), Merger Task Force (1982), Private Equity Firm (2000).</td></tr>
-  <tr><th>Civs</th><td>Eight playable types of college, each with two exclusive techs and its own naming arc: Directional Us (Become a "University", Regional Consolidation), Ivy League (Legacy Admissions, Early Decision), Community Colleges (Workforce Contracts, Dual Enrollment), Football Factory (Conference Realignment, Stadium Bubble), UC System (Unified System, Transfer Guarantee), Land-Grant Flagships (Flagship Designation, Extension Offices), Catholic Colleges (Jesuit Network, Sister School Merger) and HBCUs (Title III Funding, Mega-Donor Wave). UC and Land-Grant share National Lab and Out-of-State Raiding. Catholics can Establish a Football Program (no more size cap) or Quietly Drop the Denomination.</td></tr>
-  <tr><th>Starting eras</th><td>Start in 1946 for the full game, or in a later era for a shorter one. History plays out to your start year with the AI running your civ, so you inherit a grown system, and the map is already known.</td></tr>
+  <tr><th>University systems</th><td>Eight playable types of college, each with two exclusive techs and its own naming arc: Directional Us (Become a "University", Regional Consolidation), Ivy League (Legacy Admissions, Early Decision), Community Colleges (Workforce Contracts, Dual Enrollment), Football Factory (Conference Realignment, Stadium Bubble), UC System (Unified System, Transfer Guarantee), Land-Grant Flagships (Flagship Designation, Extension Offices), Catholic Colleges (Jesuit Network, Sister School Merger) and HBCUs (Title III Funding, Mega-Donor Wave). UC and Land-Grant share National Lab and Out-of-State Raiding. Catholics can Establish a Football Program (no more size cap) or Quietly Drop the Denomination.</td></tr>
+  <tr><th>Starting eras</th><td>Start in 1946 for the full game, or in a later era for a shorter one. History plays out to your start year with the AI running your system, so you inherit a grown system, and the map is already known.</td></tr>
   <tr><th>Difficulty</th><td>Six levels on the faculty ladder, like Civ II's Chieftain to Deity: ${LEVEL_ORDER.map(id => LEVELS[id].name).join(', ')}. Easier levels make the AI build and research slower, hold off its attacks, give you a bigger start and happier students, and soften ranking and debt penalties.</td></tr>
   <tr><th>Fictional colleges</th><td>Some Independent Colleges are famous fakes from movies, TV and books: ${MEDIA_COLLEGES.map(m => m[0] + (m[1] ? ` (${m[1]})` : '')).join('; ')}.</td></tr>
   <tr><th>Governance</th><td>Founder-for-Life, Board of Trustees, Shared Governance (with a Faculty Senate that can veto) and, from 1982, Private Equity. Switching brings an Interim President.</td></tr>
@@ -80,7 +80,7 @@ async function start() {
     const eraRows = START_ERAS.map(([y, n, about]) => `<label class="radio level-row compact" title="${esc(about)}"><input type="radio" name="era" value="${y}" ${y === pick.startYear ? 'checked' : ''}> <b>${y} · ${esc(n)}</b> <span class="small muted">${esc(about.split('. ').pop())}</span></label>`).join('');
     const lvlRows = LEVEL_ORDER.map(id => { const l = LEVELS[id]; return `<label class="radio level-row compact" title="${esc(l.about)}"><input type="radio" name="lvl" value="${id}" ${id === pick.level ? 'checked' : ''}> <b>${esc(l.name)}</b> <span class="small muted">${esc(l.about.split('.')[0])}</span></label>`; }).join('');
     showEvents([{ title: 'New game: Higher Ed: Age of Conquest II', wide: true,
-      text: `<div class="newgame"><div><h4>1. Your civ</h4><div class="level-list">${civRows}</div></div>
+      text: `<div class="newgame"><div><h4>1. Your university system</h4><div class="level-list">${civRows}</div></div>
         <div><h4>2. Starting era</h4><div class="level-list">${eraRows}</div><h4>3. Difficulty</h4><div class="level-list">${lvlRows}</div></div></div>
         <p class="small muted">Adjunct and a later era make a good one-class-period game. Every game ends in ${END_YEAR}.</p>`,
       onOpen: el => {
@@ -270,7 +270,61 @@ async function start() {
       if (world.distHex(u.hex, target) <= 1.05) {
         const chk = game.canAttack(u, target);
         if (!chk.ok) { setStatus(chk.why); return; }
-        const res = game.attack(u, target);
+        if (ui.busy) return;
+        animateAttack(u, target, () => game.attack(u, target), res => attackDone(u, target, res));
+        return;
+      }
+      // not adjacent yet: walk to the nearest open hex beside the target
+      const spot = world.neighbors(...target).filter(h => game.passable(u, ...h)).sort((a, b) => world.distHex(a, u.hex) - world.distHex(b, u.hex))[0];
+      if (!spot) { setStatus('No open hex next to that target.'); return; }
+      target = spot;
+    }
+    walkTo(u, target);
+  }
+
+  // Civ II-style attack: lunge toward the target, resolve the fight on impact, the loser blinks out, the winner bounces back.
+  function animateAttack(u, target, resolve, done) {
+    ui.busy = true;
+    const foes = game.enemyUnitsAt(u.civ, ...target);
+    const def = foes.slice().sort((a, b) => game.defenseOf(b) - game.defenseOf(a))[0];
+    const defInfo = def && { id: def.id, type: def.type, civ: def.civ };
+    const OUT = 200, BACK = 220, HOLD = 160;
+    ui.anim = { id: u.id, type: u.type, civ: u.civ, from: [...u.hex], to: [...target], k: 0, shake: false };
+    const t0 = performance.now();
+    let res = null, tHit = 0;
+    const step = now => {
+      const t = now - t0;
+      if (!res) {
+        ui.anim.k = Math.min(1, t / OUT) * 0.62;
+        if (t >= OUT) {
+          res = resolve(); tHit = now; ui.anim.shake = true;
+          const alive = id => game.state.units.some(x => x.id === id);
+          const ms = 900, until = performance.now() + ms;
+          ui.ghosts = (ui.ghosts || []).filter(g => g.until > performance.now());
+          if (defInfo && !alive(defInfo.id)) ui.ghosts.push({ type: defInfo.type, civ: defInfo.civ, hex: [...target], ms, until });
+          if (!alive(u.id)) { // the attacker fell: it fades where it struck
+            const [x0, y0] = R.toScreenHex(ui.anim.from), [x1, y1] = R.toScreenHex(target);
+            ui.ghosts.push({ type: u.type, civ: u.civ, at: [x0 + (x1 - x0) * 0.62, y0 + (y1 - y0) * 0.62], ms, until });
+            ui.anim = null;
+          } else if (u.hex[0] === target[0] && u.hex[1] === target[1]) ui.anim = null; // it marched in and took the campus
+        }
+      } else if (ui.anim) {
+        const tb = now - tHit;
+        if (tb > HOLD) ui.anim.shake = false;
+        ui.anim.k = 0.62 * Math.max(0, 1 - Math.max(0, tb - HOLD) / BACK);
+        if (tb >= HOLD + BACK) ui.anim = null;
+      }
+      R.draw();
+      const ghosts = (ui.ghosts || []).some(g => g.until > performance.now());
+      if (!res || ui.anim) requestAnimationFrame(step);
+      else { ui.busy = false; done(res); if (ghosts) { const tick = () => { R.draw(); if ((ui.ghosts || []).some(g => g.until > performance.now())) requestAnimationFrame(tick); }; requestAnimationFrame(tick); } }
+    };
+    requestAnimationFrame(step);
+  }
+
+  function attackDone(u, target, res) {
+    {
+      {
         refreshStatus(); save();
         combatFx(target, res.title === 'Hostile takeover' ? 'Taken over!' : res.title === 'Vetoed' ? 'Vetoed' : res.won ? 'Victory!' : 'Defeat', res.won ? '#7CFC8A' : '#ff6b5b');
         // Only a change of hands (or a Senate veto) gets a popup; ordinary fights report in the status bar.
@@ -282,13 +336,11 @@ async function start() {
         const next = game.state.units.find(x => x.civ === u.civ && x !== u && x.moves > 0 && !x.task && unitDef(x.type).attack >= 1 && world.distHex(x.hex, target) <= 1.05);
         if (next && ((game.campusAt(...target)?.civ ?? u.civ) !== u.civ || game.enemyUnitsAt(u.civ, ...target).length)) { ui.active = next; next.sentry = false; save(); renderSelection(); R.draw(); return; }
         R.draw(); afterAction();
-        return;
       }
-      // not adjacent yet: walk to the nearest open hex beside the target
-      const spot = world.neighbors(...target).filter(h => game.passable(u, ...h)).sort((a, b) => world.distHex(a, u.hex) - world.distHex(b, u.hex))[0];
-      if (!spot) { setStatus('No open hex next to that target.'); return; }
-      target = spot;
     }
+  }
+
+  function walkTo(u, target) {
     const path = game.findPath(u, target);
     if (!path) { setStatus("Can't get there. Units can't cross water, and rival campuses block the way."); return; }
     u.path = path; u.sentry = false;
@@ -361,7 +413,7 @@ async function start() {
   }
   function reportTable() {
     const rows = game.fiscalReport();
-    return `<table><tr><th>Civ</th><th>Campuses</th><th>Students</th><th>Prestige</th><th>Treasury</th><th>Score</th></tr>${rows.map(r => `<tr${r.id === game.state.player ? ' class="me"' : ''}><td>${esc(r.name)}</td><td>${r.campuses}</td><td>${r.enrollment.toLocaleString()}</td><td>${r.prestige}</td><td>$${r.treasury.toFixed(1)}M</td><td><b>${r.score}</b></td></tr>`).join('')}</table>`;
+    return `<table><tr><th>System</th><th>Campuses</th><th>Students</th><th>Prestige</th><th>Treasury</th><th>Score</th></tr>${rows.map(r => `<tr${r.id === game.state.player ? ' class="me"' : ''}><td>${esc(r.name)}</td><td>${r.campuses}</td><td>${r.enrollment.toLocaleString()}</td><td>${r.prestige}</td><td>$${r.treasury.toFixed(1)}M</td><td><b>${r.score}</b></td></tr>`).join('')}</table>`;
   }
   function endScreen() {
     const o = game.state.over; if (!o) return;
@@ -374,7 +426,7 @@ async function start() {
   const RANK_NAMES = { national: 'American Bulletin & National Report Ranking', global: 'Opportune British World University Rankings' };
   function rankTable(top) {
     if (!top.length) return '<p class="muted">No issue published yet.</p>';
-    return `<table><tr><th>#</th><th>Campus</th><th>Civ</th><th>Score</th></tr>${top.map((r, i) => `<tr${r.civ === game.state.player ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(CIVS[r.civ].name)}</td><td>${r.score}</td></tr>`).join('')}</table>`;
+    return `<table><tr><th>#</th><th>Campus</th><th>System</th><th>Score</th></tr>${top.map((r, i) => `<tr${r.civ === game.state.player ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(CIVS[r.civ].name)}</td><td>${r.score}</td></tr>`).join('')}</table>`;
   }
   function rankingEvent(e) {
     const mine = e.top.findIndex(r => r.civ === game.state.player);
@@ -540,7 +592,7 @@ async function start() {
     drag = null; canvas.classList.remove('dragging');
   });
   function clickHex(hex, forceMove) {
-    if (!hex) return;
+    if (!hex || ui.busy) return;
     if (ui.gotoMode) { doGoto(hex); return; }
     const [c, r] = hex;
     const mine = game.unitsAt(c, r).filter(u => u.civ === game.state.player);
@@ -566,6 +618,7 @@ async function start() {
   minimap.addEventListener('click', e => { const rect = minimap.getBoundingClientRect(); R.minimapJump((e.clientX - rect.left) * minimap.width / rect.width, (e.clientY - rect.top) * minimap.height / rect.height); });
   window.addEventListener('keydown', e => {
     if (e.target.closest('input, textarea, select')) return;
+    if (ui.busy) { e.preventDefault(); return; } // an attack animation is playing
     if (ui.queue.length) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); layer.querySelector('.dbtns [data-i]')?.click(); } return; }
     if (cs) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); closeCampus(); } return; }
     if (e.key === 'Enter' && ui.campus && ui.campus.civ === game.state.player && !ui.active) { e.preventDefault(); openCampus(ui.campus); return; }

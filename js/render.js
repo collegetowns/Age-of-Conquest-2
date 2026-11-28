@@ -213,7 +213,7 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     }
     // 4c. units (top unit per hex drawn on a civ-colored shield)
     const stacks = new Map();
-    state.units.forEach(u => { const k = u.hex.join(','); if (!stacks.has(k)) stacks.set(k, []); stacks.get(k).push(u); });
+    state.units.forEach(u => { if (ui.anim && u.id === ui.anim.id) return; const k = u.hex.join(','); if (!stacks.has(k)) stacks.set(k, []); stacks.get(k).push(u); });
     stacks.forEach(list => {
       const [c, r] = list[0].hex;
       const mine = list[0].civ === state.player;
@@ -221,7 +221,8 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       if (r < r0 - 1 || r > r1 + 1 || c < c0 - 1 || c > c1 + 1) return;
       const top = list.find(u => ui.active && u.id === ui.active.id) || list[list.length - 1];
       if (ui.active && top.id === ui.active.id && ui.blink) return;
-      const [cx0, cy0] = toScreen(...world.uv(c, r));
+      let [cx0, cy0] = toScreen(...world.uv(c, r));
+      if (ui.anim && ui.anim.shake && ui.anim.to[0] === c && ui.anim.to[1] === r) { cx0 += Math.sin(performance.now() / 18) * hw * 0.08; } // defender rattles on impact
       const onCampus = !!game.campusAt(c, r);
       const sc = hw >= 56 ? 3 : hw >= 30 ? 2 : 1;
       const img = sprites.outlined(UNIT_SPRITE[top.type], civColor(top.civ));
@@ -237,6 +238,28 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
         ctx.fillStyle = tag.startsWith('+') ? '#fff' : civColor(top.civ); ctx.fillRect(bx, by, bs, bs); ctx.strokeStyle = tag.startsWith('+') ? '#000' : '#fff'; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, bs - 1, bs - 1);
         ctx.fillStyle = tag.startsWith('+') ? '#000' : '#fff'; ctx.font = `bold ${Math.round(bs * 0.7)}px Tahoma, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tag, bx + bs / 2, by + bs / 2 + 1);
       }
+    });
+    // attack animation: the attacker lunges at the target and bounces back; losers fade out as ghosts
+    const unitAt = (type, civ, x, y, alpha) => {
+      const sc = hw >= 56 ? 3 : hw >= 30 ? 2 : 1;
+      const img = sprites.outlined(UNIT_SPRITE[type] || 'adjuncts', civColor(civ));
+      const w = img.width * sc, h = img.height * sc, fy = y + hw * 0.3;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, fy - sc, w * 0.32, Math.max(2, sc * 1.6), 0, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(img, Math.round(x - w / 2), Math.round(fy - h + 3 * sc), w, h);
+      ctx.globalAlpha = 1;
+    };
+    if (ui.anim) {
+      const a = ui.anim, [x0, y0] = toScreen(...world.uv(...a.from)), [x1, y1] = toScreen(...world.uv(...a.to));
+      unitAt(a.type, a.civ, x0 + (x1 - x0) * a.k, y0 + (y1 - y0) * a.k, 1);
+    }
+    const tNow = performance.now();
+    (ui.ghosts || []).forEach(g => {
+      const left = (g.until - tNow) / g.ms; if (left <= 0) return;
+      const [gx, gy] = g.at || toScreen(...world.uv(...g.hex));
+      // blink out like Civ II: flicker, then fade
+      if (left > 0.5 && Math.floor(tNow / 70) % 2) return;
+      unitAt(g.type, g.civ, gx, gy - (1 - left) * hw * 0.3, Math.min(1, left * 1.6));
     });
     // goto path for the active unit
     if (ui.active && ui.active.path) {
@@ -311,5 +334,6 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
   function pan(dx, dy) { view.camX += dx; view.camY += dy; clamp(); draw(); }
 
   const isOnScreen = (c, r) => { const [x, y] = toScreen(...world.uv(c, r)); return x > view.hw && y > view.hw && x < view.w - view.hw && y < view.h - view.hw; };
-  return { view, resize, draw, pan, zoom, centerOn, screenToHex, minimapJump, isOnScreen };
+  const toScreenHex = h => toScreen(...world.uv(...h));
+  return { view, resize, draw, pan, zoom, centerOn, screenToHex, minimapJump, isOnScreen, toScreenHex };
 }

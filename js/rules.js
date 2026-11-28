@@ -75,7 +75,7 @@ export const BUILDINGS = {
   brandoffice: { name: 'Branding Office', cost: 40, upkeep: 0.05, tech: 'branding', effects: { prestige: 1 }, about: '+1 Prestige every turn.' },
   intlcenter: { name: 'International Student Center', cost: 70, upkeep: 0.04, tech: 'intlagents', effects: { s: 2, d: 2 }, about: 'Full-pay students from abroad. +2 Students and +2 Donations.' },
   online: { name: 'Online Division', cost: 70, upkeep: 0.05, tech: 'opm', effects: { s: 4 }, about: 'Students from anywhere. +4 Students.' },
-  investment: { name: 'Investment Office', cost: 80, upkeep: 0.05, tech: 'endowment', effects: { interest: 0.03 }, about: 'Your treasury earns 3% a turn (once per civ).' },
+  investment: { name: 'Investment Office', cost: 80, upkeep: 0.05, tech: 'endowment', effects: { interest: 0.03 }, about: 'Your treasury earns 3% a turn (once per system).' },
   zoom: { name: 'Zoom Studio', cost: 60, upkeep: 0.03, tech: 'hyflex', effects: { s: 2 }, about: '+2 Students.' }
 };
 
