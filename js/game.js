@@ -120,6 +120,7 @@ export const BARB = { name: 'Barbarians', color: '#5f5e5a' };
 export const BARB_UNITS = {
   // (the id stays 'vocational' so older saved games still load)
   vocational: { name: 'Diploma Mill', moves: 1, vision: 1, attack: 2, defense: 1, sprite: 'diplomamill', about: 'Degrees for a fee, no classes required. They lure students away, then vanish after a few turns.' },
+  mooc: { name: 'MOOC', moves: 2, vision: 1, attack: 1, defense: 1, sprite: 'mooc', about: 'Massive open online courses: free, hyped, everywhere at once in 2012. Each one skims a few students from the nearest campus, then the whole wave fizzles out.' },
   bootcamp: { name: 'Coding Bootcamp', moves: 2, vision: 1, attack: 3, defense: 1, sprite: 'bootcamp', about: 'Twelve weeks to a tech job, supposedly. From 2012 they raid campuses near cities, then fizzle out.' },
   canadian: { name: 'Canadian Recruiters', moves: 2, vision: 1, attack: 3, defense: 1, sprite: 'canadian', about: 'Cheap tuition from across the border. They leave after a few turns.' }
 };
@@ -828,6 +829,22 @@ export function createGame(world, opts = {}) {
   }
   function attack(u, target, rand = Math.random) {
     const chk = canAttack(u, target); if (!chk.ok) return chk;
+    const res = attackCore(u, target, rand);
+    return res;
+  }
+  // Fights against the player during the end of turn are logged so the interface can replay them.
+  function attackCore(u, target, rand) {
+    const from = [...u.hex];
+    const preCp = campusAt(...target), preOwner = preCp && preCp.civ;
+    const preFoes = enemyUnitsAt(u.civ, ...target), preDef = preFoes.slice().sort((a, b) => defenseOf(b) - defenseOf(a))[0];
+    const r = attackInner(u, target, rand);
+    if (r && r.ok && u.civ !== state.player && (preOwner === state.player || (preDef && preDef.civ === state.player))) {
+      state.battleLog = state.battleLog || [];
+      state.battleLog.push({ uid: u.id, type: u.type, civ: u.civ, from, to: [...target], defType: preDef && preDef.type, defCiv: preDef && preDef.civ, defId: preDef && preDef.id, attackerWon: !!r.won, takeover: r.title === 'Hostile takeover', raided: r.title === 'Raided', campus: preCp ? preCp.name : null });
+    }
+    return r;
+  }
+  function attackInner(u, target, rand) {
     const cp = campusAt(...target), foes = enemyUnitsAt(u.civ, ...target);
     const att = unitDef(u.type), who = u.civ === 'barb' ? 'Barbarians' : CIVS[u.civ].name;
     u.moves = 0; u.path = null;
@@ -880,6 +897,13 @@ export function createGame(world, opts = {}) {
       if (world.distHex(target.hex, u.hex) > 1.05) {
         const spot = world.neighbors(...target.hex).filter(h => passable(u, ...h)).sort((a, b) => world.distHex(a, u.hex) - world.distHex(b, u.hex))[0];
         if (spot) { u.path = findPath(u, spot); advance(u); }
+      }
+      if (u.type === 'mooc') { // MOOCs never fight: they skim a little growth from the nearest campus
+        if (world.distHex(target.hex, u.hex) <= 1.05 && u.moves > 0) {
+          target.growth -= 3; u.moves = 0;
+          if (target.civ === state.player && notes && !target._moocNote) { target._moocNote = state.turn; notes.push(`MOOCs are skimming students from ${target.name} (−3 growth). The hype will pass.`); }
+        }
+        return;
       }
       if (world.distHex(target.hex, u.hex) <= 1.05 && u.moves > 0) {
         const res = attack(u, target.hex);
@@ -1052,6 +1076,7 @@ export function createGame(world, opts = {}) {
   }
 
   function endTurn() {
+    state.battleLog = [];
     const notes = [], events = [];
     distressed = [];
     Object.keys(state.civs).forEach(id => { if (state.civs[id].ai && civAlive(id)) runAI(api, id, notes); });
@@ -1113,7 +1138,7 @@ export function createGame(world, opts = {}) {
     renameAll();
     updateFog();
     state.campuses.filter(c => c.civ === state.player).forEach(cp => {
-      const near = state.units.filter(u => u.civ !== state.player && unitDef(u.type).attack >= 1 && u.type !== 'committee' && world.distHex(u.hex, cp.hex) <= L().warn && state.fog[u.hex[1]][u.hex[0]] === 2);
+      const near = state.units.filter(u => u.civ !== state.player && u.civ !== 'ivyplus' && unitDef(u.type).attack >= 1 && !['committee', 'mooc'].includes(u.type) && world.distHex(u.hex, cp.hex) <= L().warn && state.fog[u.hex[1]][u.hex[0]] === 2);
       if (near.length) {
         const def = state.units.filter(u => u.civ === state.player && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1] && ['adjuncts', 'faculty'].includes(u.type)).length;
         const who = [...new Set(near.map(u => `${u.civ === 'barb' ? '' : CIVS[u.civ].name + ' '}${unitDef(u.type).name}`))].join(', ');
@@ -1150,6 +1175,15 @@ export function createGame(world, opts = {}) {
     once('recession', 2008, () => { state.campuses.filter(c => c.civ === 'cc').forEach(c => { c.growth += 10; }); return { title: 'The 2008 Recession', text: '<p>Markets crash and states cut budgets. Invested endowments lose about <b>22%</b> this turn, and those with an Investment Office lose more. Laid-off workers flood Community Colleges.</p>' }; });
     once('bear7374', 1972, () => ({ title: 'The 1973–74 Bear Market', text: '<p>Oil shocks and inflation send stocks down. Endowments lose money this turn. Yours is mostly in bonds and savings unless you know the Endowment Model, so the hit is small.</p>' }));
     once('dotcom', 2000, () => ({ title: 'The Dot-Com Crash', text: '<p>Tech stocks collapse. Invested endowments lose money for two turns.</p>' }));
+    once('moocwave', 2012, () => {
+      let n = 0;
+      state.campuses.filter(c => c.civ !== 'ivyplus').forEach((cp, i) => {
+        if (n >= 24 || (i * 7 + state.turn) % 3 === 2) return;
+        const spot = ringHexes(cp.hex, 3).filter(h => world.distHex(h, cp.hex) >= 2 && passable({ civ: 'barb' }, ...h) && !unitsAt(...h).length)[(i * 5) % 7];
+        if (spot) { const u = addUnit('barb', 'mooc', spot); u.ttl = 2; n++; }
+      });
+      return { title: 'The Year of the MOOC', text: `<p>Massive open online courses launch everywhere at once, free to anyone, and the press declares the end of the campus. <b>${n} MOOCs</b> appear across the map. Each one skims a few students from the nearest campus.</p><p>Completion rates turn out to be tiny. In two turns the whole wave fizzles out.</p>` };
+    });
     once('boom2021', 2020, () => ({ title: 'The Endowment Boom', text: '<p>Markets surge after the pandemic shock and invested endowments post record gains this turn, especially those with an Investment Office in private equity and venture capital.</p>' }));
     once('endowtax1', ENDOW_TAX.start, () => {
       const hit = PRIVATE_SYSTEMS.filter(id => state.civs[id] && endowmentTaxRate(id) > 0).map(id => CIVS[id].name);

@@ -20,7 +20,7 @@ const CONCEPTS = `<table>
   <tr><th>Conquest</th><td>Attack like Civ II, or poach students until a campus is Distressed, then choose a Merger, a Teach-Out or letting it close. American higher ed has been consolidating this way since the 2010s.</td></tr>
   <tr><th>Ivy Plus</th><td>Elite independents that appear one per era: Midway University (1966), Leland Junior University (1982), Tobacco Road University (2000) and Hedge Hall University (2020). Each opens big, well built and guarded by Tenured Faculty. Take one over for +6 Prestige, before the Ivy League does.</td></tr>
   <tr><th>Battle</th><td>Odds are attack ÷ (attack + defense). Campuses give defenders +50%, standing guard +25%, hills +25%. Every fight leaves the whole garrison Shaken: −1 defense each for the rest of the turn, so attack in waves. Attackers: Transfer Recruiting Team (1960), Merger Task Force (1982), Private Equity Firm (2000).</td></tr>
-  <tr><th>Raiders</th><td>Civ II's barbarians. <b>Diploma Mills</b> (from 1966) sell degrees with no classes and lure students away; <b>Coding Bootcamps</b> (from 2012) raid campuses near cities with promises of twelve-week tech jobs; <b>Canadian Recruiters</b> cross the border with cheap tuition once international recruiting opens. All of them leave after a few turns. Keep defenders on your campuses.</td></tr>
+  <tr><th>Raiders</th><td>Civ II's barbarians. <b>Diploma Mills</b> (from 1966) sell degrees with no classes and lure students away; <b>Coding Bootcamps</b> (from 2012) raid campuses near cities with promises of twelve-week tech jobs; in 2012 a <b>MOOC Wave</b> sweeps the whole map for two turns, skimming a few students everywhere; <b>Canadian Recruiters</b> cross the border with cheap tuition once international recruiting opens. All of them leave after a few turns. Keep defenders on your campuses.</td></tr>
   <tr><th>The articles</th><td>The game is a companion to Ryan M. Allen's "US Higher Ed is in the Age of Conquest" (College Towns, 2025) and "Welcome to Academe's Age of Cutthroat Competition" (The Chronicle of Higher Education, 2026). Links are on the title screen and in Game → About and credits.</td></tr>
   <tr><th>University systems</th><td>Eight playable types of college, each with two exclusive techs and its own naming arc: Directional Us (Become a "University", Regional Consolidation), Ivy League (Legacy Admissions, Early Decision), Community Colleges (Workforce Contracts, Dual Enrollment), Football Factory (Conference Realignment, Stadium Bubble), UC System (Unified System, Transfer Guarantee), Land-Grant Flagships (Flagship Designation, Extension Offices), Catholic Colleges (Jesuit Network, Sister School Merger) and HBCUs (Title III Funding, Mega-Donor Wave). UC and Land-Grant share National Lab and Out-of-State Raiding. Catholics can Establish a Football Program (no more size cap) or Quietly Drop the Denomination.</td></tr>
   <tr><th>Starting eras</th><td>Start in 1946 for the full game, or in a later era for a shorter one. History plays out to your start year with the AI running your system, so you inherit a grown system, and the map is already known.</td></tr>
@@ -476,8 +476,52 @@ async function start() {
     const after = () => { if (!game.state.civs[game.state.player].research && game.availableTechs(game.state.player).length) researchDialog(() => nextUnit()); else nextUnit(); };
     const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e.ranking ? rankingEvent(e) : e.victory ? victoryEvent(e) : e).filter(Boolean);
     const all = [...found, ...evs, ...report];
-    if (game.state.over) { showEvents(all, () => endScreen()); if (!all.length) endScreen(); return; }
-    if (all.length) showEvents(all, after); else after();
+    const show = () => {
+      if (game.state.over) { showEvents(all, () => endScreen()); if (!all.length) endScreen(); return; }
+      if (all.length) showEvents(all, after); else after();
+    };
+    // replay the rivals' attacks on you first (up to four), then the reports
+    const fights = (game.state.battleLog || []).filter(f => game.state.fog[f.to[1]][f.to[0]] > 0).slice(-4);
+    if (fights.length) playFights(fights, show); else show();
+  }
+
+  // Replay a rival's attack: lunge, clash, the loser blinks out, the winner pulls back. Labels are from your side.
+  function playFights(list, done) {
+    ui.busy = true;
+    const next = i => {
+      if (i >= list.length) { ui.busy = false; ui.anim = null; R.draw(); done(); return; }
+      const f = list[i];
+      if (!R.isOnScreen(...f.to)) R.centerOn(...f.to);
+      const OUT = 360, HOLD = 420, BACK = 320, t0 = performance.now();
+      const lost = f.attackerWon;
+      ui.anim = { id: f.uid, type: f.type, civ: f.civ, from: f.from, to: f.to, k: 0, shake: false };
+      sfx('whoosh');
+      let hit = false;
+      const step = now => {
+        const t = now - t0;
+        if (t < OUT) ui.anim.k = (t / OUT) * 0.62;
+        else {
+          if (!hit) {
+            hit = true; ui.anim.shake = true; sfx('clash');
+            setTimeout(() => sfx(lost ? 'defeat' : 'victory'), 300);
+            combatFx(f.to, f.takeover ? 'Campus lost!' : f.raided ? 'Raided!' : lost ? 'Lost!' : 'Held!', lost ? '#ff6b5b' : '#7CFC8A');
+            const ms = 800, until = performance.now() + ms;
+            ui.ghosts = (ui.ghosts || []).filter(g => g.until > performance.now());
+            if (lost && f.defType && !f.takeover) ui.ghosts.push({ type: f.defType, civ: f.defCiv, hex: f.to, ms, until });
+            if (!lost) { const [x0, y0] = R.toScreenHex(f.from), [x1, y1] = R.toScreenHex(f.to); ui.ghosts.push({ type: f.type, civ: f.civ, at: [x0 + (x1 - x0) * 0.62, y0 + (y1 - y0) * 0.62], ms, until }); }
+          }
+          const tb = t - OUT;
+          ui.anim.flash = tb < HOLD ? Math.floor(tb / 90) % 2 : 0;
+          if (tb > HOLD) ui.anim.shake = false;
+          ui.anim.k = !lost ? 0 : 0.62 * Math.max(0, 1 - Math.max(0, tb - HOLD) / BACK);
+          if (!lost && tb > 0) ui.anim.type = null; // the attacker fell: only its ghost remains
+        }
+        R.draw();
+        if (t < OUT + HOLD + BACK + 500) requestAnimationFrame(step); else { ui.anim = null; R.draw(); setTimeout(() => next(i + 1), 150); }
+      };
+      requestAnimationFrame(step);
+    };
+    next(0);
   }
 
   // ----- conquest choices -----
@@ -900,6 +944,17 @@ async function start() {
   window.AOC2 = { get game() { return game; }, get ui() { return ui; }, order, moveActive, endTurn };
   if (saved) boot(saved, {}, true); else boot(null, {}, true);
   openTitle();
+  // phones and narrow windows: a polite note, with a way to try anyway
+  if (Math.min(window.innerWidth, screen.width || 9999) < 760 && !sessionStorage.getItem('aoc2-small-ok')) {
+    const note = document.createElement('div'); note.id = 'small-screen';
+    note.innerHTML = `<div class="ss-box"><img src="apple-touch-icon.png" alt="" width="90" height="90"><h2>Higher Ed: Age of Conquest II</h2>
+      <p>This game is made for a laptop or desktop screen. Open this page on a computer to play: the map, the campus screens and the battle reports need the room.</p>
+      <div class="reading-list">${readingLinks()}</div>
+      <p><button class="btn" id="ss-try">Try it anyway</button></p>
+      <p class="small">${FOOTER_HTML}</p></div>`;
+    document.body.appendChild(note); document.documentElement.classList.add('small-note');
+    note.querySelector('#ss-try').addEventListener('click', () => { try { sessionStorage.setItem('aoc2-small-ok', '1'); } catch (e) {} note.remove(); document.documentElement.classList.remove('small-note'); R.resize(); R.draw(); });
+  }
 }
 
 start().catch(err => {

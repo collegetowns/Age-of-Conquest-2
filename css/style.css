@@ -251,3 +251,15 @@ table.battle td, table.battle th { padding: 3px 6px; border-bottom: 1px solid #c
   #sel-body .tip { display: none; }
   .wtitle { padding: 2px 8px; }
 }
+
+/* phones: a polite note instead of a cramped game */
+#small-screen { position: fixed; inset: 0; z-index: 200; background: radial-gradient(ellipse at 50% 30%, #d6c7a2, #b3a17a); display: flex; align-items: center; justify-content: center; padding: 18px; overflow: auto; }
+#small-screen .ss-box { max-width: 420px; text-align: center; font: 16px Georgia, serif; color: #3a3226; }
+#small-screen h2 { font: 24px Versa, sans-serif; letter-spacing: .04em; margin: 8px 0; }
+#small-screen .reading-list { text-align: left; background: #efe8d6; border: 1px solid #a89870; padding: 8px 12px; margin: 12px 0; }
+#small-screen .reading-list a { color: #1f3d7a; }
+#small-screen .small { font-size: 12px; }
+#small-screen .small a { color: #3a3226; }
+html.small-note #app { display: none; }
+html.small-note, html.small-note body { overflow: auto; }
+#small-screen { position: fixed; }

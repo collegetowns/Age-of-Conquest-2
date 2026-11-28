@@ -8,7 +8,7 @@ const BASE = {
   Nwoods: '#5f7f4c', Nscrub: '#8a9a64', Ndesert: '#d6c28f', Nswamp: '#6f8f66', Nmount: '#8d8a7c'
 };
 const FOG_STALE = 'rgba(0,0,0,0.5)';
-const UNIT_SPRITE = { committee: 'committee', recruiter: 'recruiter', groundskeepers: 'groundskeepers', adjuncts: 'adjuncts', vocational: 'diplomamill', bootcamp: 'bootcamp', canadian: 'canadian', faculty: 'faculty', mtf: 'mtf', pe: 'pe', transfer: 'transfer' };
+const UNIT_SPRITE = { committee: 'committee', recruiter: 'recruiter', groundskeepers: 'groundskeepers', adjuncts: 'adjuncts', vocational: 'diplomamill', bootcamp: 'bootcamp', mooc: 'mooc', canadian: 'canadian', faculty: 'faculty', mtf: 'mtf', pe: 'pe', transfer: 'transfer' };
 
 // Each university system has a texture as well as a color, so systems with similar colors (and colorblind players) can tell them apart.
 export const TEXTURES = { directional: 'diagonal', ivy: 'dots', cc: 'horizontal', ff: 'checks', uc: 'vertical', landgrant: 'crosshatch', catholic: 'waves', hbcu: 'diamonds', ivyplus: 'stars' };
@@ -292,7 +292,7 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     if (ui.anim) {
       const a = ui.anim, [x0, y0] = toScreen(...world.uv(...a.from)), [x1, y1] = toScreen(...world.uv(...a.to));
       const ax = x0 + (x1 - x0) * a.k, ay = y0 + (y1 - y0) * a.k;
-      unitAt(a.type, a.civ, ax, ay, 1);
+      if (a.type) unitAt(a.type, a.civ, ax, ay, 1);
       if (a.shake) { // the clash: a flashing starburst where they meet
         const bx = x0 + (x1 - x0) * 0.8, by = y0 + (y1 - y0) * 0.8 - hw * 0.15, R1 = hw * (a.flash ? 0.42 : 0.3), R2 = R1 * 0.45;
         ctx.beginPath();
