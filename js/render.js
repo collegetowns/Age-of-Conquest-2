@@ -1,0 +1,211 @@
+// Draws the hex map, minimap and markers onto canvases.
+import { SQ } from './world.js';
+
+const BASE = {
+  W: '#2a5d91', coast: '#3b78ad', lake: '#3876b0',
+  C: '#8b8d91', S: '#9fc06e', R: '#cdbb6e',
+  Nwoods: '#5f7f4c', Nscrub: '#8a9a64', Ndesert: '#d6c28f', Nswamp: '#6f8f66', Nmount: '#8d8a7c'
+};
+const FOG_STALE = 'rgba(0,0,0,0.5)';
+
+export function tileColor(world, c, r) {
+  const d = world.devAt(c, r), p = world.phys(c, r);
+  if (d === 'W') {
+    if (p === '~') return BASE.lake;
+    return world.neighbors(c, r).some(([a, b]) => !world.isWater(a, b)) ? BASE.coast : BASE.W;
+  }
+  if (d === 'N') return p === 'f' ? BASE.Nwoods : p === 'd' ? BASE.Ndesert : p === 's' ? BASE.Nswamp : p === 'm' ? BASE.Nmount : BASE.Nscrub;
+  return BASE[d];
+}
+
+function devSprite(world, c, r) {
+  const d = world.devAt(c, r), p = world.phys(c, r);
+  if (d === 'C') return 'city';
+  if (d === 'S') return 'suburb';
+  if (d === 'R') return 'rural';
+  if (d === 'N') return p === 'f' ? 'woods' : p === 'd' ? 'desert' : p === 's' ? 'swamp' : p === 'm' ? null : 'scrub';
+  return null;
+}
+
+export function createRenderer({ canvas, minimap, world, sprites, state }) {
+  const ctx = canvas.getContext('2d');
+  const mctx = minimap.getContext('2d');
+  const view = { hw: 44, camX: 0, camY: 0, w: 0, h: 0, dpr: 1, grid: false };
+  const ZOOMS = [24, 32, 44, 60];
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    view.dpr = window.devicePixelRatio || 1;
+    view.w = rect.width; view.h = rect.height;
+    canvas.width = Math.round(rect.width * view.dpr); canvas.height = Math.round(rect.height * view.dpr);
+    const mw = minimap.getBoundingClientRect().width;
+    minimap.width = Math.round(mw); minimap.height = Math.round(mw * (world.rows * SQ + 0.5) / (world.cols + 0.5));
+    clamp(); draw();
+  }
+
+  function clamp() {
+    const W = (world.cols + 0.5) * view.hw, H = (world.rows * SQ + 0.6) * view.hw;
+    view.camX = Math.max(-view.hw, Math.min(W - view.w + view.hw, view.camX));
+    view.camY = Math.max(-view.hw, Math.min(H - view.h + view.hw, view.camY));
+  }
+
+  const toScreen = (u, v) => [u * view.hw - view.camX, v * view.hw - view.camY];
+  function screenToHex(x, y) { return world.hexOf((x + view.camX) / view.hw, (y + view.camY) / view.hw); }
+
+  function centerOn(c, r) {
+    const [u, v] = world.uv(c, r);
+    view.camX = u * view.hw - view.w / 2; view.camY = v * view.hw - view.h / 2; clamp(); draw();
+  }
+
+  function zoom(dir, anchor) {
+    const i = ZOOMS.indexOf(view.hw), ni = Math.max(0, Math.min(ZOOMS.length - 1, i + dir));
+    if (ni === i) return;
+    const ax = anchor ? anchor[0] : view.w / 2, ay = anchor ? anchor[1] : view.h / 2;
+    const u = (ax + view.camX) / view.hw, v = (ay + view.camY) / view.hw;
+    view.hw = ZOOMS[ni];
+    view.camX = u * view.hw - ax; view.camY = v * view.hw - ay; clamp(); draw();
+  }
+
+  function hexPath(cx, cy, hw) {
+    const R = hw / Math.sqrt(3);
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); const x = cx + R * Math.cos(a) * 1.002, y = cy + R * Math.sin(a) * 1.002; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.closePath();
+  }
+
+  function spriteAt(name, cx, cy, scale, tint, dy = 0) {
+    const img = sprites.get(name, tint);
+    const w = img.width * scale, h = img.height * scale;
+    ctx.drawImage(img, Math.round(cx - w / 2), Math.round(cy - h / 2 + dy), w, h);
+  }
+
+  function visibleRange() {
+    const hw = view.hw;
+    const c0 = Math.max(0, Math.floor(view.camX / hw) - 1), c1 = Math.min(world.cols - 1, Math.ceil((view.camX + view.w) / hw) + 1);
+    const r0 = Math.max(0, Math.floor(view.camY / (hw * SQ)) - 1), r1 = Math.min(world.rows - 1, Math.ceil((view.camY + view.h) / (hw * SQ)) + 1);
+    return { c0, c1, r0, r1 };
+  }
+
+  function polyline(pts, color, width, dash) {
+    ctx.beginPath();
+    pts.forEach(([u, v], i) => { const [x, y] = toScreen(u, v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  function label(text, x, y, size) {
+    ctx.font = `${size}px Versa, Tahoma, sans-serif`;
+    const w = ctx.measureText(text).width;
+    ctx.fillStyle = 'rgba(0,0,0,.72)';
+    ctx.fillRect(Math.round(x - w / 2 - 4), Math.round(y), Math.round(w + 8), size + 4);
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+    ctx.fillText(text, Math.round(x), Math.round(y + 2));
+  }
+
+  function draw() {
+    const { dpr, hw } = view;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#0b0b0b'; ctx.fillRect(0, 0, view.w, view.h);
+    const { c0, c1, r0, r1 } = visibleRange();
+    const scale = hw >= 56 ? 3 : hw >= 40 ? 2 : hw >= 30 ? 2 : 1;
+    const sprScale = hw >= 56 ? 3 : hw >= 32 ? 2 : 1;
+    const fog = state.fog;
+    // 1. terrain
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      if (fog[r][c] === 0) continue;
+      const [cx, cy] = toScreen(...world.uv(c, r));
+      hexPath(cx, cy, hw); ctx.fillStyle = tileColor(world, c, r); ctx.fill();
+      if (view.grid) { ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 1; ctx.stroke(); }
+      const d = world.devAt(c, r), p = world.phys(c, r);
+      const s = devSprite(world, c, r);
+      if (hw >= 30) {
+        if (s) spriteAt(s, cx, cy, sprScale);
+        if (p === 'm' && d !== 'C') spriteAt('mountain', cx, cy, sprScale, null, -hw * 0.06);
+        else if (p === 'h' && (d === 'R' || d === 'N')) spriteAt('hills', cx, cy, sprScale, null, hw * 0.1);
+        if (d === 'W' && p === '.' && ((c * 7 + r * 13) % 5 === 0)) spriteAt('waves', cx, cy, sprScale);
+      } else if (p === 'm' && d !== 'C') spriteAt('mountain', cx, cy, 1);
+    }
+    // 2. rivers, borders
+    const rw = Math.max(2, hw / 14);
+    Object.values(world.map.rivers).forEach(pts => { polyline(pts, '#2f6aa3', rw + 1.5); polyline(pts, '#4f8fcf', rw - 0.5); });
+    if (state.year >= 1956) Object.values(world.map.interstates).forEach(pts => polyline(pts, '#6b4a2b', Math.max(1.5, hw / 18)));
+    const R = hw / Math.sqrt(3);
+    ctx.strokeStyle = 'rgba(255,248,225,.9)'; ctx.lineWidth = Math.max(1.5, hw / 22); ctx.setLineDash([hw / 8, hw / 10]);
+    ctx.beginPath();
+    world.borderEdges.forEach(([c, r, dir]) => {
+      if (r < r0 - 1 || r > r1 + 1 || c < c0 - 1 || c > c1 + 1) return;
+      const [cx, cy] = toScreen(...world.uv(c, r));
+      const corner = i => { const a = Math.PI / 180 * (60 * (i % 6) - 30); return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; };
+      ctx.moveTo(...corner(dir)); ctx.lineTo(...corner(dir + 1));
+    });
+    ctx.stroke(); ctx.setLineDash([]);
+    // 3. specials, huts, Ivy Plus
+    const iconScale = hw >= 44 ? 2 : 1;
+    if (hw >= 30) world.map.specials.forEach(([t, , u, v]) => {
+      const h = world.hexOf(u, v); if (!h || fog[h[1]][h[0]] === 0) return;
+      const [cx, cy] = toScreen(...world.uv(...h));
+      spriteAt(t === 'G' ? 'grants' : 'donations', cx + hw * 0.26, cy + hw * 0.2, iconScale === 2 ? 1 : 1);
+    });
+    state.huts.forEach(h => {
+      if (fog[h[1]][h[0]] === 0) return;
+      const [cx, cy] = toScreen(...world.uv(...h)); spriteAt('hut', cx, cy, sprScale);
+    });
+    world.map.ivyPlus.forEach(([name, u, v]) => {
+      const h = world.hexOf(u, v); if (!h || fog[h[1]][h[0]] === 0) return;
+      const [cx, cy] = toScreen(...world.uv(...h)); spriteAt('ivyplus', cx, cy, sprScale);
+      if (hw >= 30) label(name, cx, cy + hw * 0.32, hw >= 44 ? 13 : 11);
+    });
+    // 4. campuses
+    state.campuses.forEach(cp => {
+      const [c, r] = cp.hex; if (fog[r][c] === 0) return;
+      const [cx, cy] = toScreen(...world.uv(c, r));
+      hexPath(cx, cy, hw * 0.92); ctx.fillStyle = cp.color; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, hw / 20); ctx.stroke();
+      spriteAt('campus', cx, cy - hw * 0.05, sprScale, cp.color);
+      const bs = Math.max(12, Math.round(hw * 0.32));
+      ctx.fillStyle = cp.color; ctx.fillRect(Math.round(cx - hw * 0.5), Math.round(cy - hw * 0.5), bs, bs);
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(Math.round(cx - hw * 0.5) + 0.5, Math.round(cy - hw * 0.5) + 0.5, bs, bs);
+      ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(bs * 0.75)}px Tahoma, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(cp.size), Math.round(cx - hw * 0.5 + bs / 2), Math.round(cy - hw * 0.5 + bs / 2 + 1));
+      if (hw >= 30) label(cp.name, cx, cy + hw * 0.42, hw >= 44 ? 14 : 12);
+    });
+    // 5. fog: stale overlay, then unknown stays black
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      if (fog[r][c] === 2) continue;
+      const [cx, cy] = toScreen(...world.uv(c, r));
+      hexPath(cx, cy, fog[r][c] === 0 ? hw * 1.03 : hw); ctx.fillStyle = fog[r][c] === 0 ? '#0b0b0b' : FOG_STALE; ctx.fill();
+    }
+    // 6. selection
+    if (state.selected) {
+      const [cx, cy] = toScreen(...world.uv(...state.selected));
+      hexPath(cx, cy, hw * 0.96); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    drawMinimap();
+  }
+
+  function drawMinimap() {
+    const W = minimap.width, H = minimap.height, k = W / (world.cols + 0.5);
+    mctx.fillStyle = '#0b0b0b'; mctx.fillRect(0, 0, W, H);
+    const fog = state.fog;
+    for (let r = 0; r < world.rows; r++) for (let c = 0; c < world.cols; c++) {
+      if (fog[r][c] === 0) continue;
+      const [u, v] = world.uv(c, r);
+      mctx.fillStyle = tileColor(world, c, r);
+      mctx.fillRect(Math.floor(u * k), Math.floor(v * k), Math.ceil(k) + 1, Math.ceil(k * SQ) + 1);
+      if (fog[r][c] === 1) { mctx.fillStyle = FOG_STALE; mctx.fillRect(Math.floor(u * k), Math.floor(v * k), Math.ceil(k) + 1, Math.ceil(k * SQ) + 1); }
+    }
+    state.campuses.forEach(cp => { const [c, r] = cp.hex; if (fog[r][c] === 0) return; const [u, v] = world.uv(c, r); mctx.fillStyle = '#fff'; mctx.fillRect(u * k - 2, v * k - 2, 5, 5); mctx.fillStyle = cp.color; mctx.fillRect(u * k - 1, v * k - 1, 3, 3); });
+    mctx.strokeStyle = '#fff'; mctx.lineWidth = 1;
+    mctx.strokeRect(view.camX / view.hw * k + 0.5, view.camY / view.hw * k + 0.5, view.w / view.hw * k, view.h / view.hw * k);
+  }
+
+  function minimapJump(mx, my) {
+    const k = minimap.width / (world.cols + 0.5);
+    view.camX = mx / k * view.hw - view.w / 2; view.camY = my / k * view.hw - view.h / 2; clamp(); draw();
+  }
+
+  function pan(dx, dy) { view.camX += dx; view.camY += dy; clamp(); draw(); }
+
+  return { view, resize, draw, pan, zoom, centerOn, screenToHex, minimapJump };
+}

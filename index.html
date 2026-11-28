@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Higher Ed: Age of Conquest II</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app" class="window">
+  <header class="titlebar">
+    <span class="title">Higher Ed: Age of Conquest II</span>
+    <span id="title-info" class="title-info"></span>
+  </header>
+  <nav class="menubar" id="menubar">
+    <div class="menu" data-menu="game"><button>Game</button>
+      <div class="dropdown">
+        <button data-act="new">New game</button>
+        <button data-act="credits">About and credits</button>
+      </div>
+    </div>
+    <div class="menu" data-menu="admin"><button>Administration</button>
+      <div class="dropdown"><button data-act="soon" data-part="5">Governance</button><button data-act="soon" data-part="3">Budget</button></div>
+    </div>
+    <div class="menu" data-menu="view"><button>View</button>
+      <div class="dropdown">
+        <button data-act="zoom-in">Zoom in <kbd>+</kbd></button>
+        <button data-act="zoom-out">Zoom out <kbd>−</kbd></button>
+        <button data-act="center">Center on your campus <kbd>C</kbd></button>
+        <button data-act="grid">Show hex grid <kbd>G</kbd></button>
+        <button data-act="reveal">Reveal whole map (preview)</button>
+      </div>
+    </div>
+    <div class="menu" data-menu="orders"><button>Orders</button>
+      <div class="dropdown"><button data-act="soon" data-part="2">Found campus</button><button data-act="soon" data-part="2">Build feeder road</button></div>
+    </div>
+    <div class="menu" data-menu="advisors"><button>Advisors</button>
+      <div class="dropdown"><button data-act="soon" data-part="3">Provost</button><button data-act="soon" data-part="2">Dean of Admissions</button><button data-act="soon" data-part="3">VP of Advancement</button><button data-act="soon" data-part="4">Athletic Director</button><button data-act="soon" data-part="4">General Counsel</button></div>
+    </div>
+    <div class="menu" data-menu="world"><button>World</button>
+      <div class="dropdown"><button data-act="soon" data-part="5">Rankings</button><button data-act="soon" data-part="3">Wonders of the world</button></div>
+    </div>
+    <div class="menu" data-menu="pedia"><button>Collegiopedia</button>
+      <div class="dropdown"><button data-act="pedia-tiles">Tile types</button></div>
+    </div>
+  </nav>
+  <main class="body">
+    <section class="map-pane bevel-in" id="map-pane">
+      <canvas id="map" aria-label="Game map of North America"></canvas>
+      <div class="zoom-ctl">
+        <button class="btn icon" data-act="zoom-in" aria-label="Zoom in">+</button>
+        <button class="btn icon" data-act="zoom-out" aria-label="Zoom out">−</button>
+      </div>
+    </section>
+    <aside class="side">
+      <div class="panel">
+        <div class="wtitle">World</div>
+        <canvas id="minimap" aria-label="Minimap"></canvas>
+      </div>
+      <div class="panel">
+        <div class="wtitle" id="status-title">1946 · Turn 1 · Postwar Boom</div>
+        <div class="stats">
+          <div><span>Students</span><b id="st-students">—</b></div>
+          <div><span>Grants</span><b id="st-grants">—</b></div>
+          <div><span>Donations</span><b id="st-donations">—</b></div>
+          <div><span>Prestige</span><b id="st-prestige">—</b></div>
+        </div>
+      </div>
+      <div class="panel grow">
+        <div class="wtitle">Tile</div>
+        <div id="tile-info" class="tile-info">Hover over the map to inspect a tile.</div>
+      </div>
+      <button class="btn end-turn" data-act="soon" data-part="2">End turn</button>
+    </aside>
+  </main>
+  <footer class="statusbar" id="statusbar">Drag or use the arrow keys to scroll. Click the minimap to jump.</footer>
+</div>
+<div id="dialog-layer"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
