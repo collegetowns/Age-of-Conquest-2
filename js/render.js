@@ -251,7 +251,33 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     };
     if (ui.anim) {
       const a = ui.anim, [x0, y0] = toScreen(...world.uv(...a.from)), [x1, y1] = toScreen(...world.uv(...a.to));
-      unitAt(a.type, a.civ, x0 + (x1 - x0) * a.k, y0 + (y1 - y0) * a.k, 1);
+      const ax = x0 + (x1 - x0) * a.k, ay = y0 + (y1 - y0) * a.k;
+      unitAt(a.type, a.civ, ax, ay, 1);
+      if (a.shake) { // the clash: a flashing starburst where they meet
+        const bx = x0 + (x1 - x0) * 0.8, by = y0 + (y1 - y0) * 0.8 - hw * 0.15, R1 = hw * (a.flash ? 0.42 : 0.3), R2 = R1 * 0.45;
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) { const ang = i * Math.PI / 8, rr = i % 2 ? R2 : R1; ctx.lineTo(bx + Math.cos(ang) * rr, by + Math.sin(ang) * rr); }
+        ctx.closePath(); ctx.fillStyle = a.flash ? '#fff7b0' : '#ffb347'; ctx.fill(); ctx.strokeStyle = '#7a2e00'; ctx.lineWidth = 2; ctx.stroke();
+      }
+    }
+    // movement hints: the key for each of the six neighboring hexes around the active unit
+    if (ui.active && ui.hints && !ui.anim && !ui.gotoMode && hw >= 30) {
+      const [c, r] = ui.active.hex, odd = r % 2;
+      const keys = { W: odd ? [c, r - 1] : [c - 1, r - 1], E: odd ? [c + 1, r - 1] : [c, r - 1], A: [c - 1, r], D: [c + 1, r], Z: odd ? [c, r + 1] : [c - 1, r + 1], X: odd ? [c + 1, r + 1] : [c, r + 1] };
+      const [ux, uy] = toScreen(...world.uv(c, r));
+      ctx.font = `bold ${Math.max(10, Math.round(hw * 0.26))}px Tahoma, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      Object.entries(keys).forEach(([k, h]) => {
+        if (!world.inside(...h)) return;
+        const [x, y] = toScreen(...world.uv(...h));
+        const mx = ux + (x - ux) * 0.62, my = uy + (y - uy) * 0.62, s2 = Math.max(9, hw * 0.2);
+        const enemy = (game.campusAt(...h) && game.campusAt(...h).civ !== ui.active.civ) || state.units.some(o => o.civ !== ui.active.civ && o.hex[0] === h[0] && o.hex[1] === h[1]);
+        const water = world.isWater(...h);
+        ctx.globalAlpha = water ? 0.35 : 0.9;
+        ctx.fillStyle = enemy ? '#c62828' : 'rgba(20,20,20,.75)'; ctx.fillRect(mx - s2, my - s2, s2 * 2, s2 * 2);
+        ctx.strokeStyle = enemy ? '#ffd1d1' : '#ffe9a8'; ctx.lineWidth = 1.5; ctx.strokeRect(mx - s2 + 0.5, my - s2 + 0.5, s2 * 2 - 1, s2 * 2 - 1);
+        ctx.fillStyle = '#fff'; ctx.fillText(k, mx, my + 1);
+        ctx.globalAlpha = 1;
+      });
     }
     const tNow = performance.now();
     (ui.ghosts || []).forEach(g => {

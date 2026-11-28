@@ -58,7 +58,7 @@ async function start() {
     if (R) { R = null; }
     R = createRenderer({ canvas: $('map'), minimap: $('minimap'), world, sprites, game, ui });
     R.resize();
-    ui.active = null; ui.campus = null; ui.tile = null;
+    ui.active = null; ui.campus = null; ui.tile = null; ui.hints = prefs.moveHints;
     const home = myCampuses()[0];
     R.centerOn(...home.hex);
     refreshStatus(); setStatus('');
@@ -271,7 +271,8 @@ async function start() {
         const chk = game.canAttack(u, target);
         if (!chk.ok) { setStatus(chk.why); return; }
         if (ui.busy) return;
-        animateAttack(u, target, () => game.attack(u, target), res => attackDone(u, target, res));
+        const pre = battleInfo(u, target);
+        animateAttack(u, target, () => game.attack(u, target), res => attackDone(u, target, res, pre));
         return;
       }
       // not adjacent yet: walk to the nearest open hex beside the target
@@ -288,7 +289,7 @@ async function start() {
     const foes = game.enemyUnitsAt(u.civ, ...target);
     const def = foes.slice().sort((a, b) => game.defenseOf(b) - game.defenseOf(a))[0];
     const defInfo = def && { id: def.id, type: def.type, civ: def.civ };
-    const OUT = 200, BACK = 220, HOLD = 160;
+    const OUT = 450, BACK = 400, HOLD = 520;
     ui.anim = { id: u.id, type: u.type, civ: u.civ, from: [...u.hex], to: [...target], k: 0, shake: false };
     const t0 = performance.now();
     let res = null, tHit = 0;
@@ -311,6 +312,7 @@ async function start() {
       } else if (ui.anim) {
         const tb = now - tHit;
         if (tb > HOLD) ui.anim.shake = false;
+        ui.anim.flash = tb < HOLD ? Math.floor(tb / 90) % 2 : 0;
         ui.anim.k = 0.62 * Math.max(0, 1 - Math.max(0, tb - HOLD) / BACK);
         if (tb >= HOLD + BACK) ui.anim = null;
       }
@@ -322,7 +324,31 @@ async function start() {
     requestAnimationFrame(step);
   }
 
-  function attackDone(u, target, res) {
+  // what the player needs to read about a fight, captured before it happens
+  function battleInfo(u, target) {
+    const foes = game.enemyUnitsAt(u.civ, ...target), cp = game.campusAt(...target);
+    const def = foes.slice().sort((a, b) => game.defenseOf(b) - game.defenseOf(a))[0];
+    if (!def) return { att: UNITS[u.type].name, attack: unitDef(u.type).attack, campus: cp && cp.name, undefended: true };
+    const dd = unitDef(def.type), mods = [];
+    if (cp && cp.civ === def.civ) mods.push('+50% on its campus');
+    if (def.sentry) mods.push('+25% on guard');
+    if (['h', 'm'].includes(world.phys(...def.hex))) mods.push('+25% hills');
+    if (def.shaken) mods.push(`−${def.shaken} Shaken`);
+    return { att: UNITS[u.type].name, attack: unitDef(u.type).attack, def: dd.name, defCiv: CIVS[def.civ] ? CIVS[def.civ].name : 'Raiders', base: dd.defense, defense: game.defenseOf(def), mods, odds: game.attackOdds(u, target), campus: cp && cp.civ !== u.civ ? cp.name : null, left: foes.length };
+  }
+  function battleReport(res, pre, after) {
+    const won = res.won, left = after.left;
+    const head = pre.undefended ? '' : `<table class="battle"><tr><th>Attacker</th><td><b>${esc(pre.att)}</b></td><td>Attack <b>${pre.attack}</b></td></tr>
+      <tr><th>Defender</th><td><b>${esc(pre.def)}</b> <span class="small muted">(${esc(pre.defCiv)})</span></td><td>Defense <b>${pre.defense.toFixed(1)}</b> <span class="small muted">(base ${pre.base}${pre.mods.length ? ', ' + esc(pre.mods.join(', ')) : ''})</span></td></tr>
+      <tr><th>Odds</th><td colspan="2"><b>${Math.round(pre.odds * 100)}%</b> to win</td></tr></table>`;
+    const next = pre.undefended ? '' : won
+      ? (left > 0 ? `<p>${left} defender${left > 1 ? 's' : ''} still hold${left > 1 ? '' : 's'} ${pre.campus ? esc(pre.campus) : 'the hex'}, now <b>Shaken</b>. Attack again this turn while they're weakened.</p>` : pre.campus ? `<p><b>${esc(pre.campus)} is undefended.</b> Move any unit in to take it over.</p>` : '')
+      : `<p>The defenders are <b>Shaken</b> for the rest of the turn: the next attacker gets better odds.</p>`;
+    return { title: won ? '⚔ Victory!' : '✖ Defeat', text: `${head}<p>${esc(res.text)}</p>${next}<label class="radio small"><input type="checkbox" id="br-off"> Don't show battle reports (results still appear in the status bar)</label>`,
+      onOpen: el => el.querySelector('#br-off')?.addEventListener('change', e => { prefs.battleReports = !e.target.checked; savePrefs(); }) };
+  }
+
+  function attackDone(u, target, res, pre) {
     {
       {
         refreshStatus(); save();
@@ -334,8 +360,12 @@ async function start() {
         flashStatus(`${res.won ? '⚔ Victory' : '✖ Defeat'}: ${res.text}`, res.won);
         // hand control to the next attacker already beside the same target, so a wave is one key per fight
         const next = game.state.units.find(x => x.civ === u.civ && x !== u && x.moves > 0 && !x.task && unitDef(x.type).attack >= 1 && world.distHex(x.hex, target) <= 1.05);
-        if (next && ((game.campusAt(...target)?.civ ?? u.civ) !== u.civ || game.enemyUnitsAt(u.civ, ...target).length)) { ui.active = next; next.sentry = false; save(); renderSelection(); R.draw(); return; }
-        R.draw(); afterAction();
+        const goOn = () => {
+          if (next && ((game.campusAt(...target)?.civ ?? u.civ) !== u.civ || game.enemyUnitsAt(u.civ, ...target).length)) { ui.active = next; next.sentry = false; save(); renderSelection(); R.draw(); return; }
+          R.draw(); afterAction();
+        };
+        R.draw();
+        if (prefs.battleReports && pre) showEvents([battleReport(res, pre, { left: game.enemyUnitsAt(u.civ, ...target).length })], goOn); else goOn();
       }
     }
   }
@@ -559,6 +589,12 @@ async function start() {
   }
   const dialog = (title, text, buttons) => showEvents([{ title, text, buttons }]);
 
+  // ----- player preferences (kept between games) -----
+  const PREFS_KEY = 'aoc2-prefs';
+  let prefs = { battleReports: true, moveHints: true };
+  try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (e) {}
+  function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {} }
+
   // ----- saving -----
   function save() {
     try { const s = { ...game.state }; s.campuses = s.campuses.map(({ _worked, _capNote, _sizeNote, _pickNext, color, ...rest }) => rest); s.units = s.units.map(({ _skipOnce, ...rest }) => rest); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* storage unavailable */ }
@@ -623,8 +659,21 @@ async function start() {
     if (cs) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); closeCampus(); } return; }
     if (e.key === 'Enter' && ui.campus && ui.campus.civ === game.state.player && !ui.active) { e.preventDefault(); openCampus(ui.campus); return; }
     const k = e.key.toLowerCase();
-    const arrow = { ArrowLeft: 'a', ArrowRight: 'd', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
-    if (arrow && ui.active && !e.shiftKey) { e.preventDefault(); moveDir(arrow); }
+    const arrow = { ArrowLeft: 'L', ArrowRight: 'R', ArrowUp: 'U', ArrowDown: 'D' }[e.key];
+    const pad = { Numpad7: 'w', Numpad9: 'e', Numpad4: 'a', Numpad6: 'd', Numpad1: 'z', Numpad3: 'x', Numpad8: 'up', Numpad2: 'down' }[e.code]
+      || { Home: 'w', PageUp: 'e', End: 'z', PageDown: 'x' }[e.key];
+    if (pad && ui.active) { e.preventDefault(); moveDir(pad); }
+    else if (arrow && ui.active && !e.shiftKey) {
+      // arrow chords: Up+Left = up-left, Up+Right = up-right, Down+Left/Right likewise. Keys pressed within 90 ms count as one move.
+      e.preventDefault(); if (e.repeat) return;
+      ui.chord = ui.chord || new Set(); ui.chord.add(arrow);
+      clearTimeout(ui.chordTimer);
+      ui.chordTimer = setTimeout(() => {
+        const k = ui.chord; ui.chord = null;
+        const dir = k.has('U') ? (k.has('L') ? 'w' : k.has('R') ? 'e' : 'up') : k.has('D') ? (k.has('L') ? 'z' : k.has('R') ? 'x' : 'down') : k.has('L') ? 'a' : 'd';
+        moveDir(dir);
+      }, 90);
+    }
     else if (e.key === 'ArrowLeft') R.pan(-80, 0);
     else if (e.key === 'ArrowRight') R.pan(80, 0);
     else if (e.key === 'ArrowUp') { e.preventDefault(); R.pan(0, -80); }
@@ -637,6 +686,7 @@ async function start() {
     else if (k === 'r') order('road');
     else if (k === 's') order('sentry');
     else if (k === 'g') order('goto');
+    else if (k === 'k') { prefs.moveHints = !prefs.moveHints; ui.hints = prefs.moveHints; savePrefs(); setStatus(`Movement key hints ${prefs.moveHints ? 'on' : 'off'} (K).`); R.draw(); }
     else if (k === 'h' && ui.active) order('gotocampus');
     else if (k === 'n') nextUnit(ui.active);
     else if (k === 'c') { const h = ui.active ? ui.active.hex : myCampuses()[0].hex; R.centerOn(...h); }
@@ -659,6 +709,8 @@ async function start() {
     'zoom-in': () => R.zoom(1), 'zoom-out': () => R.zoom(-1),
     center: () => R.centerOn(...(ui.active ? ui.active.hex : myCampuses()[0].hex)),
     grid: () => { R.view.grid = !R.view.grid; R.draw(); },
+    hints: () => { prefs.moveHints = !prefs.moveHints; ui.hints = prefs.moveHints; savePrefs(); setStatus(`Movement key hints ${prefs.moveHints ? 'on' : 'off'} (K).`); R.draw(); },
+    battlereports: () => { prefs.battleReports = !prefs.battleReports; savePrefs(); setStatus(`Battle reports ${prefs.battleReports ? 'on: a report pauses the game after every fight' : 'off: results show in the status bar only'}.`); },
     reveal: () => {
       ui.revealAll = !ui.revealAll;
       if (ui.revealAll) { ui.fogBackup = game.state.fog.map(r => r.slice()); game.state.fog.forEach(r => r.forEach((v, i) => { if (!v) r[i] = 1; })); game.updateFog(); }
@@ -683,6 +735,7 @@ async function start() {
     help: () => dialog('How to play', `<table>
       <tr><th>Select</th><td>Click a unit or campus. Click a campus again to pick a unit standing in it. Units waiting for orders blink.</td></tr>
       <tr><th>Move</th><td>Click any hex to send the active unit there (right-click to move onto your own campus), use the <kbd>arrow keys</kbd> (Shift + arrows scrolls the map), or the keys: <kbd>W</kbd>/<kbd>E</kbd> up-left/up-right, <kbd>A</kbd>/<kbd>D</kbd> left/right, <kbd>Z</kbd>/<kbd>X</kbd> down-left/down-right.</td></tr>
+      <tr><th>Six directions</th><td>Hexes have six neighbors. With a unit selected, the key for each neighbor shows on the map (<kbd>K</kbd> hides them): <kbd>W</kbd> <kbd>E</kbd> up-left/up-right, <kbd>A</kbd> <kbd>D</kbd> left/right, <kbd>Z</kbd> <kbd>X</kbd> down-left/down-right. Arrow keys work too: press <kbd>↑</kbd>+<kbd>←</kbd> together for up-left, and so on; <kbd>↑</kbd> alone zigzags straight up. The number pad works like Civ II (7 9 4 6 1 3).</td></tr>
       <tr><th>Go To</th><td>Press <kbd>G</kbd> (or Orders → Go to), then click anywhere on the map. A yellow line shows the route and how many turns it takes. The unit walks there by itself over the next turns, rerouting around anything in the way. <kbd>H</kbd> picks one of your campuses from a list. <kbd>Esc</kbd> cancels.</td></tr>
       <tr><th>Orders</th><td><kbd>B</kbd> found campus, <kbd>R</kbd> build road, <kbd>Space</kbd> skip, <kbd>S</kbd> sentry, <kbd>N</kbd> next unit.</td></tr>
       <tr><th>Turn</th><td><kbd>Enter</kbd> ends the turn (two years pass).</td></tr>
