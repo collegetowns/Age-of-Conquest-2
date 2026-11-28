@@ -299,3 +299,9 @@ html.small-note, html.small-note body { overflow: auto; }
 .dip-status.competition { background: #f3c7c7; } .dip-status.peace { background: #cfe9c8; } .dip-status.ceasefire { background: #f6e6b5; } .dip-status.neutral { background: #e4e4e4; }
 .warnbtn { color: #8b1e1e; }
 #dip-msg .ok { color: #1d6b2a; font-weight: 600; } #dip-msg .warn { font-weight: 600; }
+
+.cs-tabs { display: flex; gap: 2px; padding: 0 !important; }
+.cs-tab { font: inherit; color: #cfd6ea; background: transparent; border: 0; padding: 4px 10px; cursor: pointer; text-transform: inherit; letter-spacing: inherit; }
+.cs-tab.on { color: #fff; background: rgba(255,255,255,.18); }
+.cs-opt[disabled] { opacity: .55; cursor: not-allowed; }
+.cs-glyph.campaign { background: #2f7d32; }

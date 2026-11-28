@@ -68,32 +68,32 @@ export const TECHS = [
 
 // effects: s/g/d = yields at that campus; prestige = per turn; cap/radius = growth tiers; research = per turn
 export const BUILDINGS = {
-  library: { name: 'Library', cost: 30, upkeep: 0.02, effects: { research: 1, prestige: 0.5 }, about: '+1 research and a little Prestige.' },
-  bursar: { name: "Bursar's Office", cost: 30, upkeep: 0.02, effects: { d: 1 }, about: 'Someone has to bill them. +1 Philanthropy. Required for the Recruitment Office.' },
-  recruitoffice: { name: 'Recruitment Office', cost: 60, upkeep: 0.05, needs: ['bursar'], effects: { cap: 16, radius: 3 }, about: 'Size cap 16, and the Recruitment Area grows one ring. (Civ II\'s Aqueduct.)' },
-  parking: { name: 'Parking Structure', cost: 90, upkeep: 0.08, needs: ['recruitoffice'], year: 1956, notUrban: true, effects: { cap: 99, radius: 4, prestigeOnce: -1 }, about: 'No size cap, and commuters come from much farther away. Ugly: −1 Prestige. (Civ II\'s Sewer.)' },
-  quonset: { name: 'Quonset Hut Dorms', cost: 20, upkeep: 0.01, tech: 'gibill', effects: { s: 2 }, about: 'Cheap, fast housing for veterans. +2 Students.' },
-  science: { name: 'Science Building', cost: 50, upkeep: 0.04, tech: 'fedresearch', effects: { g: 2, research: 2 }, about: '+2 Funding and +2 research.' },
-  alumnihall: { name: 'Alumni Hall', cost: 40, upkeep: 0.02, tech: 'alumni', effects: { d: 2 }, about: '+2 Philanthropy.' },
-  tower: { name: 'Brutalist Concrete Tower', cost: 50, upkeep: 0.03, tech: 'openadmissions', effects: { s: 3, prestigeOnce: -2 }, about: 'Cheap space for lots of students. +3 Students, but −2 Prestige. Nobody likes it.' },
-  finaid: { name: 'Financial Aid Office', cost: 40, upkeep: 0.04, year: 1972, effects: { s: 2 }, about: 'Pell Grants arrive in 1972. +2 Students.' },
-  culture: { name: 'Cultural Centers', cost: 40, upkeep: 0.03, tech: 'newdepts', effects: { s: 1, prestige: 1 }, about: '+1 Students and +1 Prestige every turn.' },
-  techtransfer: { name: 'Tech Transfer Office', cost: 60, upkeep: 0.03, tech: 'fedresearch', year: 1980, effects: { d: 3, research: 1 }, about: 'The Bayh-Dole Act (1980) turns patents into money. +3 Philanthropy.' },
-  recwall: { name: 'Climbing Wall Rec Center', cost: 60, upkeep: 0.05, tech: 'enrollmgmt', effects: { s: 3 }, about: 'Amenities win students. +3 Students.' },
-  adjunctpool: { name: 'Adjunct Pool', cost: 30, upkeep: 0, tech: 'adjunctification', effects: { g: 2, prestige: -0.5 }, about: 'Nearly free teaching. +2 Funding, but Prestige slowly drains.' },
-  stadium: { name: 'Football Stadium', cost: 80, upkeep: 0.1, tech: 'tvcontracts', effects: { d: 3, prestige: 0.5 }, about: 'Big gifts from boosters; bigger upkeep. +3 Philanthropy.' },
-  brandoffice: { name: 'Branding Office', cost: 40, upkeep: 0.05, tech: 'branding', effects: { prestige: 1 }, about: '+1 Prestige every turn.' },
-  intlcenter: { name: 'International Student Center', cost: 70, upkeep: 0.04, tech: 'intlagents', effects: { s: 2, d: 2 }, about: 'Full-pay students from abroad. +2 Students and +2 Philanthropy.' },
-  online: { name: 'Online Division', cost: 70, upkeep: 0.05, tech: 'opm', effects: { s: 4 }, about: 'Students from anywhere. +4 Students.' },
-  investment: { name: 'Investment Office', cost: 80, upkeep: 0.05, tech: 'endowment', effects: { interest: 1 }, about: 'Private equity, hedge funds and venture capital: your endowment\'s market gains and losses are 50% bigger (once per system).' },
-  zoom: { name: 'Zoom Studio', cost: 60, upkeep: 0.03, tech: 'hyflex', effects: { s: 2 }, about: '+2 Students.' }
+  library: { name: 'Library', cost: 22, upkeep: 0.02, effects: { research: 1, prestige: 0.5 }, about: '+1 research and a little Prestige.' },
+  bursar: { name: "Bursar's Office", cost: 22, upkeep: 0.02, effects: { d: 1 }, about: 'Someone has to bill them. +1 Philanthropy. Required for the Recruitment Office.' },
+  recruitoffice: { name: 'Recruitment Office', cost: 45, upkeep: 0.05, needs: ['bursar'], effects: { cap: 16, radius: 3 }, about: 'Size cap 16, and the Recruitment Area grows one ring. (Civ II\'s Aqueduct.)' },
+  parking: { name: 'Parking Structure', cost: 68, upkeep: 0.08, needs: ['recruitoffice'], year: 1956, notUrban: true, effects: { cap: 99, radius: 4, prestigeOnce: -1 }, about: 'No size cap, and commuters come from much farther away. Ugly: −1 Prestige. (Civ II\'s Sewer.)' },
+  quonset: { name: 'Quonset Hut Dorms', cost: 15, upkeep: 0.01, tech: 'gibill', effects: { s: 2 }, about: 'Cheap, fast housing for veterans. +2 Students.' },
+  science: { name: 'Science Building', cost: 38, upkeep: 0.04, tech: 'fedresearch', effects: { g: 2, research: 2 }, about: '+2 Funding and +2 research.' },
+  alumnihall: { name: 'Alumni Hall', cost: 30, upkeep: 0.02, tech: 'alumni', effects: { d: 2 }, about: '+2 Philanthropy.' },
+  tower: { name: 'Brutalist Concrete Tower', cost: 38, upkeep: 0.03, tech: 'openadmissions', effects: { s: 3, prestigeOnce: -2 }, about: 'Cheap space for lots of students. +3 Students, but −2 Prestige. Nobody likes it.' },
+  finaid: { name: 'Financial Aid Office', cost: 30, upkeep: 0.04, year: 1972, effects: { s: 2 }, about: 'Pell Grants arrive in 1972. +2 Students.' },
+  culture: { name: 'Cultural Centers', cost: 30, upkeep: 0.03, tech: 'newdepts', effects: { s: 1, prestige: 1 }, about: '+1 Students and +1 Prestige every turn.' },
+  techtransfer: { name: 'Tech Transfer Office', cost: 45, upkeep: 0.03, tech: 'fedresearch', year: 1980, effects: { d: 3, research: 1 }, about: 'The Bayh-Dole Act (1980) turns patents into money. +3 Philanthropy.' },
+  recwall: { name: 'Climbing Wall Rec Center', cost: 45, upkeep: 0.05, tech: 'enrollmgmt', effects: { s: 3 }, about: 'Amenities win students. +3 Students.' },
+  adjunctpool: { name: 'Adjunct Pool', cost: 22, upkeep: 0, tech: 'adjunctification', effects: { g: 2, prestige: -0.5 }, about: 'Nearly free teaching. +2 Funding, but Prestige slowly drains.' },
+  stadium: { name: 'Football Stadium', cost: 60, upkeep: 0.1, tech: 'tvcontracts', effects: { d: 3, prestige: 0.5 }, about: 'Big gifts from boosters; bigger upkeep. +3 Philanthropy.' },
+  brandoffice: { name: 'Branding Office', cost: 30, upkeep: 0.05, tech: 'branding', effects: { prestige: 1 }, about: '+1 Prestige every turn.' },
+  intlcenter: { name: 'International Student Center', cost: 52, upkeep: 0.04, tech: 'intlagents', effects: { s: 2, d: 2 }, about: 'Full-pay students from abroad. +2 Students and +2 Philanthropy.' },
+  online: { name: 'Online Division', cost: 52, upkeep: 0.05, tech: 'opm', effects: { s: 4 }, about: 'Students from anywhere. +4 Students.' },
+  investment: { name: 'Investment Office', cost: 60, upkeep: 0.05, tech: 'endowment', effects: { interest: 1 }, about: 'Private equity, hedge funds and venture capital: your endowment\'s market gains and losses are 50% bigger (once per system).' },
+  zoom: { name: 'Zoom Studio', cost: 45, upkeep: 0.03, tech: 'hyflex', effects: { s: 2 }, about: '+2 Students.' }
 };
 
 export const WONDERS = {
-  masterplan: { name: 'The Master Plan', cost: 120, tech: 'masterplan', effects: { foundSize: 2 }, about: 'Opens a brand-new campus nearby right away (size 2, with Adjuncts), and new campuses you found start at size 2.' },
-  gothicquad: { name: 'The Gothic Quad', cost: 160, tech: 'greatbooks', effects: { prestige: 3 }, about: 'Prestige from looking 300 years old. +3 Prestige every turn.' },
-  commonapp: { name: 'The Common App', cost: 180, tech: 'openadmissions', year: 1975, effects: { sAll: 2 }, about: 'Everyone applies everywhere. +2 Students at every one of your campuses.' },
-  lazyriver: { name: 'The Lazy River', cost: 200, tech: 'enrollmgmt', effects: { s: 6 }, about: 'Huge Student draw, no academic value. +6 Students here.' },
-  starchitect: { name: 'The Starchitect Library', cost: 220, tech: 'branding', effects: { prestige: 5 }, about: 'Enormous Prestige; nobody can find the books. +5 Prestige every turn.' },
-  bigendowment: { name: 'The $50 Billion Endowment', cost: 300, tech: 'endowment', effects: { dFlat: 2 }, about: '+$2.0M every turn.' }
+  masterplan: { name: 'The Master Plan', cost: 90, tech: 'masterplan', effects: { foundSize: 2 }, about: 'Opens a brand-new campus nearby right away (size 2, with Adjuncts), and new campuses you found start at size 2.' },
+  gothicquad: { name: 'The Gothic Quad', cost: 120, tech: 'greatbooks', effects: { prestige: 3 }, about: 'Prestige from looking 300 years old. +3 Prestige every turn.' },
+  commonapp: { name: 'The Common App', cost: 135, tech: 'openadmissions', year: 1975, effects: { sAll: 2 }, about: 'Everyone applies everywhere. +2 Students at every one of your campuses.' },
+  lazyriver: { name: 'The Lazy River', cost: 150, tech: 'enrollmgmt', effects: { s: 6 }, about: 'Huge Student draw, no academic value. +6 Students here.' },
+  starchitect: { name: 'The Starchitect Library', cost: 165, tech: 'branding', effects: { prestige: 5 }, about: 'Enormous Prestige; nobody can find the books. +5 Prestige every turn.' },
+  bigendowment: { name: 'The $50 Billion Endowment', cost: 225, tech: 'endowment', effects: { dFlat: 2 }, about: '+$2.0M every turn.' }
 };

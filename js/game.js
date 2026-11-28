@@ -149,7 +149,7 @@ export const START_SPOTS = {
 // attack / defense work like Civ II: odds = attack ÷ (attack + defense), defenders on a campus get +50%.
 export const UNITS = {
   committee: { name: 'Founding Committee', cost: 30, moves: 1, vision: 1, attack: 0, defense: 1, sprite: 'committee', costsSize: true,
-    about: 'Founds a new campus. Takes one size from the campus that trains it.' },
+    about: 'Founds a new campus. Takes one size from the campus that hires it.' },
   recruiter: { name: 'Admissions Recruiter', cost: 20, moves: 3, vision: 2, attack: 1, defense: 1, sprite: 'recruiter',
     about: 'Fast explorer. Can poach students (P) or make light raids.' },
   groundskeepers: { name: 'Groundskeepers', cost: 20, moves: 1, vision: 1, attack: 0, defense: 1, sprite: 'groundskeepers',
@@ -160,11 +160,11 @@ export const UNITS = {
     about: 'A strong defender. Nearly impossible to remove, and you can never fire them.' },
   retention: { name: 'Retention Specialist', cost: 25, moves: 1, vision: 1, attack: 0, defense: 3, year: 1990, sprite: 'retention',
     about: 'Defender who keeps students enrolled. On a campus, halves what rival recruiters poach and stops Summer Melt there.' },
-  transfer: { name: 'Transfer Recruiting Team', cost: 30, moves: 1, vision: 1, attack: 3, defense: 1, year: 1960, sprite: 'transfer',
+  transfer: { name: 'Transfer Recruiting Team', cost: 40, moves: 1, vision: 1, attack: 3, defense: 1, year: 1960, sprite: 'transfer',
     about: 'Access Era attack unit. Lures a rival campus\'s students and staff away. Attack with several: each fight leaves the defenders Shaken.' },
-  mtf: { name: 'Merger Task Force', cost: 40, moves: 1, vision: 1, attack: 4, defense: 2, year: 1982, sprite: 'mtf',
+  mtf: { name: 'Merger Task Force', cost: 55, moves: 1, vision: 1, attack: 4, defense: 2, year: 1982, sprite: 'mtf',
     about: 'Loan Era attack unit. Move it into a rival campus to fight its defenders and take it over.' },
-  pe: { name: 'Private Equity Firm', cost: 60, moves: 2, vision: 1, attack: 6, defense: 2, year: 2000, sprite: 'pe',
+  pe: { name: 'Private Equity Firm', cost: 80, moves: 2, vision: 1, attack: 6, defense: 2, year: 2000, sprite: 'pe',
     about: 'The strongest attacker. Fast, expensive, and it buys campuses out from under people.' }
 };
 
@@ -307,7 +307,7 @@ export function createGame(world, opts = {}) {
     let base = null;
     if (!fixedName) base = civ === 'directional' ? directionalBase(hex) : CIVS[civ].campusNames[c.named++ % CIVS[civ].campusNames.length];
     const cp = { id: state.nextId++, civ, base, name: fixedName || '', hex, size, growth: 0, store: 0, build: 'u:recruiter', buildings: [], founded: state.year, drained: {}, distress: 0, integrate: 0 };
-    if (civ !== state.player) cp.build = 'u:adjuncts';
+    cp.build = civ === 'ivyplus' ? 'u:adjuncts' : 'b:library';
     cp.name = fixedName || fullName(cp);
     state.campuses.push(cp);
     return cp;
@@ -536,7 +536,7 @@ export function createGame(world, opts = {}) {
   const costOf = (civ, base) => Math.round(base * (knows(civ, 'genai') ? 0.85 : 1));
   function buildOptions(cp) {
     const civ = cp.civ, out = [];
-    Object.entries(UNITS).forEach(([id, u]) => { if (u.year && state.year < u.year) return; out.push({ key: 'u:' + id, kind: 'unit', name: u.name, cost: u.cost, about: `Attack ${u.attack} · Defense ${u.defense} · Moves ${u.moves}. ${u.about}` }); });
+    if (civ === 'ivyplus') Object.entries(UNITS).forEach(([id, u]) => { if (u.year && state.year < u.year) return; out.push({ key: 'u:' + id, kind: 'unit', name: u.name, cost: u.cost, about: `Attack ${u.attack} · Defense ${u.defense} · Moves ${u.moves}. ${u.about}` }); });
     Object.entries(BUILDINGS).forEach(([id, b]) => {
       if (cp.buildings.includes(id)) return;
       if (b.tech && !knows(civ, b.tech)) return;
@@ -551,16 +551,53 @@ export function createGame(world, opts = {}) {
       if (w.year && state.year < w.year) return;
       out.push({ key: 'w:' + id, kind: 'wonder', name: w.name, cost: costOf(civ, w.cost), about: w.about });
     });
+    out.push({ key: 'c:campaign', kind: 'campaign', name: 'Capital Campaign', cost: 0, about: 'Nothing worth building? Each turn this campus sends its Funding to the endowment ($0.01M per Funding).' });
     return out;
   }
+  // The next capital project to build, for new and captured campuses and when one finishes.
+  const firstProject = cp => { const o = buildOptions(cp).find(o => o.kind === 'building'); return o ? o.key : 'c:campaign'; };
+
+  // ----- Personnel: units are hired with endowment money, one hire per campus per turn -----
+  const hireCost = (civ, type) => +(UNITS[type].cost * 0.015 * (isAI(civ) ? L().aiCost : 1)).toFixed(2);
+  function personnelOptions(cp) {
+    return Object.entries(UNITS).filter(([, u]) => !(u.year && state.year < u.year)).map(([id, u]) => ({ id, name: u.name, cost: hireCost(cp.civ, id), about: u.about, unit: u }));
+  }
+  function canHire(cp, type) {
+    const u = UNITS[type], civ = state.civs[cp.civ];
+    if (!u || (u.year && state.year < u.year)) return { ok: false, why: 'Not available yet.' };
+    if (cp.hired === state.turn) return { ok: false, why: `${cp.name} has already hired someone this turn.` };
+    if (u.costsSize && cp.size <= 1) return { ok: false, why: `${cp.name} needs size 2 to send out a Founding Committee.` };
+    const cost = hireCost(cp.civ, type);
+    if (civ.treasury < cost) return { ok: false, why: `Costs $${cost.toFixed(2)}M; your endowment has $${civ.treasury.toFixed(2)}M.` };
+    return { ok: true, cost };
+  }
+  function hire(cp, type) {
+    const chk = canHire(cp, type); if (!chk.ok) return chk;
+    const civ = state.civs[cp.civ];
+    civ.treasury = +(civ.treasury - chk.cost).toFixed(2); cp.hired = state.turn;
+    if (UNITS[type].costsSize) cp.size--;
+    const u = addUnit(cp.civ, type, [...cp.hex]);
+    if (cp.civ === state.player) state.stats.trained[type] = (state.stats.trained[type] || 0) + 1;
+    return { ok: true, unit: u, cost: chk.cost };
+  }
+
+  // ----- Campus Security: every campus defends itself, even with no units on it -----
+  // Grows with size and improvements; each failed attack this turn wears it down (like Shaken).
+  function campusSecurity(cp) {
+    const blds = cp.buildings.filter(b => !b.startsWith('w:')).length;
+    const base = 2 + cp.size * 0.3 + Math.min(2, blds * 0.25) + (cp.civ === 'ivyplus' ? 1 : 0);
+    return +(base * Math.max(0.4, 1 - 0.2 * (cp._secHits || 0))).toFixed(1);
+  }
   function buildInfo(cp) {
+    if (cp.build.startsWith('b:') && cp.buildings.includes(cp.build.slice(2))) cp.build = firstProject(cp); // already built
     const [kind, id] = cp.build.split(':');
     const m = isAI(cp.civ) ? L().aiCost : 1;
+    if (kind === 'c') return { kind: 'campaign', name: 'Capital Campaign', cost: 0 };
     if (kind === 'u') return { kind: 'unit', name: UNITS[id].name, cost: Math.round(UNITS[id].cost * m) };
     if (kind === 'b') return { kind: 'building', name: BUILDINGS[id].name, cost: Math.round(costOf(cp.civ, BUILDINGS[id].cost) * m) };
     return { kind: 'wonder', name: WONDERS[id].name, cost: Math.round(costOf(cp.civ, WONDERS[id].cost) * m) };
   }
-  const buyPrice = cp => { const b = buildInfo(cp), left = Math.max(0, b.cost - cp.store); return +(left * (b.kind === 'wonder' ? 0.04 : 0.02)).toFixed(2); };
+  const buyPrice = cp => { const b = buildInfo(cp); if (b.kind === 'campaign') return 0; const left = Math.max(0, b.cost - cp.store); return +(left * (b.kind === 'wonder' ? 0.04 : 0.02)).toFixed(2); };
   function sellBuilding(cp, id) {
     const b = BUILDINGS[id]; if (!b) return 0;
     const v = senateVote(cp.civ, `selling the ${b.name}`); if (!v.ok) return { blocked: v.why };
@@ -825,6 +862,7 @@ export function createGame(world, opts = {}) {
     let amt = u.type === 'vocational' ? 3 : u.type === 'bootcamp' ? 4 : u.type === 'canadian' ? 4 : 5 + Math.floor((att ? att.prestige : 0) / 12);
     if (att) amt += fx(u.civ, 'poachPlus');
     amt -= Math.floor((def ? def.prestige : 0) / 20) + defenders(cp) * 3;
+    amt -= Math.floor(cp.size / 6); // Campus Security and a settled student body
     if (hasRetention(cp)) amt = Math.floor(amt / 2);
     return Math.max(1, amt);
   }
@@ -864,7 +902,7 @@ export function createGame(world, opts = {}) {
       if (civ.treasury < cost) return { ok: false, why: `A merger costs ${'$' + cost.toFixed(2)}M to pay off its debts.` };
       civ.treasury = +(civ.treasury - cost).toFixed(2);
       const oldCiv = cp.civ;
-      cp.civ = civId; cp.distress = 0; cp.drained = {}; cp.growth = 0; cp.integrate = 3; cp.build = 'u:adjuncts';
+      cp.civ = civId; cp.distress = 0; cp.drained = {}; cp.growth = 0; cp.integrate = 3; cp.build = firstProject(cp);
       state.units = state.units.filter(u => !(u.civ === oldCiv && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1]));
       rehome(cp, civId);
       return { ok: true, text: `<b>${who}</b> absorbs <b>${cp.name}</b> from ${loser}. Expect a few turns of integration: alumni protests, a mascot fight and half the usual Funding.` };
@@ -910,7 +948,7 @@ export function createGame(world, opts = {}) {
   // Odds the attacker wins, for the UI.
   function attackOdds(u, target) {
     const foes = enemyUnitsAt(u.civ, ...target);
-    if (!foes.length) return 1;
+    if (!foes.length) { const cp = campusAt(...target); if (!cp) return 1; const a = unitDef(u.type).attack; return a / (a + campusSecurity(cp)); }
     const best = foes.slice().sort((a, b) => defenseOf(b) - defenseOf(a))[0];
     const a = unitDef(u.type).attack, d = defenseOf(best);
     return a / (a + d);
@@ -954,6 +992,14 @@ export function createGame(world, opts = {}) {
     }
     // an undefended rival campus: hostile takeover
     if (u.civ !== 'barb' && state.civs[u.civ] && !state.civs[u.civ].ai) { const v = senateVote(u.civ, 'a hostile takeover'); if (!v.ok) { u.moves = 0; return { ok: true, won: false, title: 'Vetoed', text: v.why }; } }
+    { // Campus Security is the last line of defense
+      const sec = campusSecurity(cp), p = att.attack / (att.attack + sec), won = rand() < p;
+      if (u.civ === state.player) { state.stats.battles++; if (won) state.stats.battlesWon++; }
+      if (!won) {
+        state.units = state.units.filter(x => x !== u); cp._secHits = (cp._secHits || 0) + 1; updateFog();
+        return { ok: true, won: false, title: 'Defeat', text: `${u.civ === state.player ? 'Your odds were' : 'The attackers\' odds were'} ${Math.round(p * 100)}%. ${poss(cp.name)} Campus Security (defense ${sec}) turns back ${poss(who)} ${att.name}. Security is worn down for the rest of the turn.`, security: true };
+      }
+    }
     if (u.civ === 'barb') { cp.size = Math.max(1, cp.size - 1); return { ok: true, won: true, title: 'Raided', text: `${att.name} raids ${cp.name}: it loses 1 size.` }; }
     if (u.civ === state.player) state.stats.takeovers++;
     return { ok: true, won: true, ...capture(cp, u) };
@@ -969,7 +1015,7 @@ export function createGame(world, opts = {}) {
     const lost = cp.buildings.filter(b => !b.startsWith('w:'));
     let destroyed = null;
     if (lost.length) { destroyed = lost[Math.floor((cp.id * 7 + state.turn) % lost.length)]; cp.buildings = cp.buildings.filter(b => b !== destroyed); }
-    cp.civ = civId; cp.distress = 0; cp.drained = {}; cp.growth = 0; cp.integrate = 3; cp.store = 0; cp.build = 'u:adjuncts';
+    cp.civ = civId; cp.distress = 0; cp.drained = {}; cp.growth = 0; cp.integrate = 3; cp.store = 0; cp.build = firstProject(cp);
     rehome(cp, civId);
     const prize = loserId === 'ivyplus' ? 6 : 0; winner.prestige += prize;
     u.hex = [...cp.hex]; updateFog();
@@ -1286,12 +1332,15 @@ export function createGame(world, opts = {}) {
     }
     if (cp.integrate > 0) cp.integrate--;
     cp.store += y.g + (pc.payoutG || 0);
+    if (cp.build.startsWith('u:') && cp.civ !== 'ivyplus') cp.build = firstProject(cp); // units are hired now, not built (older saves)
     const [kind, id] = cp.build.split(':');
+    if (kind === 'c') { state.civs[cp.civ].treasury = +(state.civs[cp.civ].treasury + cp.store * 0.01).toFixed(2); cp.store = 0; return; }
     const info = buildInfo(cp);
     if (kind === 'w' && state.wonders[id]) {
       const owner = state.campuses.find(c => c.id === state.wonders[id]);
-      if (mine) notes.push(`${owner ? owner.name : 'Someone'} finished ${info.name} first. ${cp.name} switches to Adjuncts; its Funding carries over.`);
-      cp.build = 'u:adjuncts'; return;
+      cp.build = firstProject(cp);
+      if (mine) notes.push(`${owner ? owner.name : 'Someone'} finished ${info.name} first. ${cp.name} switches to ${buildInfo(cp).name}; its Funding carries over.`);
+      return;
     }
     if (cp.store < info.cost) return;
     if (kind === 'u') {
@@ -1312,7 +1361,7 @@ export function createGame(world, opts = {}) {
       }
       if (mine) notes.push(kind === 'w' ? `${cp.name} completes a Wonder: ${info.name}!` : `${cp.name} completes the ${info.name}.`);
       const next = buildOptions(cp).find(o => o.kind === 'building');
-      cp.build = next ? next.key : 'u:adjuncts';
+      cp.build = next ? next.key : 'c:campaign';
     }
   }
 
@@ -1370,6 +1419,7 @@ export function createGame(world, opts = {}) {
     state.year += 2; state.turn += 1;
     world.computeDevelopment(state.year);
     state.units.forEach(u => { u.moves = u.task ? 0 : unitDef(u.type).moves * 3; u.shaken = 0; });
+    state.campuses.forEach(c => { c._secHits = 0; });
     state.units.filter(u => u.civ === state.player && u.path).forEach(u => events.push(...advance(u)));
     state.units.filter(u => u.civ === state.player && (u._arrived || u._blocked)).forEach(u => {
       const near = state.campuses.slice().sort((a, b) => world.distHex(a.hex, u.hex) - world.distHex(b.hex, u.hex))[0];
@@ -1383,7 +1433,7 @@ export function createGame(world, opts = {}) {
       if (near.length) {
         const def = state.units.filter(u => u.civ === state.player && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1] && ['adjuncts', 'faculty'].includes(u.type)).length;
         const who = [...new Set(near.map(u => `${u.civ === 'barb' ? '' : CIVS[u.civ].name + ' '}${unitDef(u.type).name}`))].join(', ');
-        notes.push(`Threat near ${cp.name}: ${who}. ${def ? `${def} defender${def > 1 ? 's' : ''} on campus.` : 'NO DEFENDERS! Train Adjuncts or Tenured Faculty.'}`);
+        notes.push(`Threat near ${cp.name}: ${who}. ${def ? `${def} defender${def > 1 ? 's' : ''} on campus.` : `Only Campus Security (${campusSecurity(cp)}) defends it. Hire Adjuncts or Tenured Faculty there.`}`);
       }
     });
     const era = eraOf(state.year).name;
@@ -1529,17 +1579,14 @@ export function createGame(world, opts = {}) {
     }
     state.units.filter(u => u.civ === P).forEach(u => { u.path = null; u.goal = null; u.sentry = false; u._goal = undefined; u.moves = unitDef(u.type).moves * 3; });
     // every campus you inherit gets at least one defender
-    state.campuses.filter(c => c.civ === P).forEach(cp => {
-      if (!state.units.some(u => u.civ === P && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1] && ['adjuncts', 'faculty'].includes(u.type)))
-        addUnit(P, state.year >= 1966 ? 'faculty' : 'adjuncts', [...cp.hex]).sentry = true;
-    });
+    state.campuses.filter(c => c.civ === P && c.build.startsWith('u:')).forEach(cp => { cp.build = firstProject(cp); });
     // by a later era everyone knows the map: reveal it all as last-seen (rivals' units stay hidden until you see them)
     for (let r = 0; r < world.rows; r++) for (let c = 0; c < world.cols; c++) if (!state.fog[r][c]) state.fog[r][c] = 1;
     updateFog();
   }
 
   updateFog();
-  const api = { giftAmount, summerMelt, hasRetention, atWar, relOf, declare, propose, proposals, answer, checkContact, strengthOf, repWord, attitudeWord, STATUS,
+  const api = { hire, canHire, hireCost, personnelOptions, campusSecurity, firstProject, giftAmount, summerMelt, hasRetention, atWar, relOf, declare, propose, proposals, answer, checkContact, strengthOf, repWord, attitudeWord, STATUS,
     state, world, siteOk, ring: ringHexes, moodOf, setGov, senateVote, rankScores, adjacentRivals, attack, canAttack, attackOdds, enemyUnitsAt, defenseOf, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
     campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, interstateLinks, findPath, advance, setGoto, pathTurns, passable, canFound, found, startRoad,
     endTurn, startTurnUnits, updateFog, moveCost, buildOptions, buildInfo, buyPrice, sellBuilding, availableTechs, setResearch, knows, ownsWonder

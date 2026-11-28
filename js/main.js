@@ -22,6 +22,8 @@ const CONCEPTS = `<table>
   <tr><th>Ivy Plus</th><td>Elite independents that appear one per era: Midway University (1966), Leland Junior University (1982), Tobacco Road University (2000) and Hedge Hall University (2020). Each opens big, well built and guarded by Tenured Faculty. Take one over for +6 Prestige, before the Ivy League does.</td></tr>
   <tr><th>Diplomacy</th><td>Like Civ II. You meet a rival system when your units or campuses come near theirs. With each one you have No treaty, Competition, a Ceasefire (4 turns) or a Peace Accord. You can only attack or poach a system you're in Competition with; doing it otherwise means declaring Competition first, and breaking a Ceasefire or Peace Accord costs reputation with every president. Rival presidents may offer treaties, demand "consulting fees" or declare Competition on you. Press <kbd>3</kbd> (World → Diplomacy) to propose treaties, send gifts, exchange research or make demands. Rivals still compete with each other.</td></tr>
   <tr><th>Funding</th><td>What a campus produces to build things (Civ II's shields): from Recruitment Area tiles, Funding sources on the map, and the endowment payout.</td></tr>
+  <tr><th>Campus Security</th><td>Every campus defends itself, even with no units on it: defense 2, plus 0.3 per size, plus a little for each improvement. Attackers fight your units first (+50% on campus), then Campus Security. Each failed attack wears Security down for the rest of the turn. Raiders that beat it cost the campus a size.</td></tr>
+  <tr><th>Capital projects and Personnel</th><td>Campuses build improvements and Wonders with their Funding (capital projects); when there's nothing worth building, a Capital Campaign sends the Funding to the endowment. People are hired, not built: each campus can hire one unit a turn, paid from the endowment, and it starts work right away. Open a campus and use Hire personnel.</td></tr>
   <tr><th>Summer Melt</th><td>From 2014, admitted students who never show up in the fall. Every campus of size 5 or more loses a little growth each turn (more at bigger campuses). A Retention Specialist (from 1990) on a campus stops it there and halves what rival recruiters poach.</td></tr>
   <tr><th>Consultant Advice</th><td>Like Civ II's Instant Advice: a short tip pops up when a choice looks risky (an undefended campus, long odds, no research, high tuition). Turn it off from the tip or the View menu.</td></tr>
   <tr><th>Battle</th><td>Odds are attack ÷ (attack + defense). Campuses give defenders +50%, standing guard +25%, hills +25%. Every fight leaves the whole garrison Shaken: −1 defense each for the rest of the turn, so attack in waves. Attackers: Transfer Recruiting Team (1960), Merger Task Force (1982), Private Equity Firm (2000).</td></tr>
@@ -81,7 +83,7 @@ async function start() {
       const intro = st.year > 1946 ? `You run <b>${esc(home.name)}</b> and the rest of the system.` : (CIVS[P].intro || '').replace('{home}', esc(home.name));
       const later = st.year > 1946
         ? `<p>History has played out from 1946 to ${st.year}. You now have <b>${myCampuses().length} campus${myCampuses().length > 1 ? 'es' : ''}</b> and ${game.state.civs[P].techs.length} techs. Look around the map before you move: rivals have grown too.</p>`
-        : `<p>Start by moving your <b>Admissions Recruiter</b> out to explore, and use your <b>Founding Committee</b> to found a second campus a few hexes away. Press <b>Enter</b> or <b>End turn</b> when you're done.</p>`;
+        : `<p>Start by moving your <b>Admissions Recruiter</b> out to explore, and use your <b>Founding Committee</b> to found a second campus a few hexes away. Campuses build improvements with Funding; click your campus to <b>hire</b> more people (one a turn, paid from the endowment). Press <b>Enter</b> or <b>End turn</b> when you're done.</p>`;
       showEvents([{ title: `${st.year}: ${era}`, text: `<p>You lead the <b>${esc(CIVS[P].name)}</b>. ${intro}</p>${later}<p>First, your Provost needs to know what to research.</p>` }], () => researchDialog(() => nextUnit()));
     } else nextUnit();
   }
@@ -232,8 +234,9 @@ async function start() {
         <div class="bar-label"><span>Growth</span><span>${surplus >= 0 ? '+' : ''}${surplus} / turn · ${Math.max(0, cp.growth)} of ${need}</span></div>
         <div class="bar"><i style="width:${Math.min(100, Math.max(0, cp.growth) / need * 100)}%;background:#4f8a3c"></i></div>
         <div class="yields"><span>Students <b>${y.s}</b></span><span>Funding <b>${y.g}</b></span><span>Philanthropy <b>${y.d}</b></span></div>
-        <div class="bar-label"><span>Building <b>${esc(info.name)}</b></span><span>${turns === 1 ? '1 turn' : turns + ' turns'}</span></div>
-        <div class="bar"><i style="width:${Math.min(100, cp.store / info.cost * 100)}%;background:#14286e"></i></div>
+        ${info.kind === 'campaign' ? '<div class="small">Capital Campaign: Funding goes to the endowment.</div>' : `<div class="bar-label"><span>Building <b>${esc(info.name)}</b></span><span>${turns === 1 ? '1 turn' : turns + ' turns'}</span></div>
+        <div class="bar"><i style="width:${Math.min(100, cp.store / info.cost * 100)}%;background:#14286e"></i></div>`}
+        <div class="small muted">Campus Security ${game.campusSecurity(cp)} · ${cp.hired === game.state.turn ? 'hired someone this turn' : 'can hire one person this turn'}</div>
         <div class="orders"><button class="btn" id="open-cs">Open campus screen <kbd>Enter</kbd></button></div>
         <div class="muted small">Dotted hexes are its Recruitment Area; bright ones are worked (Students·Funding·Philanthropy). Double-click a campus to open it.</div>`;
       $('open-cs').addEventListener('click', () => openCampus(cp));
@@ -390,7 +393,7 @@ async function start() {
     }
     const here = game.campusAt(...u.hex);
     if (here && here.civ === u.civ && DEFENDER_TYPES.includes(u.type) && game.unitsAt(...u.hex).filter(x => x.civ === u.civ && DEFENDER_TYPES.includes(x.type)).length === 1)
-      advise('left-undefended', `That was the last defender at ${esc(here.name)}. An undefended campus can be taken over by anyone who walks in. Train another defender there soon.`);
+      advise('left-undefended', `That was the last defender at ${esc(here.name)}. Only Campus Security (defense ${game.campusSecurity(here)}) is left to hold it if a rival in Competition attacks.`);
     walkTo(u, target);
   }
 
@@ -445,6 +448,7 @@ async function start() {
   function battleInfo(u, target) {
     const foes = game.enemyUnitsAt(u.civ, ...target), cp = game.campusAt(...target);
     const def = foes.slice().sort((a, b) => game.defenseOf(b) - game.defenseOf(a))[0];
+    if (!def && cp) { const sec = game.campusSecurity(cp); return { att: UNITS[u.type].name, attack: unitDef(u.type).attack, def: 'Campus Security', defCiv: sysLabel(cp.civ), base: sec, defense: sec, mods: cp._secHits ? [`worn down ×${cp._secHits}`] : [], odds: game.attackOdds(u, target), campus: cp.name, security: true }; }
     if (!def) return { att: UNITS[u.type].name, attack: unitDef(u.type).attack, campus: cp && cp.name, undefended: true };
     const dd = unitDef(def.type), mods = [];
     if (cp && cp.civ === def.civ) mods.push('+50% on its campus');
@@ -458,7 +462,7 @@ async function start() {
     const head = pre.undefended ? '' : `<table class="battle"><tr><th>Attacker</th><td><b>${esc(pre.att)}</b></td><td>Attack <b>${pre.attack}</b></td></tr>
       <tr><th>Defender</th><td><b>${esc(pre.def)}</b> <span class="small muted">(${esc(pre.defCiv)})</span></td><td>Defense <b>${pre.defense.toFixed(1)}</b> <span class="small muted">(base ${pre.base}${pre.mods.length ? ', ' + esc(pre.mods.join(', ')) : ''})</span></td></tr>
       <tr><th>Odds</th><td colspan="2"><b>${Math.round(pre.odds * 100)}%</b> to win</td></tr></table>`;
-    const next = pre.undefended ? '' : won
+    const next = pre.undefended ? '' : pre.security ? (won ? '' : '<p>Campus Security is worn down for the rest of the turn: the next attacker gets better odds.</p>') : won
       ? (left > 0 ? `<p>${left} defender${left > 1 ? 's' : ''} still hold${left > 1 ? '' : 's'} ${pre.campus ? esc(pre.campus) : 'the hex'}, now <b>Shaken</b>. Attack again this turn while they're weakened.</p>` : pre.campus ? `<p><b>${esc(pre.campus)} is undefended.</b> Move any unit in to take it over.</p>` : '')
       : `<p>The defenders are <b>Shaken</b> for the rest of the turn: the next attacker gets better odds.</p>`;
     return { sound: 'none', title: won ? '⚔ Victory!' : '✖ Defeat', text: `${head}<p>${esc(res.text)}</p>${next}<label class="radio small"><input type="checkbox" id="br-off"> Don't show battle reports (results still appear in the status bar)</label>`,
@@ -746,6 +750,7 @@ async function start() {
       onChange: () => { refreshStatus(); save(); renderSelection(); R.draw(); },
       onClose: closeCampus,
       onPick: (c, key) => productionAdvice(c, key),
+      onHire: (c, r) => { if (!r.ok) { setStatus(r.why); return; } setStatus(`${c.name} hires ${UNITS[r.unit.type].name} for $${r.cost.toFixed(2)}M. It's on campus and ready for orders.`); hireAdvice(c, r.unit.type); },
       onActivate: u => { closeCampus(); u.sentry = false; u._skipOnce = false; ui.active = u; ui.campus = null; setStatus(`${UNITS[u.type].name} awaiting orders.`); renderSelection(); R.draw(); },
       onSwitch: d => { const mine = myCampuses(); const i = mine.indexOf(cp); closeCampus(); openCampus(mine[(i + d + mine.length) % mine.length]); } });
   }
@@ -808,13 +813,15 @@ async function start() {
   }
   const DEFENDER_TYPES = ['adjuncts', 'faculty', 'retention'];
   const ATTACK_TYPES = ['transfer', 'mtf', 'pe'];
+  function hireAdvice(cp, id) {
+    const atWarWith = game.state.systems.filter(c => c !== game.state.player && game.relOf(c).status === 'competition');
+    if (ATTACK_TYPES.includes(id) && !atWarWith.length) advise('attack-peace', `You aren't in Competition with anyone. Attacking will mean declaring it first, and poaching with Admissions Recruiters is usually the cheaper way to grow at a rival's expense.`);
+    else if (id === 'committee' && cp.size <= 2) advise('committee-small', `The Founding Committee took one size from ${esc(cp.name)}, now size ${cp.size}. Smaller campuses grow back slowly.`);
+    else if (DEFENDER_TYPES.includes(id) && !atWarWith.length && id !== 'retention') advise('defender-peace', `Campus Security already defends every campus. Extra defenders matter most near a rival you're in Competition with.`);
+  }
   function productionAdvice(cp, key) {
     const [kind, id] = key.split(':');
-    const guards = game.unitsAt(...cp.hex).filter(u => u.civ === cp.civ && DEFENDER_TYPES.includes(u.type)).length;
-    if (kind === 'u' && ATTACK_TYPES.includes(id) && !guards) advise('attack-undefended', `${esc(cp.name)} has no defenders. Train Adjuncts or Tenured Faculty first, or a rival could walk right in while your ${esc(UNITS[id].name)} is away.`);
-    else if (kind === 'u' && id === 'committee' && cp.size <= 2) advise('committee-small', `A Founding Committee takes one size from ${esc(cp.name)}. At size ${cp.size}, it may be better to grow first.`);
-    else if (kind === 'w' && cp.size < 5) advise('wonder-small', `Wonders are expensive. ${esc(cp.name)} is only size ${cp.size}; your biggest campus would finish it much sooner, before a rival beats you to it.`);
-    else if (kind === 'u' && id === 'retention' && !game.summerMelt(cp) && game.state.year >= 2014) advise('retention-small', `${esc(cp.name)} is too small to lose students to Summer Melt. A Retention Specialist still halves poaching here.`);
+    if (kind === 'w' && cp.size < 5) advise('wonder-small', `Wonders are expensive. ${esc(cp.name)} is only size ${cp.size}; your biggest campus would finish it much sooner, before a rival beats you to it.`);
   }
   function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {} }
   if (prefs.sfx === undefined) prefs.sfx = true;

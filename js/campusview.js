@@ -169,9 +169,9 @@ function drawArea(canvas, cp, game, sprites) {
   });
 }
 
-export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, onSwitch, onActivate, onPick }) {
+export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, onSwitch, onActivate, onPick, onHire }) {
   const civ = game.state.civs[cp.civ];
-  let picking = false;
+  let picking = false; // false | 'capital' | 'personnel'
   const statusOf = u => u.task === 'road' ? 'Building a road' : u.goal ? 'On a Go To' : u.sentry ? 'Holding office hours' : u.moves > 0 ? 'Ready for orders' : 'Done this turn';
   function render() {
     const y = game.campusYield(cp), need = growthNeed(cp.size), cap = game.campusCap(cp);
@@ -183,7 +183,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
     const mood = game.moodOf(cp);
     const commuters = (cp._worked || []).filter(h => ['C', 'S'].includes(game.world.devAt(...h))).length;
     const comShare = Math.round(commuters / Math.max(1, (cp._worked || []).length) * 100);
-    const groups = { unit: 'Units', building: 'Improvements', wonder: 'Wonders of the World' };
+    const groups = { building: 'Improvements', wonder: 'Wonders of the World', campaign: 'Nothing to build' };
     host.innerHTML = `
     <div class="cs" role="dialog" aria-label="${esc(cp.name)}">
       <header class="titlebar" style="background:${CIVS[cp.civ].color}">
@@ -212,31 +212,41 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
           <div class="row"><span>${OLD_MAIN_BY_CIV[cp.civ]}</span><span class="muted">—</span></div>
           ${cp.buildings.map(b => b.startsWith('w:') ? `<div class="row"><span><b>${esc(WONDERS[b.slice(2)].name)}</b> (Wonder)</span><span class="muted">—</span></div>` : `<div class="row"><span title="${esc(BUILDINGS[b].about)}">${esc(BUILDINGS[b].name)}</span><span class="muted">${money(BUILDINGS[b].upkeep)}</span>${cp.civ === game.state.player ? `<button class="btn tiny" data-sell="${b}">Sell</button>` : ''}</div>`).join('')}
         </div></section>
-        <section class="panel"><div class="wtitle">Now building</div><div class="pad">
-          <div class="build-name">${esc(info.name)} <span class="muted small">(${info.kind})</span></div>
+        <section class="panel"><div class="wtitle cs-tabs"><button class="cs-tab on" data-tab="capital">Capital project</button><button class="cs-tab" data-tab="personnel">Personnel</button></div><div class="pad">
+          ${info.kind === 'campaign' ? `<div class="build-name">Capital Campaign</div><div class="small">${y.g} Funding a turn goes to the endowment (+${money(y.g * 0.01)}).</div>`
+          : `<div class="build-name">${esc(info.name)} <span class="muted small">(${info.kind === 'wonder' ? 'Wonder' : 'improvement'})</span></div>
           <div class="bar-label"><span>${cp.store} of ${info.cost} Funding</span><span>${turns === 1 ? '1 turn' : turns + ' turns'}</span></div>
-          <div class="bar"><i style="width:${Math.min(100, cp.store / info.cost * 100)}%;background:${CIVS[cp.civ].color}"></i></div>
+          <div class="bar"><i style="width:${Math.min(100, cp.store / info.cost * 100)}%;background:${CIVS[cp.civ].color}"></i></div>`}
           <div class="small muted" id="cs-about">${esc((opts.find(o => o.key === cp.build) || {}).about || '')}</div>
-          <div class="orders"><button class="btn" id="cs-change">Change production…</button></div>
-          <div class="orders"><button class="btn" id="cs-buy" ${civ.treasury >= buy && buy > 0 ? '' : 'disabled'}>Buy now for ${money(buy)}</button><span class="small muted">Endowment ${money(civ.treasury)}</span></div>
+          <div class="orders"><button class="btn" id="cs-change">Change capital project…</button>${buy > 0 ? `<button class="btn" id="cs-buy" ${civ.treasury >= buy ? '' : 'disabled'}>Buy now for ${money(buy)}</button>` : ''}</div>
+          <div class="orders"><button class="btn" id="cs-hire" ${cp.hired === game.state.turn ? 'disabled' : ''}>Hire personnel…</button><span class="small muted">${cp.hired === game.state.turn ? 'Hired someone this turn.' : 'One hire a turn, paid from the endowment.'} Endowment ${money(civ.treasury)}</span></div>
+          <div class="small muted">Campus Security: defense <b>${game.campusSecurity(cp)}</b> (grows with size and improvements).</div>
         </div></section>
         <section class="panel cs-oncampus"><div class="wtitle">On campus</div><div class="pad list">
           ${units.length ? units.map((u, i) => { const t = UNITS[u.type]; return `<div class="cs-unit"><canvas class="cs-ico" data-ico="${t.sprite}" width="28" height="28"></canvas>
             <div class="cs-utext"><b>${esc(t.name)}</b> <span class="muted small">A${t.attack} D${t.defense} M${t.moves}</span><div class="small muted">${statusOf(u)}</div></div>
-            ${onActivate ? `<button class="btn small" data-act-unit="${i}" title="Close the campus screen and give this unit orders">Activate</button>` : ''}</div>`; }).join('') : '<div class="muted">No units here. An undefended campus can be taken over.</div>'}
-          <div class="small muted" style="margin-top:8px">Every size uses 2 Students a turn. Financial Aid (in the budget) adds growth and keeps students content. Keep a defender here holding office hours.</div>
+            ${onActivate ? `<button class="btn small" data-act-unit="${i}" title="Close the campus screen and give this unit orders">Activate</button>` : ''}</div>`; }).join('') : '<div class="muted">No units here. Campus Security still defends it.</div>'}
+          <div class="small muted" style="margin-top:8px">Every size uses 2 Students a turn. Financial Aid (in the budget) adds growth and keeps students content. Campus Security defends every campus; units holding office hours add to it.</div>
           <div class="small warn" id="cs-msg"></div>
         </div></section>
       </div>
-      ${picking ? `<div class="cs-pick" role="dialog" aria-label="Change production"><div class="wtitle">What should ${esc(cp.name)} build?</div><div class="cs-pick-body">
-        ${Object.entries(groups).map(([k, label]) => { const os = opts.filter(o => o.kind === k); return os.length ? `<h4>${label}</h4>${os.map(o => { const t = k === 'unit' ? UNITS[o.key.slice(2)] : null; const turnsTo = y.g > 0 ? Math.ceil(o.cost / y.g) : '—';
+      ${picking ? `<div class="cs-pick" role="dialog" aria-label="${picking === 'personnel' ? 'Hire personnel' : 'Change capital project'}"><div class="wtitle cs-tabs"><button class="cs-tab${picking === 'capital' ? ' on' : ''}" data-pickmode="capital">Capital projects</button><button class="cs-tab${picking === 'personnel' ? ' on' : ''}" data-pickmode="personnel">Personnel</button></div><div class="cs-pick-body">
+        ${picking === 'capital' ? `<p class="small muted">Capital projects are built with this campus's Funding (${y.g} a turn).</p>` + Object.entries(groups).map(([k, label]) => { const os = opts.filter(o => o.kind === k); return os.length ? `<h4>${label}</h4>${os.map(o => { const turnsTo = y.g > 0 ? Math.ceil(o.cost / y.g) : '—';
           return `<button class="cs-opt${o.key === cp.build ? ' on' : ''}" data-pick="${o.key}">
-            ${t ? `<canvas class="cs-ico" data-ico="${t.sprite}" width="28" height="28"></canvas>` : `<span class="cs-glyph ${k}">${k === 'wonder' ? '★' : esc(o.name[0])}</span>`}
-            <span class="cs-otext"><b>${esc(o.name)}</b> <span class="muted small">${o.cost} Funding · ${turnsTo} turn${turnsTo === 1 ? '' : 's'}${o.upkeep ? ` · ${money(o.upkeep)}/turn upkeep` : ''}</span><span class="small">${esc(o.about || '')}</span></span></button>`; }).join('')}` : ''; }).join('')}
+            <span class="cs-glyph ${k}">${k === 'wonder' ? '★' : k === 'campaign' ? '$' : esc(o.name[0])}</span>
+            <span class="cs-otext"><b>${esc(o.name)}</b> <span class="muted small">${k === 'campaign' ? `+${money(y.g * 0.01)} a turn` : `${o.cost} Funding · ${turnsTo} turn${turnsTo === 1 ? '' : 's'}${o.upkeep ? ` · ${money(o.upkeep)}/turn upkeep` : ''}`}</span><span class="small">${esc(o.about || '')}</span></span></button>`; }).join('')}` : ''; }).join('')
+        : `<p class="small muted">Hire one person or team a turn at each campus. They're paid from the endowment (${money(civ.treasury)}) and start work right away.${cp.hired === game.state.turn ? ' <b>This campus has already hired someone this turn.</b>' : ''}</p>` + game.personnelOptions(cp).map(o => { const chk = game.canHire(cp, o.id);
+          return `<button class="cs-opt" data-hire="${o.id}" ${chk.ok ? '' : `disabled title="${esc(chk.why)}"`}>
+            <canvas class="cs-ico" data-ico="${o.unit.sprite}" width="28" height="28"></canvas>
+            <span class="cs-otext"><b>${esc(o.name)}</b> <span class="muted small">${money(o.cost)} · Attack ${o.unit.attack} · Defense ${o.unit.defense} · Moves ${o.unit.moves}</span><span class="small">${esc(o.about || '')}</span>${chk.ok ? '' : `<span class="small warn">${esc(chk.why)}</span>`}</span></button>`; }).join('')}
         </div><div class="dbtns"><button class="btn" id="cs-pick-cancel">Cancel</button></div></div>` : ''}
     </div>`;
     host.querySelectorAll('canvas[data-ico]').forEach(c => { const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#ece7d6'; g.fillRect(0, 0, 28, 28); g.drawImage(sprites.get(c.dataset.ico, CIVS[cp.civ].color), 0, 0, 28, 28); });
-    host.querySelector('#cs-change').addEventListener('click', () => { picking = true; render(); host.querySelector('.cs-opt.on')?.scrollIntoView({ block: 'center' }); });
+    host.querySelector('#cs-change').addEventListener('click', () => { picking = 'capital'; render(); host.querySelector('.cs-opt.on')?.scrollIntoView({ block: 'center' }); });
+    host.querySelector('#cs-hire').addEventListener('click', () => { picking = 'personnel'; render(); });
+    host.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { picking = b.dataset.tab; render(); }));
+    host.querySelectorAll('[data-pickmode]').forEach(b => b.addEventListener('click', () => { picking = b.dataset.pickmode; render(); }));
+    host.querySelectorAll('[data-hire]').forEach(b => b.addEventListener('click', () => { const r = game.hire(cp, b.dataset.hire); picking = false; onChange(); render(); if (onHire) onHire(cp, r); }));
     host.querySelector('#cs-pick-cancel')?.addEventListener('click', () => { picking = false; render(); });
     host.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { cp.build = b.dataset.pick; picking = false; onChange(); render(); if (onPick) onPick(cp, cp.build); }));
     host.querySelectorAll('[data-act-unit]').forEach(b => b.addEventListener('click', () => onActivate(units[+b.dataset.actUnit])));
@@ -245,7 +255,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
     host.querySelector('[data-cs="close"]').addEventListener('click', onClose);
     host.querySelector('[data-cs="prev"]').addEventListener('click', () => onSwitch(-1));
     host.querySelector('[data-cs="next"]').addEventListener('click', () => onSwitch(1));
-    host.querySelector('#cs-buy').addEventListener('click', () => { const p = game.buyPrice(cp); if (civ.treasury >= p) { civ.treasury = +(civ.treasury - p).toFixed(2); cp.store = game.buildInfo(cp).cost; onChange(); render(); } });
+    host.querySelector('#cs-buy')?.addEventListener('click', () => { const p = game.buyPrice(cp); if (civ.treasury >= p) { civ.treasury = +(civ.treasury - p).toFixed(2); cp.store = game.buildInfo(cp).cost; onChange(); render(); } });
     host.querySelectorAll('[data-sell]').forEach(b => b.addEventListener('click', () => { const r = game.sellBuilding(cp, b.dataset.sell); if (r && r.blocked) { const m = host.querySelector('#cs-msg'); if (m) m.textContent = r.blocked; return; } onChange(); render(); }));
   }
   render();
