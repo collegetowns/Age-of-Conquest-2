@@ -78,8 +78,9 @@ def chick(vol=1.0):
 REL = {'I': [0, 4, 7], 'IV': [5, 9, 0], 'V7': [7, 11, 2, 5], 'ii': [2, 5, 9], 'vi': [9, 0, 4], 'II7': [2, 6, 9, 0], 'VI7': [9, 1, 4, 7], 'iii': [4, 7, 11]}
 PREF = {'I': 0.35, 'V7': 0.3, 'IV': 0.25, 'ii': 0.05, 'vi': 0.05, 'II7': 0, 'VI7': 0, 'iii': 0}
 total_beats = sum(n['dur'] for n in notes)
-pickup = total_beats % beats_per_bar
-span = beats_per_bar / 2 if beats_per_bar >= 4 else beats_per_bar  # chord changes per half bar in 4/4
+pickup = tune.get('pickup', total_beats % beats_per_bar)
+compound = tune['meter'] == [6, 8]
+span = beats_per_bar / 2 if beats_per_bar >= 4 else (1.5 if compound else beats_per_bar)  # chord changes per half bar in 4/4
 
 def chord_at_windows():
     windows = {}
@@ -143,7 +144,7 @@ if march:
     put(crash(0.35), intro_beats)
 for p in range(passes):
     start = intro_beats + p * total_beats
-    full = (p == passes - 1) and (passes > 1 or not march)
+    full = tune.get('full') or ((p == passes - 1) and (passes > 1 or not march))
     pos = 0.0
     for n in notes:
         if n['midi'] is not None:
@@ -159,6 +160,20 @@ for p in range(passes):
     nbars = int(np.ceil((total_beats - pickup) / beats_per_bar))
     for b in range(nbars):
         bar0 = pickup + b * beats_per_bar; at = start + bar0
+        if compound:  # 6/8: two big beats, oom on each and pah on the third eighth
+            for k, bt in enumerate((0, 1.5)):
+                here = bar0 + bt
+                if here >= total_beats: break
+                name = chord_of(here); root, fifth = bass_notes(name)
+                put(tuba(midi_hz(root if k == 0 else fifth), BEAT * 0.9, 0.55), at + bt)
+                for t_ in chord_tones(name, 64): put(stab(midi_hz(t_), BEAT * 0.3, 0.07), at + bt + 1.0)
+                put(bass_drum(0.7 if k == 0 else 0.45), at + bt)
+                put(snare(0.5), at + bt + 1.0)
+                if full: put(chick(0.2), at + bt + 1.0)
+            if b % 8 == 7 or b == nbars - 1:
+                for k in range(6): put(snare(0.3 + 0.08 * k, 0.09), at + k * 0.5)
+            if full and b % 8 == 0: put(crash(0.25), at)
+            continue
         for beat in range(int(beats_per_bar)):
             here = bar0 + beat
             if here >= total_beats: break

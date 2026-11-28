@@ -5,7 +5,7 @@ import { createRenderer } from './render.js';
 import { createGame, START_SPOTS, CIVS, PLAYABLE, UNITS, unitDef, LEVELS, LEVEL_ORDER, MEDIA_COLLEGES, eraOf, growthNeed, techById, END_YEAR, GOVS, RANK_POLICIES, sysLabel } from './game.js';
 import { TECHS, BUILDINGS, WONDERS } from './rules.js';
 import { openCampusScreen } from './campusview.js';
-import { createAudio, TUNES } from './audio.js';
+import { createAudio, TUNES, TRACKS } from './audio.js';
 import { showTitle, readingLinks, FOOTER_HTML, diplomaHTML, paintDiplomaSeals, hallHTML, paintHallSeals, recordVictory, recordGameEnd } from './screens.js';
 import { tileColor, textureTile } from './render.js';
 import { drawSeal } from './seals.js';
@@ -77,7 +77,7 @@ async function start() {
     R.centerOn(...home.hex);
     refreshStatus(); setStatus('');
     if (quiet) { soundButtons(); return; } // loaded behind the title screen
-    audio.playMusic('game'); soundButtons();
+    audio.setEra(game.state.year, game.state.player); audio.playMusic('game'); soundButtons();
     if (!savedState) {
       const st = game.state, P = st.player, era = eraOf(st.year).name;
       const intro = st.year > 1946 ? `You run <b>${esc(home.name)}</b> and the rest of the system.` : (CIVS[P].intro || '').replace('{home}', esc(home.name));
@@ -141,7 +141,7 @@ async function start() {
     let hasSave = false; try { hasSave = !!localStorage.getItem(SAVE_KEY) && !game.state.over; } catch (e) {}
     ui.title = showTitle({ host: $('app'), world, tileColor, hasSave, audio, prefs, starts, isBlocked: () => ui.queue.length > 0, onSoundChange: soundButtons,
       onChoose: v => {
-        if (v === 'continue') { closeTitle(); audio.playMusic('game'); refreshStatus(); R.resize(); nextUnit(); }
+        if (v === 'continue') { closeTitle(); audio.setEra(game.state.year); audio.playMusic('game'); refreshStatus(); R.resize(); nextUnit(); }
         else if (v === 'new') newGameDialog(true, { startYear: 1946 });
         else if (v === 'quick') quickGameDialog();
         else if (v === 'hall') hallDialog();
@@ -532,6 +532,12 @@ async function start() {
     if (game.state.over) { endScreen(); return; }
     sfx('turn');
     const { notes, events } = game.endTurn();
+    audio.setEra(game.state.year);
+    { // Ode to Joy for a Wonder or a victory, and for Homecoming Week at most once every 12 years
+      const yr = game.state.year, big = notes.some(n => /completes a Wonder/.test(n)) || events.some(e => e.victory);
+      const homecoming = notes.some(n => /Homecoming Week at/.test(n)) && yr - (ui.lastOde || -99) >= 12;
+      if (big || homecoming) { ui.lastOde = yr; audio.celebrate(); }
+    }
     ui.campus = null;
     refreshStatus(); save();
     const text = notes.filter(n => typeof n === 'string');
@@ -1081,7 +1087,8 @@ async function start() {
       <p><b>The articles behind the game</b></p><div class="reading-list ts-reading-inline">${readingLinks()}</div>
       <p>Title type: <b>Versa</b> by James Lewis, used under its license.</p>
       <p>Map built from US Census boundaries (us-atlas) and Natural Earth (world-atlas). All pixel art and names are original parody.</p>
-      <p><b>Music</b> (♪ in the menu bar), played by the game's own chip synth from public-domain melodies: ${Object.values(TUNES).map(t => `<i>${esc(t.title)}</i> (${esc(t.credit)})`).join('; ')}. Melody transcriptions via abcnotation.com and folktunefinder.com.</p>
+      <p><b>Music</b> (♪ in the menu bar): pep-band arrangements made for this game, synthesized from public-domain melodies: ${Object.values(TRACKS).filter(t => !t.vintage).map(t => `<i>${esc(t.title)}</i>${t.school ? ` (${esc(t.school)})` : ''}, ${esc(t.credit)}`).join('; ')}. Melodies transcribed from public-domain sheet music (IMSLP; University of Wisconsin–Madison Libraries; the 1898 first edition of The Victors; Melrose band parts of the 1908 Victory March; the 1929 Ramblin' Wreck), abcnotation.com and folktunefinder.com.</p>
+      <p><b>Old records</b> (in the public domain): ${Object.values(TRACKS).filter(t => t.vintage).map(t => `<i>${esc(t.title)}</i>, ${esc(t.credit)}`).join('; ')}, via the Internet Archive.</p>
       <p class="small">${FOOTER_HTML}</p>`),
     'pedia-tiles': () => dialog('Collegiopedia: tile types', `<table>${['C', 'S', 'R', 'N'].map(k => `<tr><th>${TILE_INFO[k].name}</th><td>${TILE_INFO[k].text}</td></tr>`).join('')}</table>`),
     'pedia-units': () => dialog('Collegiopedia: units', `<table>${Object.values(UNITS).map(u => `<tr><th>${u.name}</th><td>${u.cost} Funding · ${u.moves} move${u.moves > 1 ? 's' : ''}. ${u.about}</td></tr>`).join('')}</table>`),

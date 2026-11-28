@@ -38,7 +38,7 @@ L:1/8
 K:G
 |:G2 B2 d2 B2|c2 e2 d4|B2 G2 A2 B2|A6 D2|G2 B2 d2 g2|f2 e2 d2 c2|B2 A2 G2 F2|G6 z2:|` }
 };
-export const PLAYLIST = ['anchors', 'quad', 'committee', 'gaudeamus'];
+export const PLAYLIST = ['anchors', 'victors', 'boomer', 'wisconsin', 'notredame', 'ramblin', 'quad', 'committee', 'gaudeamus'];
 // Band recordings made for this game (synthesized pep-band arrangements of public-domain melodies, in music/).
 // school: the college a song belongs to, shown in the now-playing note.
 export const TRACKS = {
@@ -46,8 +46,19 @@ export const TRACKS = {
   quad: { title: 'Quad March', school: null, credit: 'Original, for this game', file: 'music/quad.mp3' },
   committee: { title: 'Committee Meeting', school: null, credit: 'Original, for this game', file: 'music/committee.mp3' },
   gaudeamus: { title: 'Gaudeamus igitur', school: null, credit: 'Traditional student song, 18th century', file: 'music/gaudeamus.mp3' },
-  pomp: { title: 'Pomp and Circumstance', school: null, credit: 'Edward Elgar, 1901: the graduation march', file: 'music/pomp.mp3' }
+  pomp: { title: 'Pomp and Circumstance', school: null, credit: 'Edward Elgar, 1901: the graduation march', file: 'music/pomp.mp3' },
+  victors: { title: 'The Victors', school: 'University of Michigan', credit: 'Louis Elbel, 1898', file: 'music/victors.mp3' },
+  boomer: { title: 'Boomer Sooner', school: 'University of Oklahoma', credit: 'Words Arthur M. Alden, 1905, to "Yale Boola" by A. M. Hirsh, 1901', file: 'music/boomer.mp3' },
+  wisconsin: { title: 'On, Wisconsin!', school: 'University of Wisconsin', credit: 'W. T. Purdy, 1909', file: 'music/wisconsin.mp3' },
+  notredame: { title: 'Notre Dame Victory March', school: 'University of Notre Dame', credit: 'Michael J. and John F. Shea, 1908', file: 'music/notredame.mp3' },
+  ramblin: { title: "Ramblin' Wreck from Georgia Tech", school: 'Georgia Tech', credit: 'Frank Roman, 1929, on the older "Son of a Gambolier"', file: 'music/ramblin.mp3' },
+  odetojoy: { title: 'Ode to Joy', school: null, credit: 'Ludwig van Beethoven, Symphony No. 9, 1824', file: 'music/odetojoy.mp3' },
+  // two real old records, in the public domain, for flavor
+  victor1916: { title: 'Favorite College Songs', school: null, credit: 'Victor Male Chorus, recorded 1916 (Library of Congress National Jukebox)', file: 'music/victor-1916.mp3', vintage: true },
+  quartette1923: { title: 'College Songs', school: null, credit: 'National Male Quartette, Banner Records, 1923', file: 'music/quartette-1923.mp3', vintage: true }
 };
+// the song that opens a game, for systems that have one
+export const SYSTEM_SONG = { catholic: 'notredame', tech: 'ramblin', ff: 'boomer', landgrant: 'wisconsin', ivy: 'gaudeamus', directional: 'victors', online: 'anchors' };
 
 // ---------- a small ABC reader: melody only (first voice), keys, accidentals, lengths, ties, triplets, repeats, first/second endings ----------
 const KEY_SIG = { C: {}, G: { F: 1 }, D: { F: 1, C: 1 }, A: { F: 1, C: 1, G: 1 }, F: { B: -1 }, Bb: { B: -1, E: -1 }, Eb: { B: -1, E: -1, A: -1 } };
@@ -220,16 +231,21 @@ export function createAudio(prefs, savePrefs) {
   }
   // ----- music: band tracks streamed from music/, one at a time with a short pause between -----
   // which: 'title', 'game' (shuffles the playlist) or 'end'
-  let current = null, el = null, gapTimer = null, playingId = null, onTrack = null;
+  let current = null, el = null, gapTimer = null, playingId = null, onTrack = null, era = { year: 2000, first: null }, lastVintage = -99, celebrating = false;
   function stopTrack() { clearTimeout(gapTimer); gapTimer = null; if (el) { el.pause(); el.src = ''; el = null; } playingId = null; }
   function playMusic(which) {
     current = which;
     stopMusic(); stopTrack();
     if (!prefs.music) return;
-    const order = which === 'title' ? ['anchors'] : which === 'end' ? ['pomp'] : PLAYLIST.slice().sort(() => Math.random() - 0.5);
-    let idx = 0;
+    const order = which === 'title' ? ['victor1916', 'anchors'] : which === 'end' ? ['pomp'] : which === 'victory' ? ['odetojoy', 'pomp'] : PLAYLIST.slice().sort(() => Math.random() - 0.5);
+    if (which === 'game' && era.first && order.includes(era.first)) { order.splice(order.indexOf(era.first), 1); order.unshift(era.first); era.first = null; }
+    let idx = 0, played = 0;
     const next = () => {
-      const id = order[idx % order.length]; idx++;
+      // in the early decades, now and then an old 78 comes on, like a radio in the dorm
+      let id = order[idx % order.length];
+      if (which === 'game' && played > 0 && era.year < 1966 && played - lastVintage >= 3 && Math.random() < 0.35) { id = Math.random() < 0.5 ? 'quartette1923' : 'victor1916'; lastVintage = played; }
+      else idx++;
+      played++;
       const tr = TRACKS[id]; if (!tr) return;
       el = new Audio(tr.file); el.volume = 0.55; playingId = id;
       el.addEventListener('ended', () => { if (playingId === id) gapTimer = setTimeout(next, which === 'game' ? 8000 : 4000); });
@@ -237,9 +253,19 @@ export function createAudio(prefs, savePrefs) {
     };
     next();
   }
+  // Ode to Joy for big moments (Civ II plays it for "We Love the King Day"): interrupts the song, then the playlist resumes
+  function celebrate() {
+    if (!prefs.music || celebrating || current === 'title') return;
+    const resume = current; celebrating = true;
+    stopTrack();
+    const tr = TRACKS.odetojoy; el = new Audio(tr.file); el.volume = 0.6; playingId = 'odetojoy';
+    el.addEventListener('ended', () => { celebrating = false; if (playingId === 'odetojoy') gapTimer = setTimeout(() => playMusic(resume || 'game'), 2500); });
+    el.play().then(() => { if (onTrack) onTrack(tr); }).catch(() => { celebrating = false; });
+  }
   function setMusic(on) { prefs.music = on; savePrefs(); if (on) { ensure(); playMusic(current || 'game'); } else { stopMusic(); stopTrack(); } }
   function setSfx(on) { prefs.sfx = on; savePrefs(); if (on) sfx('click'); }
-  return { sfx, playMusic, stopMusic: () => { stopMusic(); stopTrack(); }, setMusic, setSfx, onTrack: fn => { onTrack = fn; },
+  return { sfx, playMusic, celebrate, setEra: (year, system) => { era.year = year; if (system !== undefined) era.first = SYSTEM_SONG[system] || null; },
+    stopMusic: () => { stopMusic(); stopTrack(); }, setMusic, setSfx, onTrack: fn => { onTrack = fn; },
     nowPlaying: () => playingId && TRACKS[playingId] ? TRACKS[playingId].title : null, parse: id => parseABC(TUNES[id].abc) };
 }
 export { parseABC };
