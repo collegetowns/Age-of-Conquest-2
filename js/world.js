@@ -8,7 +8,7 @@ export const TILE_INFO = {
   S: { name: 'Suburbs', role: "Civ II's grassland", text: 'The best all-around tile: steady Student growth, easy commuting and room to grow.' },
   R: { name: 'Rural', role: "Civ II's plains", text: 'Few Students and cheap land. Land-Grants get a bonus here. A campus here, away from any metro, is a College Town.' },
   N: { name: "No Man's Land", role: "Civ II's desert and tundra", text: 'Almost nothing for now. Some of it becomes Suburbs as the Sun Belt grows.' },
-  water: { name: 'Water', role: '', text: 'Coasts become gateways for International Students in the Maturity era.' }
+  water: { name: 'Water', role: '', text: 'Coasts become gateways for International Students in the Mature Era.' }
 };
 
 export const PHYS_NAMES = { m: 'Mountains', h: 'Hills', f: 'North woods', d: 'Desert', s: 'Swamp', g: '', '~': 'Lake', '.': 'Ocean' };

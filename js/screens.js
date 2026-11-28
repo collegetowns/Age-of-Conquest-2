@@ -6,6 +6,14 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const money = v => '$' + v.toFixed(1) + 'M';
 const sysName = id => id === 'uc' ? 'UC System' : (CIVS[id] ? CIVS[id].name : id);
 
+// ---------------- the articles behind the game ----------------
+export const READING = [
+  { title: 'US Higher Ed is in the Age of Conquest', where: 'College Towns', when: 'September 8, 2025', url: 'https://www.collegetowns.org/p/us-higher-ed-is-in-the-age-of-conquest' },
+  { title: "Welcome to Academe's Age of Cutthroat Competition", where: 'The Chronicle of Higher Education', when: 'March 5, 2026', url: 'https://www.chronicle.com/article/welcome-to-academes-age-of-cutthroat-competition' }
+];
+export const readingLinks = () => READING.map(r => `<a href="${r.url}" target="_blank" rel="noopener"><b>${esc(r.title)}</b><span>Ryan M. Allen · ${esc(r.where)} · ${esc(r.when)}</span></a>`).join('');
+export const FOOTER_HTML = 'Higher Ed: Age of Conquest II &middot; a <a href="https://www.collegetowns.org/" target="_blank" rel="noopener">College Towns</a> project &middot; More free apps in the <a href="https://applocker.collegetowns.org/" target="_blank" rel="noopener">College Towns App Locker</a>';
+
 // ---------------- Hall of Fame storage (per browser) ----------------
 const HALL_KEY = 'aoc2-hall';
 export const VICTORIES = [
@@ -67,7 +75,8 @@ export function showTitle(env) {
       <div class="ts-list">${items.map(([k, label], i) => `<label class="ts-item"><input type="radio" name="ts" value="${k}" ${i === 0 ? 'checked' : ''}><span class="ts-dot"></span>${esc(label)}</label>`).join('')}</div>
       <div class="ts-btns"><button class="btn" id="ts-ok">OK</button></div>
     </div>
-    <div class="ts-foot">A College Towns game · <span id="ts-sound"></span></div>`;
+    <div class="ts-reading"><h4>Read the articles behind the game</h4>${readingLinks()}</div>
+    <div class="ts-foot">${FOOTER_HTML} &middot; <span id="ts-sound"></span></div>`;
   host.appendChild(el);
   const mb = host.querySelector('#menubar'); if (mb) el.style.top = (mb.offsetTop + mb.offsetHeight) + 'px';
   drawSeal(el.querySelector('#ts-seal'), 'title', { size: Math.min(470, Math.round(host.clientHeight * 0.6)), dpr: 2 });
@@ -114,7 +123,7 @@ function startLivingMap(canvas, yearEl, world, tileColor, starts) {
   });
   (world.map.ivyPlus || []).forEach(([name, u, v]) => { const h = world.hexOf(u, v); if (h) seeds.push({ hex: h, civ: 'ivyplus', year: IVY_PLUS_YEAR[name] || 1966, size: 3, star: true }); });
   // flash once to each era, showing the map as it stands at the era's end; stop on The Cliff
-  const ERAS_SHOWN = [['Postwar Boom', 1946, 1965], ['Access Era', 1966, 1981], ['Loan Era', 1982, 1999], ['Maturity Era', 2000, 2019], ['COVID Era', 2020, 2025], ['The Cliff', 2026, 2040]];
+  const ERAS_SHOWN = [['Postwar Boom', 1946, 1965], ['Access Era', 1966, 1981], ['Loan Era', 1982, 1999], ['Mature Era', 2000, 2019], ['COVID Era', 2020, 2025], ['The Cliff', 2026, 2040]];
   const HOLD = 3500, FLASH = 350, t0 = performance.now();
   let raf;
   const frame = now => {

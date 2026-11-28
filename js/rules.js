@@ -20,7 +20,7 @@ export const TECHS = [
   { id: 'adjunctification', name: 'Adjunctification', year: 1982, cost: 30, req: [], text: 'Cheap teaching. Unlocks the Adjunct Pool. (A trap: it slowly drains Prestige.)' },
   { id: 'tvcontracts', name: 'TV Contracts', year: 1982, cost: 34, req: [], text: 'Games become Donations. Unlocks the Football Stadium.' },
   { id: 'branding', name: 'Branding Office', year: 1982, cost: 30, req: [], text: 'A new logo every five years. Unlocks the Branding Office and the Starchitect Library.' },
-  // Maturity Era
+  // Mature Era
   { id: 'intlagents', name: 'International Recruitment Agents', year: 2000, cost: 50, req: [], text: 'Full-pay students from abroad. Unlocks the International Student Center.' },
   { id: 'opm', name: 'Online Program Managers', year: 2000, cost: 50, req: [], text: 'Outsourced online degrees; split the revenue. Unlocks the Online Division.' },
   { id: 'moocs', name: 'MOOCs', year: 2000, cost: 55, req: [], text: 'Massive open online courses. Hyped for two turns: +3 Prestige, then nothing. (A trap.)' },

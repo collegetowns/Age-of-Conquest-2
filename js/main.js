@@ -6,7 +6,7 @@ import { createGame, START_SPOTS, CIVS, PLAYABLE, UNITS, unitDef, LEVELS, LEVEL_
 import { TECHS, BUILDINGS, WONDERS } from './rules.js';
 import { openCampusScreen } from './campusview.js';
 import { createAudio, TUNES } from './audio.js';
-import { showTitle, diplomaHTML, paintDiplomaSeals, hallHTML, paintHallSeals, recordVictory, recordGameEnd } from './screens.js';
+import { showTitle, readingLinks, FOOTER_HTML, diplomaHTML, paintDiplomaSeals, hallHTML, paintHallSeals, recordVictory, recordGameEnd } from './screens.js';
 import { tileColor } from './render.js';
 
 const SAVE_KEY = 'aoc2-save-v1';
@@ -20,6 +20,7 @@ const CONCEPTS = `<table>
   <tr><th>Conquest</th><td>Attack like Civ II, or poach students until a campus is Distressed, then choose a Merger, a Teach-Out or letting it close. American higher ed has been consolidating this way since the 2010s.</td></tr>
   <tr><th>Ivy Plus</th><td>Elite independents that appear one per era: Midway University (1966), Leland Junior University (1982), Tobacco Road University (2000) and Hedge Hall University (2020). Each opens big, well built and guarded by Tenured Faculty. Take one over for +6 Prestige, before the Ivy League does.</td></tr>
   <tr><th>Battle</th><td>Odds are attack ÷ (attack + defense). Campuses give defenders +50%, standing guard +25%, hills +25%. Every fight leaves the whole garrison Shaken: −1 defense each for the rest of the turn, so attack in waves. Attackers: Transfer Recruiting Team (1960), Merger Task Force (1982), Private Equity Firm (2000).</td></tr>
+  <tr><th>The articles</th><td>The game is a companion to Ryan M. Allen's "US Higher Ed is in the Age of Conquest" (College Towns, 2025) and "Welcome to Academe's Age of Cutthroat Competition" (The Chronicle of Higher Education, 2026). Links are on the title screen and in Game → About and credits.</td></tr>
   <tr><th>University systems</th><td>Eight playable types of college, each with two exclusive techs and its own naming arc: Directional Us (Become a "University", Regional Consolidation), Ivy League (Legacy Admissions, Early Decision), Community Colleges (Workforce Contracts, Dual Enrollment), Football Factory (Conference Realignment, Stadium Bubble), UC System (Unified System, Transfer Guarantee), Land-Grant Flagships (Flagship Designation, Extension Offices), Catholic Colleges (Jesuit Network, Sister School Merger) and HBCUs (Title III Funding, Mega-Donor Wave). UC and Land-Grant share National Lab and Out-of-State Raiding. Catholics can Establish a Football Program (no more size cap) or Quietly Drop the Denomination.</td></tr>
   <tr><th>Starting eras</th><td>Start in 1946 for the full game, or in a later era for a shorter one. History plays out to your start year with the AI running your system, so you inherit a grown system, and the map is already known.</td></tr>
   <tr><th>Endowment</th><td>Your system's invested money. Each turn it earns a market return (bonds and savings until you learn the Endowment Model, then stocks; an Investment Office adds private equity for bigger swings). Real crashes and booms hit by era: 1973–74, the dot-com crash, 2008, the 2021 boom. A payout of 0–8% (Administration → Budget) turns part of it into Grants for your campuses. From 2018 rich private systems pay a federal endowment tax on their returns (1.4%), raised in 2026 to tiers of 1.4%, 4% and 8%; public systems never pay. Reach $250M for an Endowment Victory.</td></tr>
@@ -52,7 +53,7 @@ async function start() {
     [1946, 'Postwar Boom', 'The full game. The GI Bill is sending millions of veterans to college.'],
     [1966, 'Access Era', 'Open admissions, coeducation and campus protests. About 37 turns.'],
     [1982, 'Loan Era', 'Federal loans, tuition hikes and the first rankings. About 29 turns.'],
-    [2000, 'Maturity Era', 'International students, the 2008 recession and Varsity Blues. About 20 turns.'],
+    [2000, 'Mature Era', 'International students, the 2008 recession and Varsity Blues. About 20 turns.'],
     [2020, 'COVID Era', 'Zoom University, relief funds and generative AI. About 10 turns.'],
     [2026, 'The Cliff', 'Fewer high school graduates every year. A short game: about 7 turns.']
   ];
@@ -495,7 +496,7 @@ async function start() {
     const st = game.state, report = game.fiscalReport(), alive = st.campuses.some(c => c.civ === st.player);
     recordGameEnd(st, report); save();
     showEvents([{ title: alive ? (st.won.length ? 'Commencement' : 'Accredited through ' + st.year) : 'Your system has closed', wide: true, sound: alive ? 'takeover' : 'bad',
-      text: diplomaHTML({ state: st, report, kind: alive ? 'end' : 'closed' }) + `<details class="dip-details"><summary>Final standings</summary>${reportTable()}</details><p class="small muted">Screenshot this to share it. Your result is saved in the Hall of Fame.</p>`,
+      text: diplomaHTML({ state: st, report, kind: alive ? 'end' : 'closed' }) + `<details class="dip-details"><summary>Final standings</summary>${reportTable()}</details><details class="dip-details"><summary>Read the articles behind the game</summary><div class="reading-list">${readingLinks()}</div></details><p class="small muted">Screenshot this to share it. Your result is saved in the Hall of Fame.</p>`,
       onOpen: el => paintDiplomaSeals(el),
       buttons: [{ label: 'Hall of Fame', act: () => hallDialog() }, { label: 'New game', act: () => newGameDialog(true) }, { label: 'Title screen', act: () => openTitle() }, { label: 'Keep looking at the map' }] }]);
 
@@ -548,7 +549,7 @@ async function start() {
     const civ = game.state.civs[game.state.player], s = game.civSummary(game.state.player);
     const avail = game.availableTechs(game.state.player);
     const known = civ.techs.map(techById);
-    const eras = ['Postwar Boom', 'Access Era', 'Loan Era', 'Maturity Era', 'COVID Era', 'The Cliff'];
+    const eras = ['Postwar Boom', 'Access Era', 'Loan Era', 'Mature Era', 'COVID Era', 'The Cliff'];
     const upcoming = TECHS.filter(t => !civ.techs.includes(t.id) && !avail.includes(t) && (!t.civ || t.civ === game.state.player));
     const turnsFor = t => Math.max(1, Math.ceil(Math.max(0, t.cost - civ.rp) / Math.max(0.1, s.rp)));
     const html = `<p class="small muted">Research comes from the Research share of your budget, plus Grants and Libraries: <b>${s.rp.toFixed(1)}</b> points a turn. Pick what your faculty work on next.</p>
@@ -843,9 +844,11 @@ async function start() {
       <tr><th>Research</th><td>Advisors → Provost picks what to research. Administration → Budget splits revenue between Tuition, Financial Aid and Research.</td></tr></table>`),
     credits: () => dialog('About and credits', `
       <p><b>Higher Ed: Age of Conquest II</b>, a Civ II–inspired strategy game about American higher education, from <a href="https://www.collegetowns.org" target="_blank" rel="noopener">College Towns</a>.</p>
+      <p><b>The articles behind the game</b></p><div class="reading-list ts-reading-inline">${readingLinks()}</div>
       <p>Title type: <b>Versa</b> by James Lewis, used under its license.</p>
       <p>Map built from US Census boundaries (us-atlas) and Natural Earth (world-atlas). All pixel art and names are original parody.</p>
-      <p><b>Music</b> (♪ in the menu bar), played by the game's own chip synth from public-domain melodies: ${Object.values(TUNES).map(t => `<i>${esc(t.title)}</i> (${esc(t.credit)})`).join('; ')}. Melody transcriptions via abcnotation.com and folktunefinder.com.</p>`),
+      <p><b>Music</b> (♪ in the menu bar), played by the game's own chip synth from public-domain melodies: ${Object.values(TUNES).map(t => `<i>${esc(t.title)}</i> (${esc(t.credit)})`).join('; ')}. Melody transcriptions via abcnotation.com and folktunefinder.com.</p>
+      <p class="small">${FOOTER_HTML}</p>`),
     'pedia-tiles': () => dialog('Collegiopedia: tile types', `<table>${['C', 'S', 'R', 'N'].map(k => `<tr><th>${TILE_INFO[k].name}</th><td>${TILE_INFO[k].text}</td></tr>`).join('')}</table>`),
     'pedia-units': () => dialog('Collegiopedia: units', `<table>${Object.values(UNITS).map(u => `<tr><th>${u.name}</th><td>${u.cost} Grants · ${u.moves} move${u.moves > 1 ? 's' : ''}. ${u.about}</td></tr>`).join('')}</table>`),
     soon: btn => dialog('Coming soon', `<p>This arrives in Part ${btn.dataset.part} of the build.</p>`)

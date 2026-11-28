@@ -4,7 +4,7 @@ import { runAI } from './ai.js';
 
 export const ERAS = [
   { name: 'Postwar Boom', from: 1946 }, { name: 'Access Era', from: 1966 }, { name: 'Loan Era', from: 1982 },
-  { name: 'Maturity Era', from: 2000 }, { name: 'COVID Era', from: 2020 }, { name: 'The Cliff', from: 2026 }
+  { name: 'Mature Era', from: 2000 }, { name: 'COVID Era', from: 2020 }, { name: 'The Cliff', from: 2026 }
 ];
 export const eraOf = y => [...ERAS].reverse().find(e => y >= e.from);
 export const techById = id => TECHS.find(t => t.id === id);
@@ -1136,7 +1136,7 @@ export function createGame(world, opts = {}) {
     return {
       'Access Era': 'Pell Grants, Title IX and open admissions widen the student pool.',
       'Loan Era': 'Federal loans let tuition rise, and the American Bulletin & National Report Ranking starts the Prestige race.',
-      'Maturity Era': 'Growth slows. From here on, students are won by taking them from someone else.',
+      'Mature Era': 'Growth slows. From here on, students are won by taking them from someone else.',
       'COVID Era': 'Campuses close overnight. Online is suddenly everywhere.',
       'The Cliff': 'The number of high school graduates starts to fall.'
     }[era] || '';
