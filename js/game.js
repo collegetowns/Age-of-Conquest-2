@@ -314,13 +314,43 @@ export function createGame(world, opts = {}) {
 
   // ----- roads and interstates -----
   const roadSet = new Set(state.roads.map(([c, r]) => c + ',' + r));
-  const interstateSet = new Set();
+  // Interstates are chains of hexes: each link joins two neighboring hexes, and movement and drawing both follow the links.
+  const interstateSet = new Set(), interstateEdges = new Set(), interstateLinks = [];
+  const edgeKey = (a, b) => a[0] + ',' + a[1] + '|' + b[0] + ',' + b[1];
+  const isNeighbor = (a, b) => world.neighbors(...a).some(n => n[0] === b[0] && n[1] === b[1]);
+  const link = (a, b) => { if (interstateEdges.has(edgeKey(a, b))) return; interstateEdges.add(edgeKey(a, b)); interstateEdges.add(edgeKey(b, a)); interstateLinks.push([a, b]); };
   Object.values(map.interstates).forEach(pts => {
+    // 1. hexes under the highway's line, split into chains wherever it crosses water
+    const chains = []; let chain = [];
     for (let i = 1; i < pts.length; i++) {
       const [u0, v0] = pts[i - 1], [u1, v1] = pts[i], n = Math.ceil(Math.hypot(u1 - u0, v1 - v0) * 3);
-      for (let k = 0; k <= n; k++) { const h = world.hexOf(u0 + (u1 - u0) * k / n, v0 + (v1 - v0) * k / n); if (h && !world.isWater(...h)) interstateSet.add(h.join(',')); }
+      for (let k = 0; k <= n; k++) {
+        const h = world.hexOf(u0 + (u1 - u0) * k / n, v0 + (v1 - v0) * k / n);
+        if (!h || world.isWater(...h)) { if (chain.length) chains.push(chain); chain = []; continue; }
+        const last = chain[chain.length - 1];
+        if (last && h[0] === last[0] && h[1] === last[1]) continue;
+        if (last && !isNeighbor(last, h)) { // fill any gap by stepping hex to hex
+          let cur = last, guard = 0;
+          while (!isNeighbor(cur, h) && guard++ < 6) {
+            const nx = world.neighbors(...cur).filter(q => !world.isWater(...q)).sort((a, b) => world.distHex(a, h) - world.distHex(b, h))[0];
+            if (!nx) break; chain.push(nx); cur = nx;
+          }
+        }
+        chain.push(h);
+      }
     }
+    if (chain.length) chains.push(chain);
+    // 2. straighten: drop any hex whose two neighbors in the chain already touch (removes zigzag teeth)
+    chains.forEach(c => {
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (let i = 1; i < c.length - 1; i++) if (isNeighbor(c[i - 1], c[i + 1])) { c.splice(i, 1); changed = true; break; }
+      }
+      c.forEach((h, i) => { interstateSet.add(h.join(',')); if (i) link(c[i - 1], h); });
+    });
   });
+  const interstatesOpen = () => state.year >= 1956;
   const hasRoad = (c, r) => roadSet.has(c + ',' + r) || (state.year >= 1956 && interstateSet.has(c + ',' + r)) || !!campusAt(c, r);
   const addRoad = (c, r) => { const k = c + ',' + r; if (!roadSet.has(k)) { roadSet.add(k); state.roads.push([c, r]); } };
 
@@ -561,7 +591,16 @@ export function createGame(world, opts = {}) {
     if (p === 'm') cost = 3;
     return cost * 3;
   }
-  function stepCost(from, to) { return hasRoad(...from) && hasRoad(...to) ? 1 : moveCost(...to); }
+  // Fast movement: along an interstate link, or between two road hexes when at least one of them is a feeder road or a campus
+  // (so campuses and feeder roads connect to any neighboring road, and two interstate hexes only connect along the highway itself).
+  function stepCost(from, to) {
+    if (interstatesOpen() && interstateEdges.has(edgeKey(from, to))) return 1;
+    if (hasRoad(...from) && hasRoad(...to)) {
+      const local = h => roadSet.has(h[0] + ',' + h[1]) || !!campusAt(...h);
+      if (local(from) || local(to)) return 1;
+    }
+    return moveCost(...to);
+  }
   function passable(u, c, r) {
     if (!world.inside(c, r) || world.isWater(c, r)) return false;
     const cp = campusAt(c, r);
@@ -1217,7 +1256,7 @@ export function createGame(world, opts = {}) {
   updateFog();
   const api = {
     state, world, siteOk, ring: ringHexes, moodOf, setGov, senateVote, rankScores, adjacentRivals, attack, canAttack, attackOdds, enemyUnitsAt, defenseOf, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
-    campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, findPath, advance, setGoto, pathTurns, passable, canFound, found, startRoad,
+    campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, interstateLinks, findPath, advance, setGoto, pathTurns, passable, canFound, found, startRoad,
     endTurn, startTurnUnits, updateFog, moveCost, buildOptions, buildInfo, buyPrice, sellBuilding, availableTechs, setResearch, knows, ownsWonder
   };
   if (!opts.saved && state.startYear > 1946) fastForward(state.startYear);

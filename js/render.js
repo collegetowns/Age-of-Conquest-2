@@ -155,7 +155,6 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     // 2. rivers, borders
     const rw = Math.max(2, hw / 14);
     Object.values(world.map.rivers).forEach(pts => { polyline(pts, '#2f6aa3', rw + 1.5); polyline(pts, '#4f8fcf', rw - 0.5); });
-    if (state.year >= 1956) Object.values(world.map.interstates).forEach(pts => polyline(pts, '#6b4a2b', Math.max(1.5, hw / 18)));
     const R = hw / Math.sqrt(3);
     ctx.strokeStyle = 'rgba(255,248,225,.9)'; ctx.lineWidth = Math.max(1.5, hw / 22); ctx.setLineDash([hw / 8, hw / 10]);
     ctx.beginPath();
@@ -166,19 +165,35 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       ctx.moveTo(...corner(dir)); ctx.lineTo(...corner(dir + 1));
     });
     ctx.stroke(); ctx.setLineDash([]);
-    // 2b. feeder roads
-    ctx.strokeStyle = '#7a5530'; ctx.lineWidth = Math.max(1.5, hw / 16); ctx.lineCap = 'round';
-    ctx.beginPath();
-    state.roads.forEach(([c, r]) => {
-      if (r < r0 - 1 || r > r1 + 1 || c < c0 - 1 || c > c1 + 1 || fog[r][c] === 0) return;
-      const [cx, cy] = toScreen(...world.uv(c, r));
+    // 2b. roads, drawn hex center to hex center so they match how units move (Civ II style)
+    const vis = (c, r) => r >= r0 - 1 && r <= r1 + 1 && c >= c0 - 1 && c <= c1 + 1 && fog[r][c] !== 0;
+    const seg = (a, b) => { const [ax, ay] = toScreen(...world.uv(...a)), [bx, by] = toScreen(...world.uv(...b)); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); };
+    ctx.lineCap = 'round';
+    if (state.year >= 1956) {
+      // Interstates: grey asphalt with a dashed yellow center line
+      const links = game.interstateLinks.filter(([a, b]) => vis(...a) || vis(...b));
+      ctx.strokeStyle = '#3d3d3d'; ctx.lineWidth = Math.max(3, hw / 6); ctx.beginPath(); links.forEach(([a, b]) => seg(a, b)); ctx.stroke();
+      ctx.strokeStyle = '#6a6a6a'; ctx.lineWidth = Math.max(2, hw / 9); ctx.beginPath(); links.forEach(([a, b]) => seg(a, b)); ctx.stroke();
+      if (hw >= 24) { ctx.strokeStyle = '#f2c230'; ctx.lineWidth = Math.max(1, hw / 40); ctx.setLineDash([hw / 7, hw / 9]); ctx.beginPath(); links.forEach(([a, b]) => seg(a, b)); ctx.stroke(); ctx.setLineDash([]); }
+    }
+    // Feeder roads: brown, linking each road hex to every neighboring road hex, campus or interstate (on-ramps)
+    const isRoadHex = (c, r) => game.roadSet.has(c + ',' + r);
+    const isInter = (c, r) => state.year >= 1956 && game.interstateSet.has(c + ',' + r);
+    ctx.strokeStyle = '#7a5530'; ctx.lineWidth = Math.max(1.5, hw / 14); ctx.beginPath();
+    const drawn = new Set();
+    const local = [...state.roads.map(([c, r]) => [c, r]), ...state.campuses.map(cp => cp.hex)];
+    local.forEach(([c, r]) => {
+      if (!vis(c, r)) return;
       let linked = false;
       world.neighbors(c, r).forEach(([a, b]) => {
-        if (game.roadSet.has(a + ',' + b) || game.campusAt(a, b) || game.interstateSet.has(a + ',' + b) && state.year >= 1956) {
-          const [nx, ny] = toScreen(...world.uv(a, b)); ctx.moveTo(cx, cy); ctx.lineTo((cx + nx) / 2, (cy + ny) / 2); linked = true;
-        }
+        const other = isRoadHex(a, b) || isInter(a, b) || !!game.campusAt(a, b);
+        const self = isRoadHex(c, r);
+        if (!other || (!self && !isRoadHex(a, b) && !isInter(a, b))) return; // campus-to-campus is not a road
+        const k = [c, r, a, b].join(','), k2 = [a, b, c, r].join(',');
+        if (drawn.has(k) || drawn.has(k2)) { linked = true; return; }
+        drawn.add(k); seg([c, r], [a, b]); linked = true;
       });
-      if (!linked) { ctx.moveTo(cx - hw * 0.15, cy); ctx.lineTo(cx + hw * 0.15, cy); }
+      if (!linked && isRoadHex(c, r)) { const [cx, cy] = toScreen(...world.uv(c, r)); ctx.moveTo(cx - hw * 0.15, cy); ctx.lineTo(cx + hw * 0.15, cy); }
     });
     ctx.stroke();
     // 3. specials, huts, Ivy Plus
