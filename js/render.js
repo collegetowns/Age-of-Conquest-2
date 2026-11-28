@@ -3,7 +3,7 @@ import { SQ } from './world.js';
 import { CIVS, civColor } from './game.js';
 
 const BASE = {
-  W: '#2a5d91', coast: '#3b78ad', lake: '#3876b0',
+  W: '#22528a', coast: '#3574ab', lake: '#4689c2',
   C: '#8b8d91', S: '#9fc06e', R: '#cdbb6e',
   Nwoods: '#5f7f4c', Nscrub: '#8a9a64', Ndesert: '#d6c28f', Nswamp: '#6f8f66', Nmount: '#8d8a7c'
 };
@@ -154,6 +154,81 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     _polys = chains.map(ch => rdp(ch).map(k => hexOf.get(k))); _polysFor = game.interstateLinks;
     return _polys;
   }
+  // ----- water: wave crests on open ocean, surf along coasts and lake shores -----
+  const hash = (c, r, k = 0) => { let h = (c * 374761393 + r * 668265263 + k * 2246822519) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  function drawWater(c, r, cx, cy, hw, isLake) {
+    const land = world.neighbors(c, r).filter(([a, b]) => world.inside(a, b) && !world.isWater(a, b));
+    // surf: a light line just inside each edge shared with land
+    if (land.length) {
+      const R = hw / Math.sqrt(3);
+      ctx.save(); hexPath(cx, cy, hw); ctx.clip();
+      ctx.strokeStyle = isLake ? 'rgba(214,236,250,.55)' : 'rgba(226,242,252,.6)'; ctx.lineCap = 'round';
+      land.forEach(([a, b]) => {
+        const [nx, ny] = toScreen(...world.uv(a, b)); const dx = nx - cx, dy = ny - cy, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+        for (const [inset, wdt] of [[0.44, Math.max(1.5, hw / 16)], [0.33, Math.max(1, hw / 30)]]) {
+          const mx = cx + ux * hw * inset, my = cy + uy * hw * inset;
+          ctx.lineWidth = wdt; ctx.beginPath(); ctx.moveTo(mx - uy * R * 0.55, my + ux * R * 0.55); ctx.lineTo(mx + uy * R * 0.55, my - ux * R * 0.55); ctx.stroke();
+        }
+      });
+      ctx.restore();
+    }
+    if (hw < 20) return;
+    // wave crests (open water) or ripples (lakes), placed by a fixed hash so they don't shimmer while panning
+    const n = isLake ? 1 : land.length ? 1 : 2;
+    ctx.lineCap = 'round';
+    for (let k = 0; k < n; k++) {
+      if (hash(c, r, k) < (isLake ? 0.35 : 0.25)) continue;
+      const x = cx + (hash(c, r, k + 5) - 0.5) * hw * 0.55, y = cy + (hash(c, r, k + 9) - 0.5) * hw * 0.45, w = hw * (0.16 + hash(c, r, k + 3) * 0.1);
+      ctx.strokeStyle = isLake ? 'rgba(190,225,248,.55)' : 'rgba(150,196,236,.5)'; ctx.lineWidth = Math.max(1, hw / 26);
+      ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x - w / 2, y - w * 0.45, x, y); ctx.quadraticCurveTo(x + w / 2, y + w * 0.45, x + w, y); ctx.stroke();
+    }
+  }
+  // ----- rivers: smoothed, gently meandering, widening toward the mouth, with banks and a glint -----
+  let riverCache = null;
+  function riverPaths() {
+    if (riverCache) return riverCache;
+    riverCache = Object.entries(world.map.rivers).map(([name, pts], ri) => {
+      // Catmull-Rom through the control points, then a small meander
+      const out = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+        const segLen = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), steps = Math.max(4, Math.ceil(segLen / 0.18));
+        for (let k = 0; k < steps; k++) {
+          const t = k / steps, t2 = t * t, t3 = t2 * t;
+          const f = (a, b, c2, d) => 0.5 * (2 * b + (-a + c2) * t + (2 * a - 5 * b + 4 * c2 - d) * t2 + (-a + 3 * b - 3 * c2 + d) * t3);
+          out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+        }
+      }
+      out.push(pts[pts.length - 1]);
+      let s = 0;
+      return out.map((p, i) => {
+        const q = out[Math.min(out.length - 1, i + 1)], o = out[Math.max(0, i - 1)];
+        const dx = q[0] - o[0], dy = q[1] - o[1], L = Math.hypot(dx, dy) || 1;
+        if (i) s += Math.hypot(p[0] - out[i - 1][0], p[1] - out[i - 1][1]);
+        const taper = Math.min(1, i / 6, (out.length - 1 - i) / 6);
+        const m = (0.11 * Math.sin(s * 2.1 + ri * 1.7) + 0.05 * Math.sin(s * 5.3 + ri)) * taper;
+        return [p[0] - dy / L * m, p[1] + dx / L * m, i / (out.length - 1)];
+      });
+    });
+    return riverCache;
+  }
+  function drawRivers(hw) {
+    const maxW = Math.max(2.5, hw / 7);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    riverPaths().forEach(path => {
+      const P = path.map(([u, v, f]) => { const [x, y] = toScreen(u, v); return [x, y, f]; });
+      const pass = (color, widthOf, dash) => {
+        ctx.strokeStyle = color; ctx.setLineDash(dash || []);
+        for (let i = 1; i < P.length; i++) { ctx.lineWidth = widthOf(P[i][2]); ctx.beginPath(); ctx.moveTo(P[i - 1][0], P[i - 1][1]); ctx.lineTo(P[i][0], P[i][1]); ctx.stroke(); }
+        ctx.setLineDash([]);
+      };
+      const w = f => maxW * (0.45 + 0.55 * f);
+      pass('#1d4673', f => w(f) + 3);          // banks
+      pass('#3a7fc0', w);                     // water
+      if (hw >= 24) pass('rgba(170,214,245,.75)', f => Math.max(1, w(f) * 0.28), [hw / 9, hw / 5]); // glint
+    });
+  }
+
   // ----- terrain cache: hexes and their sprites are the slow part of a frame, so they are drawn once into an
   // offscreen image a few hexes larger than the screen, and panning just moves that image.
   const tcache = { canvas: document.createElement('canvas'), key: '', ox: 0, oy: 0, ow: 0, oh: 0 };
@@ -186,9 +261,10 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
         if (s) spriteAt(s, cx, cy, sprScale);
         if (p === 'm' && d !== 'C') spriteAt('mountain', cx, cy, sprScale, null, -hw * 0.06);
         else if (p === 'h' && (d === 'R' || d === 'N')) spriteAt('hills', cx, cy, sprScale, null, hw * 0.1);
-        if (d === 'W' && p === '.' && ((c * 7 + r * 13) % 5 === 0)) spriteAt('waves', cx, cy, sprScale);
       } else if (p === 'm' && d !== 'C') spriteAt('mountain', cx, cy, 1);
+      if (d === 'W') drawWater(c, r, cx, cy, hw, p === '~');
     }
+    drawRivers(hw);
       } finally { ctx = mainCtx; Object.assign(view, save); }
       tcache.key = key;
     }
@@ -208,8 +284,6 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     // 1. terrain, from a cached image that is only redrawn when the view leaves it or the map changes
     drawTerrainCached();
     // 2. rivers, borders
-    const rw = Math.max(2, hw / 14);
-    Object.values(world.map.rivers).forEach(pts => { polyline(pts, '#2f6aa3', rw + 1.5); polyline(pts, '#4f8fcf', rw - 0.5); });
     const R = hw / Math.sqrt(3);
     ctx.strokeStyle = 'rgba(255,248,225,.9)'; ctx.lineWidth = Math.max(1.5, hw / 22); ctx.setLineDash([hw / 8, hw / 10]);
     ctx.beginPath();

@@ -199,7 +199,7 @@ async function start() {
           <button class="btn" data-ord="gotocampus">Go to campus… <kbd>H</kbd></button>
           <button class="btn" data-ord="skip">Skip <kbd>Space</kbd></button>
           <button class="btn" data-ord="sentry" title="Stay put on campus as a defender, skipped each turn until you activate it">Office hours <kbd>F</kbd></button>
-          <button class="btn" data-ord="disband" title="Let this unit go">Disband <kbd>Shift+D</kbd></button>
+          <button class="btn" data-ord="disband" title="This unit leaves for good">Retire <kbd>Shift+D</kbd></button>
           <button class="btn" data-ord="next">Next unit <kbd>N</kbd></button>
         </div>
         ${found && !found.ok ? `<div class="muted small">${esc(found.why)}</div>` : ''}
@@ -294,7 +294,7 @@ async function start() {
     } else if (kind === 'skip') { u.moves = 0; ui.active = null; afterAction(); }
     else if (kind === 'sentry') { u.sentry = true; ui.active = null; setStatus(`${UNITS[u.type].name} is holding office hours. Press A on its campus (or Activate in the campus screen) to wake it.`); afterAction(); }
     else if (kind === 'disband') {
-      showEvents([{ title: 'Disband unit?', text: `<p>Let your ${esc(UNITS[u.type].name)} go? This can't be undone.</p>`, buttons: [{ label: 'Disband', act: () => { game.state.units = game.state.units.filter(x => x !== u); ui.active = null; setStatus(`${UNITS[u.type].name} disbanded.`); afterAction(); } }, { label: 'Keep' }] }]);
+      showEvents([{ title: 'Retire this unit?', text: `<p>Retire your ${esc(UNITS[u.type].name)}? They leave for good: this can't be undone.</p>`, buttons: [{ label: 'Retire', act: () => { game.state.units = game.state.units.filter(x => x !== u); ui.active = null; setStatus(`${UNITS[u.type].name} retired.`); afterAction(); } }, { label: 'Keep' }] }]);
     }
     else if (kind === 'next') { u._skipOnce = true; nextUnit(u); }
     else if (kind === 'goto') { if (u.task) return; ui.gotoMode = true; ui.gotoPreview = null; canvas.classList.add('goto'); setStatus(`Go To: click where to send the ${UNITS[u.type].name}. Esc cancels; H picks one of your campuses.`); renderSelection(); R.draw(); }
@@ -1025,7 +1025,7 @@ async function start() {
       <tr><td><kbd>F</kbd> or <kbd>S</kbd></td><td>Office hours: stay on campus and defend until activated</td></tr>
       <tr><td><kbd>A</kbd></td><td>Activate every unit on the selected campus</td></tr>
       <tr><td><kbd>B</kbd> · <kbd>R</kbd> · <kbd>P</kbd></td><td>Found campus · Build feeder road · Poach students</td></tr>
-      <tr><td><kbd>Shift</kbd>+<kbd>D</kbd></td><td>Disband unit</td></tr>
+      <tr><td><kbd>Shift</kbd>+<kbd>D</kbd></td><td>Retire unit</td></tr>
       <tr><th colspan="2">Advisors and reports</th></tr>
       <tr><td><kbd>1</kbd></td><td>Dean of Admissions (campus list)</td></tr>
       <tr><td><kbd>2</kbd> · <kbd>9</kbd></td><td>Fiscal Year Report</td></tr>
