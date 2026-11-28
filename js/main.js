@@ -2,7 +2,7 @@
 import { createWorld, TILE_INFO, PHYS_NAMES } from './world.js';
 import { loadSprites } from './sprites.js';
 import { createRenderer } from './render.js';
-import { createGame, CIVS, UNITS, unitDef, eraOf, growthNeed, techById, END_YEAR, GOVS, RANK_POLICIES } from './game.js';
+import { createGame, CIVS, UNITS, unitDef, LEVELS, LEVEL_ORDER, MEDIA_COLLEGES, eraOf, growthNeed, techById, END_YEAR, GOVS, RANK_POLICIES } from './game.js';
 import { TECHS, BUILDINGS, WONDERS } from './rules.js';
 import { openCampusScreen } from './campusview.js';
 
@@ -17,6 +17,8 @@ const CONCEPTS = `<table>
   <tr><th>Conquest</th><td>Attack like Civ II, or poach students until a campus is Distressed, then choose a Merger, a Teach-Out or letting it close. American higher ed has been consolidating this way since the 2010s.</td></tr>
   <tr><th>Ivy Plus</th><td>Elite independents that appear one per era: Midway University (1966), Leland Junior University (1982), Tobacco Road University (2000) and Hedge Hall University (2020). Each opens big, well built and guarded by Tenured Faculty. Take one over for +6 Prestige, before the Ivy League does.</td></tr>
   <tr><th>Battle</th><td>Odds are attack ÷ (attack + defense). Campuses give defenders +50%, standing guard +25%, hills +25%. Every fight leaves the whole garrison Shaken: −1 defense each for the rest of the turn, so attack in waves. Attackers: Transfer Recruiting Team (1960), Merger Task Force (1982), Private Equity Firm (2000).</td></tr>
+  <tr><th>Difficulty</th><td>Six levels on the faculty ladder, like Civ II's Chieftain to Deity: ${LEVEL_ORDER.map(id => LEVELS[id].name).join(', ')}. Easier levels make the AI build and research slower, hold off its attacks, give you a bigger start and happier students, and soften ranking and debt penalties.</td></tr>
+  <tr><th>Fictional colleges</th><td>Some Independent Colleges are famous fakes from movies, TV and books: ${MEDIA_COLLEGES.map(m => m[0] + (m[1] ? ` (${m[1]})` : '')).join('; ')}.</td></tr>
   <tr><th>Governance</th><td>Founder-for-Life, Board of Trustees, Shared Governance (with a Faculty Senate that can veto) and, from 1982, Private Equity. Switching brings an Interim President.</td></tr>
   <tr><th>Unrest and Homecoming</th><td>Civ II's happiness. Campuses bigger than their "content" level protest and stop working. Financial Aid, Rec Centers, Cultural Centers and Prestige keep students content; generous aid at a happy campus brings Homecoming Week.</td></tr>
   <tr><th>Rankings</th><td>The American Bulletin & National Report Ranking (from 1984) and the Opportune British World University Rankings (from 2006). Report honestly, fudge the data, or boycott.</td></tr>
@@ -39,9 +41,9 @@ async function start() {
   let game, R;
   const ui = { active: null, campus: null, tile: null, blink: false, queue: [], revealAll: false };
 
-  function boot(savedState) {
+  function boot(savedState, level, quiet) {
     world.computeDevelopment(savedState ? savedState.year : 1946);
-    game = createGame(world, { saved: savedState });
+    game = createGame(world, { saved: savedState, level });
     if (R) { R = null; }
     R = createRenderer({ canvas: $('map'), minimap: $('minimap'), world, sprites, game, ui });
     R.resize();
@@ -49,9 +51,21 @@ async function start() {
     const home = myCampuses()[0];
     R.centerOn(...home.hex);
     refreshStatus(); setStatus('');
+    if (!savedState && quiet) { newGameDialog(false); return; }
     if (!savedState) {
       showEvents([{ title: '1946: The Postwar Boom', text: `<p>The GI Bill is sending millions of veterans to college. You run <b>${esc(home.name)}</b>, a small teachers college in Michigan, for the <b>Directional Us</b>.</p><p>Start by moving your <b>Admissions Recruiter</b> out to explore, and use your <b>Founding Committee</b> to found a second campus a few hexes away. Press <b>Enter</b> or <b>End turn</b> when you're done.</p><p>First, your Provost needs to know what to research.</p>` }], () => researchDialog(() => nextUnit()));
     } else nextUnit();
+  }
+
+  // ----- new game: pick a difficulty level -----
+  function newGameDialog(cancellable) {
+    let chosen = 'adjunct';
+    const rows = LEVEL_ORDER.map((id, i) => { const l = LEVELS[id]; return `<label class="radio level-row"><input type="radio" name="lvl" value="${id}" ${i === 0 ? 'checked' : ''}> <b>${esc(l.name)}</b> <span class="muted small">(Civ II's ${l.civ2})</span><div class="small">${esc(l.about)}</div></label>`; }).join('');
+    showEvents([{ title: 'New game: Higher Ed: Age of Conquest II', wide: true,
+      text: `<p>You run a small teachers college in Michigan in 1946, for the <b>Directional Us</b>. Choose a difficulty level:</p><div class="level-list">${rows}</div><p class="small muted">Adjunct is best for a first game or a class. You can't change the level mid-game.</p>`,
+      onOpen: el => el.querySelectorAll('input[name="lvl"]').forEach(r => r.addEventListener('change', () => { chosen = r.value; })),
+      buttons: [{ label: 'Start', act: () => { const v = chosen; try { localStorage.removeItem(SAVE_KEY); } catch (e) {} boot(null, v); } },
+        ...(cancellable ? [{ label: 'Cancel' }] : [])] }]);
   }
 
   const myCampuses = () => game.state.campuses.filter(c => c.civ === game.state.player);
@@ -72,7 +86,7 @@ async function start() {
       : `<div class="bar-label"><span><b>No research chosen.</b></span><button class="btn tiny" data-act="research">Choose</button></div>`;
     $('st-research').querySelector('[data-act="research"]')?.addEventListener('click', e => { e.stopPropagation(); researchDialog(); });
     const g = GOVS[civ.gov];
-    $('st-gov').innerHTML = `<span>${civ.interim ? '<b class="warn">Interim President</b>' : esc(g.name)}</span>${st.year >= 1982 ? `<span title="National student debt. A crisis hits at 500.">Debt ${Math.round(st.debt)}/500${st.debtCrisis ? ' · <b class="warn">CRISIS</b>' : ''}</span>` : ''}`;
+    $('st-gov').innerHTML = `<span title="Difficulty level">${esc((LEVELS[st.level] || LEVELS.assistant).name)}</span><span>${civ.interim ? '<b class="warn">Interim President</b>' : esc(g.name)}</span>${st.year >= 1982 ? `<span title="National student debt. A crisis hits at 500.">Debt ${Math.round(st.debt)}/500${st.debtCrisis ? ' · <b class="warn">CRISIS</b>' : ''}</span>` : ''}`;
   }
 
   // ----- selection panel -----
@@ -154,7 +168,7 @@ async function start() {
     const roadTxt = game.hasRoad(c, r) && !cp ? (game.interstateSet.has(c + ',' + r) && game.state.year >= 1956 ? ' · Interstate' : ' · Feeder Road') : '';
     box.innerHTML = `
       ${cp ? `<b>${esc(cp.name)}</b> <span class="muted">(${esc(CIVS[cp.civ].name)}, size ${cp.size})</span><br>${cp.civ !== game.state.player && fog[r][c] === 2 ? `<span class="small">${game.enemyUnitsAt(game.state.player, c, r).length ? `Defended by ${game.enemyUnitsAt(game.state.player, c, r).length} unit(s)` : '<b>Undefended</b>'}</span><br>` : ''}` : ''}
-      ${game.hutAt(c, r) >= 0 ? '<b>Independent College</b> <span class="muted">(move a unit here)</span><br>' : ''}
+      ${(() => { const i = game.hutAt(c, r); if (i < 0) return ''; const h = game.state.huts[i]; return `<b>${esc(h[2] || 'Independent College')}</b> <span class="muted">(${h[2] ? 'Independent College, ' : ''}move a unit here)</span>${h[3] ? `<div class="small muted">From ${esc(h[3])}</div>` : ''}<br>`; })()}
       <b>${info.name}</b>${feature && d !== 'W' ? ` · ${feature}` : ''}${roadTxt}
       <div class="yields"><span>Students <b>${y.s}</b></span><span>Grants <b>${y.g}</b></span><span>Donations <b>${y.d}</b></span></div>
       ${sp ? `<div>${sp.t === 'G' ? 'Grants' : 'Donations'}: ${esc(sp.n)}</div>` : ''}
@@ -292,7 +306,7 @@ async function start() {
     const o = game.state.over; if (!o) return;
     const rows = game.fiscalReport(), rank = rows.findIndex(r => r.id === game.state.player) + 1;
     const text = o.report ? `<p>It's ${game.state.year}. The board has seen the numbers. You finish <b>#${rank} of ${rows.length}</b>${game.state.won.length ? `, with ${game.state.won.length} victor${game.state.won.length > 1 ? 'ies' : 'y'} along the way` : ''}.</p>${reportTable()}<p class="small muted">Score = students ÷ 250 + Prestige + 2 × treasury ($M) + 5 per campus.</p>` : o.text + reportTable();
-    showEvents([{ title: o.title, text, wide: true, buttons: [{ label: 'New game', act: () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} boot(null); } }, { label: 'Keep looking at the map' }] }]);
+    showEvents([{ title: o.title, text, wide: true, buttons: [{ label: 'New game', act: () => newGameDialog(true) }, { label: 'Keep looking at the map' }] }]);
   }
 
   // ----- rankings -----
@@ -523,7 +537,7 @@ async function start() {
       else if (ui.fogBackup) { game.state.fog = ui.fogBackup; game.updateFog(); }
       R.draw(); setStatus(ui.revealAll ? 'Preview: whole map revealed (dimmed). Choose it again to restore fog of war.' : 'Fog of war restored.');
     },
-    new: () => dialog('New game', '<p>Start over in 1946? Your current game will be lost.</p>', [{ label: 'Start over', act: () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} boot(null); } }, { label: 'Cancel' }]),
+    new: () => dialog('New game', '<p>Start over in 1946? Your current game will be lost.</p>', [{ label: 'Start over', act: () => newGameDialog(true) }, { label: 'Cancel' }]),
     endturn: () => endTurn(),
     campuses: () => {
       const list = myCampuses();
@@ -567,7 +581,7 @@ async function start() {
   window.addEventListener('resize', () => R.resize());
 
   window.AOC2 = { get game() { return game; }, get ui() { return ui; }, order, moveActive, endTurn };
-  boot(saved);
+  if (saved) boot(saved); else boot(null, 'adjunct', true);
 }
 
 start().catch(err => {

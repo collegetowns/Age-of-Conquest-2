@@ -1,3 +1,4 @@
+import { LEVELS } from './game.js';
 // Rival civ AI: research, what each campus builds, where Founding Committees go, and recruiter raids.
 // Personalities: Ivy League stays small and builds Prestige; Community Colleges go wide; Football Factory goes for Donations.
 
@@ -11,8 +12,10 @@ const PERSONALITY = {
 
 export function runAI(api, civId, notes) {
   const { state, world } = api;
-  const civ = state.civs[civId], pers = PERSONALITY[civId];
-  if (!pers) return;
+  const civ = state.civs[civId], base = PERSONALITY[civId];
+  if (!base) return;
+  const lv = LEVELS[state.level] || LEVELS.assistant;
+  const pers = { ...base, aggression: base.aggression * lv.aggr, lv };
   const mine = state.campuses.filter(c => c.civ === civId);
   if (!mine.length) return;
   const units = state.units.filter(u => u.civ === civId);
@@ -108,7 +111,7 @@ function bestSite(api, civId, from) {
 function attackOrMove(api, civId, u, pers, notes) {
   const { state, world } = api;
   if (state.year < 1960) {
-    if (u.type === 'recruiter') { const adj = api.adjacentRivals(u); if (adj.length) { api.poach(u, adj[0], notes); return; } }
+    if (u.type === 'recruiter') { const adj = api.adjacentRivals(u).filter(c => !(c.civ === state.player && state.year < pers.lv.safeUntil)); if (adj.length) { api.poach(u, adj[0], notes); return; } }
   }
   const tryAdjacent = () => {
     for (const h of world.neighbors(...u.hex)) {
@@ -116,10 +119,12 @@ function attackOrMove(api, civId, u, pers, notes) {
       if (!foes.length && !(cp && cp.civ !== civId)) continue;
       if (foes.length && foes.every(f => f.civ === 'barb') && !cp) { if (api.attackOdds(u, h) > 0.4) { api.attack(u, h); return true; } continue; }
       if (state.year < 1960) continue;
+      const hitsPlayer = (cp && cp.civ === state.player) || foes.some(f => f.civ === state.player);
+      if (hitsPlayer && state.year < pers.lv.safeUntil) continue; // easy levels: leave the player alone early
       const odds = api.attackOdds(u, h);
       // gang up: with 3+ attackers beside the target, wearing it down (Shaken) is worth a worse first fight
       const pack = state.units.filter(x => x.civ === civId && x.moves > 0 && ['mtf', 'pe', 'transfer'].includes(x.type) && world.distHex(x.hex, h) <= 1.05).length;
-      if (odds >= 0.6 - pers.aggression * 0.15 || (pack >= 3 && odds >= 0.25)) {
+      if (odds >= 0.6 - pers.aggression * 0.15 || (pack >= 3 && odds >= 0.25 && (pers.lv.pack || !hitsPlayer))) {
         const wasPlayer = cp && cp.civ === state.player;
         const res = api.attack(u, h);
         if (res.ok && wasPlayer) notes.push(`${res.title}: ${res.text.replace(/<[^>]+>/g, '')}`);
@@ -130,10 +135,10 @@ function attackOrMove(api, civId, u, pers, notes) {
     return false;
   };
   if (u.moves > 0 && tryAdjacent()) return;
-  if (u.type === 'recruiter') { const adj = api.adjacentRivals(u); if (adj.length && u.moves > 0) { api.poach(u, adj[0], notes); return; } }
+  if (u.type === 'recruiter') { const adj = api.adjacentRivals(u).filter(c => !(c.civ === state.player && state.year < pers.lv.safeUntil)); if (adj.length && u.moves > 0) { api.poach(u, adj[0], notes); return; } }
   // pick a target: rival campuses within reach, weakest defense first (the Ivies covet Ivy Plus campuses)
   const score = t => t.def * 3 + world.distHex(t.c.hex, u.hex) - (civId === 'ivy' && t.c.civ === 'ivyplus' ? 10 : 0);
-  const targets = state.campuses.filter(c => c.civ !== civId && world.distHex(c.hex, u.hex) < 14)
+  const targets = state.campuses.filter(c => c.civ !== civId && world.distHex(c.hex, u.hex) < 14 && !(c.civ === state.player && state.year < pers.lv.safeUntil))
     .map(c => ({ c, def: api.enemyUnitsAt(civId, ...c.hex).reduce((a, d) => a + api.defenseOf(d), 0) }))
     .sort((a, b) => score(a) - score(b));
   const t = targets[0];

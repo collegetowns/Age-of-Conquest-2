@@ -172,6 +172,7 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     state.huts.forEach(h => {
       if (fog[h[1]][h[0]] === 0) return;
       const [cx, cy] = toScreen(...world.uv(...h)); spriteAt('hut', cx, cy, sprScale);
+      if (h[2] && hw >= 44) label(h[2], cx, cy + hw * 0.32, 11);
     });
     // 4. campuses
     state.campuses.forEach(cp => {

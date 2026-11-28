@@ -112,3 +112,6 @@ button.link { background: none; border: 0; padding: 0; color: #14286e; text-deco
 .statusbar.flash-bad { animation: flashBad 1.6s ease-out; font-weight: bold; }
 @keyframes flashGood { 0% { background: #b7e4b0; } 100% { background: transparent; } }
 @keyframes flashBad { 0% { background: #f3b0a8; } 100% { background: transparent; } }
+.level-list { display: grid; gap: 4px; margin: 6px 0; }
+label.level-row { display: block; padding: 5px 8px; border: 1px solid #b9b9b9; background: #f4f4f0; cursor: pointer; }
+label.level-row:has(input:checked) { background: #fff6d6; border-color: #8a6d1d; }

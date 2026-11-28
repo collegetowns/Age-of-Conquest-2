@@ -87,13 +87,48 @@ export const BASE_CAP = 8;
 export const MIN_CAMPUS_GAP = 2.6;
 export const growthNeed = size => 8 + size * 4;
 
+// Difficulty, named after the faculty ladder (Civ II's Chieftain … Deity).
+// aiCost: AI build and research cost multiplier. aggr: AI aggression multiplier. safeUntil: the AI won't attack you before this year.
+export const LEVELS = {
+  adjunct:   { name: 'Adjunct', civ2: 'Chieftain', aiCost: 1.6, aggr: 0.4, safeUntil: 1982, pack: false, size: 3, faculty: 1, cash: 1.0, content: 2, barb: 0.35, ivy: 0.5, warn: 3.2, soft: true,
+    about: 'Easiest. For first-timers and classrooms. The AI builds slowly and leaves you alone until 1982.' },
+  lecturer:  { name: 'Lecturer', civ2: 'Warlord', aiCost: 1.3, aggr: 0.7, safeUntil: 1966, pack: false, size: 3, faculty: 0, cash: 0.5, content: 1, barb: 0.6, ivy: 0.75, warn: 3.2, soft: true,
+    about: 'Easy. A head start and a slower AI.' },
+  assistant: { name: 'Assistant Professor', civ2: 'Prince', aiCost: 1.0, aggr: 1.0, safeUntil: 0, pack: true, size: 2, faculty: 0, cash: 0, content: 0, barb: 1, ivy: 1, warn: 2.1, soft: false,
+    about: 'Normal. Everyone plays by the same rules.' },
+  associate: { name: 'Associate Professor', civ2: 'King', aiCost: 0.85, aggr: 1.1, safeUntil: 0, pack: true, size: 2, faculty: 0, cash: 0, content: 0, barb: 1, ivy: 1, warn: 2.1, soft: false,
+    about: 'Hard. The AI builds and researches faster than you.' },
+  full:      { name: 'Full Professor', civ2: 'Emperor', aiCost: 0.7, aggr: 1.25, safeUntil: 0, pack: true, size: 2, faculty: 0, cash: 0, content: -1, barb: 1.3, ivy: 1, warn: 2.1, soft: false,
+    about: 'Very hard. A fast, aggressive AI and restless students.' },
+  endowed:   { name: 'Endowed Chair', civ2: 'Deity', aiCost: 0.6, aggr: 1.4, safeUntil: 0, pack: true, size: 2, faculty: 0, cash: 0, content: -1, barb: 1.6, ivy: 1, warn: 2.1, soft: false,
+    about: 'Hardest. The AI pays 60% of what you do and gangs up early.' }
+};
+export const LEVEL_ORDER = ['adjunct', 'lecturer', 'assistant', 'associate', 'full', 'endowed'];
+
+// Fictional colleges from movies, TV and books, placed as named Independent Colleges: [name, source, u, v].
+export const MEDIA_COLLEGES = [
+  ['Hudson University', 'Law & Order', 68.2, 19.3],
+  ['Big State University', "Spike Lee's He Got Game (1998)", 38.6, 34.2],
+  ['Faber College', 'Animal House (1978)', 13.9, 12.4],
+  ['Greendale Community College', 'Community (2009–2015)', 33.4, 22.4],
+  ['Adams College', 'Revenge of the Nerds (1984)', 24.4, 33.5],
+  ['Pacific Tech', 'Real Genius (1985)', 15.9, 28.7],
+  ['Miskatonic University', "H. P. Lovecraft's stories", 71.5, 14.5],
+  ['Hillman College', 'A Different World (1987–1993)', 65.0, 25.6],
+  ['Huxley College', 'the Marx Brothers\' Horse Feathers (1932)', 64.2, 21.3],
+  ['Moo University', "Jane Smiley's novel Moo (1995)", 47.9, 21.4],
+  ['Springfield University', 'The Simpsons', 50.3, 22.4],
+  ['Blue Mountain State', 'Blue Mountain State (2010–2011)', 28.6, 16.4],
+  ['Bob\'s College of Knowledge', '', 41.4, 25.2]
+];
+
 const HUT_NAMES = ['Bellwether College', 'Mount Hollis College', 'Saint Brendan Academy', 'Fenwick College', 'Cedar Crest Seminary', 'Linden Hall College', 'Harrowgate Institute', 'Willowmere College'];
 
 export function createGame(world, opts = {}) {
   const map = world.map;
   const H = p => world.hexOf(...p);
   const state = {
-    v: 1, year: 1946, turn: 1, nextId: 1, player: 'directional',
+    v: 1, year: 1946, turn: 1, nextId: 1, player: 'directional', level: LEVELS[opts.level] ? opts.level : 'adjunct',
     civs: {}, campuses: [], units: [], roads: [], huts: [], fog: [], log: [], seenEvents: [], wonders: {}, ruins: [], flags: {}, over: null, won: [], debt: 0, debtCrisis: 0, rankings: { national: [], global: [] }
   };
   const newCiv = id => {
@@ -103,6 +138,8 @@ export function createGame(world, opts = {}) {
   };
   // Ivy Plus is created when its first campus appears, so it doesn't count as dead before then.
   Object.keys(CIVS).filter(id => id !== 'ivyplus').forEach(newCiv);
+  const L = () => LEVELS[state.level] || LEVELS.assistant;
+  const isAI = civ => civ !== state.player && civ !== 'barb';
 
   // Directional Us campuses are named for their compass direction from the first campus.
   function directionalBase(hex) {
@@ -140,14 +177,19 @@ export function createGame(world, opts = {}) {
   let home;
   if (opts.saved) {
     Object.assign(state, opts.saved);
+    if (!LEVELS[state.level]) state.level = 'assistant'; // games saved before levels existed
     state.wonders = state.wonders || {}; state.ruins = state.ruins || []; state.flags = state.flags || {}; state.won = state.won || [];
     state.debt = state.debt || 0; state.debtCrisis = state.debtCrisis || 0; state.rankings = state.rankings || { national: [], global: [] };
     Object.values(state.civs).forEach(c => { c.gov = c.gov || 'founder'; c.interim = c.interim || 0; c.rankPolicy = c.rankPolicy || 'honest'; c.rankBan = c.rankBan || 0; c.rankStreak = c.rankStreak || 0; });
     Object.values(state.civs).forEach(c => { c.techs = c.techs || []; c.rp = c.rp || 0; c.budget = c.budget || { tuition: 50, aid: 10, research: 40 }; if (c.research === undefined) c.research = null; });
     state.campuses.forEach(cp => { cp.buildings = cp.buildings || []; if (cp.build && !cp.build.includes(':')) cp.build = 'u:' + cp.build; });
   } else {
-    home = addCampus('directional', H(map.places.playerStart), 2);
+    const lv = L();
+    home = addCampus('directional', H(map.places.playerStart), lv.size);
     home.buildings.push('library');
+    state.civs.directional.treasury += lv.cash;
+    for (let i = 0; i < lv.faculty; i++) addUnit('directional', 'faculty', home.hex).sentry = true;
+    state.civs.ivy.treasury *= lv.ivy; state.civs.ivy.prestige *= lv.ivy;
     const ivy = addCampus('ivy', H(map.places.ivyStart), 4); ivy.buildings.push('library', 'alumnihall');
     addCampus('cc', H(map.places.ccStart1), 1); addCampus('cc', H(map.places.ccStart2), 1); addCampus('cc', H(map.places.ccStart3), 1);
     addCampus('ff', H(map.places.ffStart), 2);
@@ -163,6 +205,12 @@ export function createGame(world, opts = {}) {
       return best;
     };
     state.huts = map.huts.map(H).filter(Boolean).map(toLand).filter(Boolean).map(h => [h[0], h[1]]);
+    MEDIA_COLLEGES.forEach(([name, source, u, v]) => {
+      const raw = H([u, v]); const h = raw && toLand(raw); if (!h) return;
+      if (state.campuses.some(c => world.distHex(c.hex, h) < 2)) return;
+      state.huts = state.huts.filter(x => x[2] || world.distHex(x, h) > 3);
+      state.huts.push([h[0], h[1], name, source]);
+    });
     state.fog = Array.from({ length: world.rows }, () => new Array(world.cols).fill(0));
     for (let r = 0; r < world.rows; r++) for (let c = 0; c < world.cols; c++)
       if (world.distHex(home.hex, [c, r]) <= 5.5) state.fog[r][c] = 1;
@@ -268,6 +316,7 @@ export function createGame(world, opts = {}) {
     cp.buildings.forEach(b => { content += CONTENT_FROM[b] || 0; });
     if (state.year >= 1964 && state.year < 1976) content -= 1; // campus protest years
     if (state.debtCrisis > 0) content -= 1;
+    if (cp.civ === state.player) content += L().content;
     const unhappy = Math.max(0, cp.size - content);
     const protest = unhappy >= 3;
     const homecoming = !protest && unhappy === 0 && cp.size >= 3 && c.budget.aid >= 20;
@@ -297,9 +346,10 @@ export function createGame(world, opts = {}) {
   }
   function buildInfo(cp) {
     const [kind, id] = cp.build.split(':');
-    if (kind === 'u') return { kind: 'unit', name: UNITS[id].name, cost: UNITS[id].cost };
-    if (kind === 'b') return { kind: 'building', name: BUILDINGS[id].name, cost: costOf(cp.civ, BUILDINGS[id].cost) };
-    return { kind: 'wonder', name: WONDERS[id].name, cost: costOf(cp.civ, WONDERS[id].cost) };
+    const m = isAI(cp.civ) ? L().aiCost : 1;
+    if (kind === 'u') return { kind: 'unit', name: UNITS[id].name, cost: Math.round(UNITS[id].cost * m) };
+    if (kind === 'b') return { kind: 'building', name: BUILDINGS[id].name, cost: Math.round(costOf(cp.civ, BUILDINGS[id].cost) * m) };
+    return { kind: 'wonder', name: WONDERS[id].name, cost: Math.round(costOf(cp.civ, WONDERS[id].cost) * m) };
   }
   const buyPrice = cp => { const b = buildInfo(cp), left = Math.max(0, b.cost - cp.store); return +(left * (b.kind === 'wonder' ? 0.04 : 0.02)).toFixed(2); };
   function sellBuilding(cp, id) {
@@ -335,8 +385,8 @@ export function createGame(world, opts = {}) {
     if (c.rankPolicy === 'boycott' && state.year >= 1983) prestige += 0.5;
     prestige += g.prestige;
     const b = c.budget;
-    let tuition = rev * b.tuition / 100 * 0.1 * (state.flags.loans ? 1.3 : 1) * (state.debtCrisis > 0 ? 0.7 : 1);
-    let rp = (rev * b.research / 100 * 1.5 + grants * 0.25 + research) * g.research;
+    let tuition = rev * b.tuition / 100 * 0.1 * (state.flags.loans ? 1.3 : 1) * (state.debtCrisis > 0 ? (civ === state.player && L().soft ? 0.85 : 0.7) : 1);
+    let rp = (rev * b.research / 100 * 1.5 + grants * 0.25 + research) * g.research / (isAI(civ) ? L().aiCost : 1);
     if (c.interim > 0) { rp = 0; tuition *= 0.5; }
     const govDonations = perCampus.reduce((a, p) => a + p.y.d * 0.1 * (g.donations - 1), 0);
     const income = tuition + dFlat + govDonations + c.treasury * interest - upkeep - payroll;
@@ -407,7 +457,7 @@ export function createGame(world, opts = {}) {
       u.moves = Math.max(0, u.moves - stepCost(u.hex, next));
       u.hex = next; u.path.shift();
       const hi = hutAt(...next);
-      if (hi >= 0) { events.push(resolveHut(u, hi)); u.path = null; }
+      if (hi >= 0 && state.civs[u.civ]) { events.push(resolveHut(u, hi)); u.path = null; }
       updateFog();
     }
     if (u.path && !u.path.length) u.path = null;
@@ -416,10 +466,15 @@ export function createGame(world, opts = {}) {
 
   // ----- Independent Colleges ("huts") -----
   function resolveHut(u, hi) {
+    const hex = state.huts[hi], res = resolveHutCore(u, hi);
+    if (res && hex && hex[3]) res.text += ` <i>(${hex[2]} comes from ${hex[3]}.)</i>`;
+    return res;
+  }
+  function resolveHutCore(u, hi) {
     const hex = state.huts[hi];
     state.huts.splice(hi, 1);
     const civ = state.civs[u.civ];
-    const name = HUT_NAMES[(hex[0] * 7 + hex[1]) % HUT_NAMES.length];
+    const name = hex[2] || HUT_NAMES[(hex[0] * 7 + hex[1]) % HUT_NAMES.length];
     const roll = ((hex[0] * 31 + hex[1] * 17 + state.turn * 13) % 100) / 100;
     const nearest = state.campuses.filter(c => c.civ === u.civ).sort((a, b) => world.distHex(a.hex, hex) - world.distHex(b.hex, hex))[0];
     const farEnough = state.campuses.every(c => world.distHex(c.hex, hex) >= MIN_CAMPUS_GAP);
@@ -625,7 +680,7 @@ export function createGame(world, opts = {}) {
     const gone = state.units.filter(u => u.civ === 'barb' && u.ttl <= 0);
     if (gone.length) state.units = state.units.filter(u => !gone.includes(u));
     const rnd = (state.turn * 9301 + 49297) % 233280 / 233280;
-    if (state.year >= 1966 && rnd < Math.min(0.6, 0.2 + (state.year - 1966) / 150) && state.units.filter(u => u.civ === 'barb').length < 6) {
+    if (state.year >= 1966 && rnd < Math.min(0.6, 0.2 + (state.year - 1966) / 150) * L().barb && state.units.filter(u => u.civ === 'barb').length < Math.max(1, Math.round(6 * L().barb))) {
       const cps = state.campuses; const cp = cps[(state.turn * 7) % cps.length];
       const spot = ringHexes(cp.hex, 4).filter(h => world.distHex(h, cp.hex) >= 3 && passable({ civ: 'barb' }, ...h) && !unitsAt(...h).length)[(state.turn * 13) % 20];
       if (spot) { const u = addUnit('barb', 'vocational', spot); u.ttl = 5; if (cp.civ === state.player) notes.push(`A Vocational School is recruiting near ${cp.name}. Station Adjuncts there to resist poaching.`); }
@@ -685,7 +740,7 @@ export function createGame(world, opts = {}) {
     Object.values(state.civs).forEach(c => {
       if (c.rankPolicy !== 'fudge') return;
       let h = (state.turn * 374761393 + c.id.charCodeAt(0) * 668265263) ^ 0x5bd1e995; h = Math.imul(h ^ (h >>> 13), 1274126177); const roll = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-      if (roll < 0.15) { c.prestige = Math.max(0, c.prestige - 8); c.rankBan = 2; scandals.push(c.id); }
+      if (roll < 0.15) { c.prestige = Math.max(0, c.prestige - (c.id === state.player && L().soft ? 4 : 8)); c.rankBan = 2; scandals.push(c.id); }
     });
     // rankings victory: the player's campus #1 in the national ranking three issues running
     if (kind === 'national') {
@@ -705,7 +760,7 @@ export function createGame(world, opts = {}) {
     if (state.debt >= 500 && !state.debtCrisis) {
       state.debtCrisis = 4; state.debt = 250;
       const worst = Object.values(state.civs).filter(c => !c.dead).sort((a, b) => b.budget.tuition - a.budget.tuition)[0];
-      if (worst) worst.prestige = Math.max(0, worst.prestige - 3);
+      if (worst) worst.prestige = Math.max(0, worst.prestige - (worst.id === state.player && L().soft ? 1 : 3));
       events.push({ title: 'Student Debt Crisis', text: `<p>Student debt passes a breaking point. For the next 4 turns, <b>tuition brings in 30% less</b> everywhere and students are harder to keep happy. ${worst ? `<b>${CIVS[worst.id].name}</b>, with the highest tuition, takes the blame (−3 Prestige).` : ''}</p><p>Lower tuition in your budget slows the next crisis.</p>` });
     }
   }
@@ -835,7 +890,7 @@ export function createGame(world, opts = {}) {
     renameAll();
     updateFog();
     state.campuses.filter(c => c.civ === state.player).forEach(cp => {
-      const near = state.units.filter(u => u.civ !== state.player && unitDef(u.type).attack >= 1 && u.type !== 'committee' && world.distHex(u.hex, cp.hex) <= 2.1 && state.fog[u.hex[1]][u.hex[0]] === 2);
+      const near = state.units.filter(u => u.civ !== state.player && unitDef(u.type).attack >= 1 && u.type !== 'committee' && world.distHex(u.hex, cp.hex) <= L().warn && state.fog[u.hex[1]][u.hex[0]] === 2);
       if (near.length) {
         const def = state.units.filter(u => u.civ === state.player && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1] && ['adjuncts', 'faculty'].includes(u.type)).length;
         const who = [...new Set(near.map(u => `${u.civ === 'barb' ? '' : CIVS[u.civ].name + ' '}${unitDef(u.type).name}`))].join(', ');
