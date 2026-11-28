@@ -50,6 +50,8 @@ export const UNITS = {
     about: 'Cheap and everywhere. Garrison them on campuses to defend against takeovers and poaching.' },
   faculty: { name: 'Tenured Faculty', cost: 30, moves: 1, vision: 1, attack: 1, defense: 4, sprite: 'faculty',
     about: 'A strong defender. Nearly impossible to remove, and you can never fire them.' },
+  transfer: { name: 'Transfer Recruiting Team', cost: 30, moves: 1, vision: 1, attack: 3, defense: 1, year: 1960, sprite: 'transfer',
+    about: 'Access Era attack unit. Lures a rival campus\'s students and staff away. Attack with several: each fight leaves the defenders Shaken.' },
   mtf: { name: 'Merger Task Force', cost: 40, moves: 1, vision: 1, attack: 4, defense: 2, year: 1982, sprite: 'mtf',
     about: 'Loan Era attack unit. Move it into a rival campus to fight its defenders and take it over.' },
   pe: { name: 'Private Equity Firm', cost: 60, moves: 2, vision: 1, attack: 6, defense: 2, year: 2000, sprite: 'pe',
@@ -537,9 +539,10 @@ export function createGame(world, opts = {}) {
 
   // ----- combat (Civ II style) -----
   const enemyUnitsAt = (civ, c, r) => state.units.filter(u => u.civ !== civ && u.hex[0] === c && u.hex[1] === r);
+  // Shaken: each fight a defender survives this turn costs it 1 defense (Civ II's hit points, simplified).
   function defenseOf(d) {
     const def = unitDef(d.type), cp = campusAt(...d.hex);
-    let v = def.defense;
+    let v = Math.max(0.5, def.defense - (d.shaken || 0));
     if (cp && cp.civ === d.civ) v *= 1.5;
     if (d.sentry) v *= 1.25;
     if (world.phys(...d.hex) === 'h' || world.phys(...d.hex) === 'm') v *= 1.25;
@@ -573,10 +576,12 @@ export function createGame(world, opts = {}) {
       const won = rand() < p;
       const loser = won ? best : u;
       state.units = state.units.filter(x => x !== loser);
+      // every fight rattles the whole garrison on that hex
+      enemyUnitsAt(u.civ, ...target).forEach(d => { d.shaken = (d.shaken || 0) + 1; });
       const bName = unitDef(best.type).name, bWho = best.civ === 'barb' ? 'Barbarians' : CIVS[best.civ].name;
       const text = won
-        ? `Your odds were ${Math.round(p * 100)}%. ${who}'s ${att.name} defeats ${bWho}'s ${bName}${cp ? ` at ${cp.name}` : ''}.${foes.length > 1 ? ` ${foes.length - 1} defender${foes.length > 2 ? 's' : ''} still hold${foes.length > 2 ? '' : 's'} the hex.` : cp ? ` ${cp.name} is now undefended.` : ''}`
-        : `Your odds were ${Math.round(p * 100)}%. ${bWho}'s ${bName} holds${cp ? ` ${cp.name}` : ''}. ${who}'s ${att.name} is lost.`;
+        ? `Your odds were ${Math.round(p * 100)}%. ${who}'s ${att.name} defeats ${bWho}'s ${bName}${cp ? ` at ${cp.name}` : ''}.${foes.length > 1 ? ` ${foes.length - 1} Shaken defender${foes.length > 2 ? 's' : ''} still hold${foes.length > 2 ? '' : 's'} the hex.` : cp ? ` ${cp.name} is now undefended.` : ''}`
+        : `Your odds were ${Math.round(p * 100)}%. ${bWho}'s ${bName} holds${cp ? ` ${cp.name}` : ''}, but the garrison is now Shaken (−${best.shaken} defense this turn). ${who}'s ${att.name} is lost.`;
       updateFog();
       return { ok: true, won, text, title: won ? 'Victory' : 'Defeat' };
     }
@@ -760,7 +765,7 @@ export function createGame(world, opts = {}) {
       if (ut.costsSize && cp.size <= 1) { if (mine && !cp._sizeNote) { cp._sizeNote = true; notes.push(`${cp.name} needs size 2 to send out a Founding Committee.`); } return; }
       cp.store -= info.cost; cp._sizeNote = false;
       if (ut.costsSize) cp.size--;
-      const ivyFull = cp.civ === 'ivyplus' && state.units.filter(u => u.civ === 'ivyplus' && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1]).length >= 4;
+      const ivyFull = cp.civ === 'ivyplus' && state.units.filter(u => u.civ === 'ivyplus' && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1]).length >= (cp.guardCap || 3);
       if (ivyFull) { /* Ivy Plus only replaces lost guards */ }
       else if (!state.civs[cp.civ].ai || state.units.filter(u => u.civ === cp.civ).length < state.campuses.filter(c => c.civ === cp.civ).length * 2 + 3) addUnit(cp.civ, id, cp.hex);
       if (mine) notes.push(`${cp.name} trains ${ut.name}.`);
@@ -825,7 +830,7 @@ export function createGame(world, opts = {}) {
     });
     state.year += 2; state.turn += 1;
     world.computeDevelopment(state.year);
-    state.units.forEach(u => { u.moves = u.task ? 0 : unitDef(u.type).moves * 3; });
+    state.units.forEach(u => { u.moves = u.task ? 0 : unitDef(u.type).moves * 3; u.shaken = 0; });
     state.units.filter(u => u.civ === state.player && u.path).forEach(u => events.push(...advance(u)));
     renameAll();
     updateFog();
@@ -913,7 +918,8 @@ export function createGame(world, opts = {}) {
       const cp = addCampus('ivyplus', hex, late ? 8 : 6, name);
       cp.buildings = ['library', 'alumnihall', 'science', 'bursar', 'recruitoffice', ...(late ? ['intlcenter'] : [])];
       cp.build = 'u:faculty';
-      const guards = late ? 4 : 3;
+      const guards = late ? 3 : 2;
+      cp.guardCap = guards;
       for (let i = 0; i < guards; i++) addUnit('ivyplus', 'faculty', [...hex]).sentry = true;
       if (state.fog[hex[1]][hex[0]] === 0) state.fog[hex[1]][hex[0]] = 1;
       events.push({ title: `${name} opens`, text: `<p>A new elite rival appears: <b>${name}</b>, an <b>Ivy Plus</b> campus. It starts at size ${cp.size} with a Library, Alumni Hall and Science Building, guarded by ${guards} Tenured Faculty.</p><p>It belongs to no one. Take it over and your civ gains <b>+6 Prestige</b>. The Ivy League will be trying too.</p>` });

@@ -2,7 +2,7 @@
 // Personalities: Ivy League stays small and builds Prestige; Community Colleges go wide; Football Factory goes for Donations.
 
 const DEFENDERS = ['adjuncts', 'faculty'];
-const ATTACKERS = ['mtf', 'pe', 'recruiter', 'adjuncts'];
+const ATTACKERS = ['mtf', 'pe', 'transfer', 'recruiter', 'adjuncts'];
 const PERSONALITY = {
   ivy: { aggression: 0.5, attackUnit: 'pe', maxCampuses: 4, foundAt: 4, recruiters: 1, priority: ['library', 'alumnihall', 'science', 'bursar', 'recruitoffice', 'culture', 'brandoffice', 'w:gothicquad', 'w:starchitect', 'investment', 'w:bigendowment', 'intlcenter', 'parking'], research: ['greatbooks', 'alumni', 'fedresearch', 'endowment', 'branding', 'testoptional'] },
   cc: { aggression: 0.6, attackUnit: 'mtf', maxCampuses: 9, foundAt: 2, recruiters: 1, priority: ['bursar', 'quonset', 'finaid', 'recruitoffice', 'tower', 'library', 'online', 'w:commonapp', 'parking', 'zoom'], research: ['gibill', 'bridges', 'openadmissions', 'coeducation', 'opm', 'adultlearners'] },
@@ -36,7 +36,7 @@ export function runAI(api, civId, notes) {
   const recruiters = units.filter(u => u.type === 'recruiter').length;
   const eraCap = Math.min(pers.maxCampuses, 2 + Math.floor((state.year - 1946) / 8));
   const garrison = cp => state.units.filter(u => u.civ === civId && DEFENDERS.includes(u.type) && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1]).length;
-  const attackers = units.filter(u => ['mtf', 'pe'].includes(u.type) || (u.type === 'recruiter' && state.year >= 1960)).length;
+  const attackers = units.filter(u => ['mtf', 'pe', 'transfer'].includes(u.type) || (u.type === 'recruiter' && state.year >= 1960)).length;
   mine.forEach(cp => {
     const [kind] = cp.build.split(':');
     const opts = api.buildOptions(cp);
@@ -44,7 +44,7 @@ export function runAI(api, civId, notes) {
     if (!garrison(cp) && !units.some(u => DEFENDERS.includes(u.type) && u._goal === cp.id)) { cp.build = civId === 'ivy' && opts.some(o => o.key === 'u:faculty') ? 'u:faculty' : 'u:adjuncts'; return; }
     if (kind !== 'u' && cp.store > 0) return; // keep building what was started
     let choice = null;
-    const atk = opts.find(o => o.key === 'u:' + pers.attackUnit) || opts.find(o => o.key === 'u:mtf') || opts.find(o => o.key === 'u:recruiter');
+    const atk = opts.find(o => o.key === 'u:' + pers.attackUnit) || opts.find(o => o.key === 'u:mtf') || opts.find(o => o.key === 'u:transfer') || opts.find(o => o.key === 'u:recruiter');
     const wantAttackers = Math.ceil(mine.length * pers.aggression * (state.year >= 1982 ? 1 : 0.5));
     if (atk && state.year >= 1960 && attackers < wantAttackers && cp.size >= 4 && !mine.some(c => c !== cp && c.build === atk.key)) choice = atk.key;
     if (mine.length + committees < eraCap && cp.size >= pers.foundAt && !mine.some(c => c !== cp && c.build === 'u:committee')) choice = 'u:committee';
@@ -117,7 +117,9 @@ function attackOrMove(api, civId, u, pers, notes) {
       if (foes.length && foes.every(f => f.civ === 'barb') && !cp) { if (api.attackOdds(u, h) > 0.4) { api.attack(u, h); return true; } continue; }
       if (state.year < 1960) continue;
       const odds = api.attackOdds(u, h);
-      if (odds >= 0.6 - pers.aggression * 0.15) {
+      // gang up: with 3+ attackers beside the target, wearing it down (Shaken) is worth a worse first fight
+      const pack = state.units.filter(x => x.civ === civId && x.moves > 0 && ['mtf', 'pe', 'transfer'].includes(x.type) && world.distHex(x.hex, h) <= 1.05).length;
+      if (odds >= 0.6 - pers.aggression * 0.15 || (pack >= 3 && odds >= 0.25)) {
         const wasPlayer = cp && cp.civ === state.player;
         const res = api.attack(u, h);
         if (res.ok && wasPlayer) notes.push(`${res.title}: ${res.text.replace(/<[^>]+>/g, '')}`);

@@ -107,3 +107,8 @@ select { width: 100%; font: inherit; padding: 3px; border: 2px solid; border-col
 label.radio { display: block; padding: 6px 4px; border-bottom: 1px dotted #888; cursor: pointer; }
 .dialog h4 { margin: 12px 0 4px; font: 15px Versa, Tahoma, sans-serif; }
 button.link { background: none; border: 0; padding: 0; color: #14286e; text-decoration: underline; cursor: pointer; font: inherit; text-align: left; }
+
+.statusbar.flash-good { animation: flashGood 1.6s ease-out; font-weight: bold; }
+.statusbar.flash-bad { animation: flashBad 1.6s ease-out; font-weight: bold; }
+@keyframes flashGood { 0% { background: #b7e4b0; } 100% { background: transparent; } }
+@keyframes flashBad { 0% { background: #f3b0a8; } 100% { background: transparent; } }

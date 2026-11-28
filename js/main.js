@@ -2,7 +2,7 @@
 import { createWorld, TILE_INFO, PHYS_NAMES } from './world.js';
 import { loadSprites } from './sprites.js';
 import { createRenderer } from './render.js';
-import { createGame, CIVS, UNITS, eraOf, growthNeed, techById, END_YEAR, GOVS, RANK_POLICIES } from './game.js';
+import { createGame, CIVS, UNITS, unitDef, eraOf, growthNeed, techById, END_YEAR, GOVS, RANK_POLICIES } from './game.js';
 import { TECHS, BUILDINGS, WONDERS } from './rules.js';
 import { openCampusScreen } from './campusview.js';
 
@@ -16,6 +16,7 @@ const CONCEPTS = `<table>
   <tr><th>Campus types</th><td>Urban Campus (lots of students, no room for parking), College Town (room but capped at size 12, +Prestige), Suburban Campus (the balanced middle).</td></tr>
   <tr><th>Conquest</th><td>Attack like Civ II, or poach students until a campus is Distressed, then choose a Merger, a Teach-Out or letting it close. American higher ed has been consolidating this way since the 2010s.</td></tr>
   <tr><th>Ivy Plus</th><td>Elite independents that appear one per era: Midway University (1966), Leland Junior University (1982), Tobacco Road University (2000) and Hedge Hall University (2020). Each opens big, well built and guarded by Tenured Faculty. Take one over for +6 Prestige, before the Ivy League does.</td></tr>
+  <tr><th>Battle</th><td>Odds are attack ÷ (attack + defense). Campuses give defenders +50%, standing guard +25%, hills +25%. Every fight leaves the whole garrison Shaken: −1 defense each for the rest of the turn, so attack in waves. Attackers: Transfer Recruiting Team (1960), Merger Task Force (1982), Private Equity Firm (2000).</td></tr>
   <tr><th>Governance</th><td>Founder-for-Life, Board of Trustees, Shared Governance (with a Faculty Senate that can veto) and, from 1982, Private Equity. Switching brings an Interim President.</td></tr>
   <tr><th>Unrest and Homecoming</th><td>Civ II's happiness. Campuses bigger than their "content" level protest and stop working. Financial Aid, Rec Centers, Cultural Centers and Prestige keep students content; generous aid at a happy campus brings Homecoming Week.</td></tr>
   <tr><th>Rankings</th><td>The American Bulletin & National Report Ranking (from 1984) and the Opportune British World University Rankings (from 2006). Report honestly, fudge the data, or boycott.</td></tr>
@@ -98,7 +99,7 @@ async function start() {
         </div>
         ${found && !found.ok ? `<div class="muted small">${esc(found.why)}</div>` : ''}
         ${u.type === 'recruiter' ? `<div class="muted small">${game.adjacentRivals(u).length ? `Next to ${esc(game.adjacentRivals(u)[0].name)}: poaching takes about ${game.poachAmount(u, game.adjacentRivals(u)[0])} of its students' growth.` : 'Move next to a rival campus to poach its students.'}</div>` : ''}
-        ${(() => { const near = world.neighbors(...u.hex).filter(h => { const c = game.campusAt(...h); return (c && c.civ !== u.civ) || game.enemyUnitsAt(u.civ, ...h).length; }); if (!t.attack || !near.length) return ''; const h = near[0], c = game.campusAt(...h); return `<div class="small"><b>Attack:</b> move into ${c && c.civ !== u.civ ? esc(c.name) : 'the enemy unit'} · odds ${Math.round(game.attackOdds(u, h) * 100)}%${c && c.civ !== u.civ && !game.enemyUnitsAt(u.civ, ...h).length ? ' · undefended: you take it over' : ''}</div>`; })()}
+        ${(() => { const near = world.neighbors(...u.hex).filter(h => { const c = game.campusAt(...h); return (c && c.civ !== u.civ) || game.enemyUnitsAt(u.civ, ...h).length; }); if (!t.attack || !near.length) return ''; const h = near[0], c = game.campusAt(...h); return `<div class="small"><b>Attack:</b> move into ${c && c.civ !== u.civ ? esc(c.name) : 'the enemy unit'} · odds ${Math.round(game.attackOdds(u, h) * 100)}%${game.enemyUnitsAt(u.civ, ...h).some(d => d.shaken) ? ' · defenders Shaken' : ''}${c && c.civ !== u.civ && !game.enemyUnitsAt(u.civ, ...h).length ? ' · undefended: you take it over' : ''}</div>`; })()}
         ${['adjuncts', 'faculty'].includes(u.type) ? '<div class="muted small">Keep defenders on your campuses (Sentry). Undefended campuses can be taken over.</div>' : ''}
         <div class="muted small">Click a hex or use the arrow keys to move. Shift + arrows scrolls the map.</div>`;
       const sc = $('sel-sprite').getContext('2d'); sc.imageSmoothingEnabled = false;
@@ -196,9 +197,16 @@ async function start() {
         const chk = game.canAttack(u, target);
         if (!chk.ok) { setStatus(chk.why); return; }
         const res = game.attack(u, target);
-        refreshStatus(); save(); R.draw();
+        refreshStatus(); save();
+        // Only a change of hands (or a Senate veto) gets a popup; ordinary fights report in the status bar.
+        const big = res.title === 'Hostile takeover' || res.title === 'Vetoed';
         ui.active = null;
-        showEvents([{ title: res.title, text: `<p>${esc(res.text)}</p>` }], () => afterAction());
+        if (big) { R.draw(); showEvents([{ title: res.title, text: `<p>${esc(res.text)}</p>` }], () => afterAction()); return; }
+        flashStatus(`${res.won ? '⚔ Victory' : '✖ Defeat'}: ${res.text}`, res.won);
+        // hand control to the next attacker already beside the same target, so a wave is one key per fight
+        const next = game.state.units.find(x => x.civ === u.civ && x !== u && x.moves > 0 && !x.task && unitDef(x.type).attack >= 1 && world.distHex(x.hex, target) <= 1.05);
+        if (next && ((game.campusAt(...target)?.civ ?? u.civ) !== u.civ || game.enemyUnitsAt(u.civ, ...target).length)) { ui.active = next; next.sentry = false; save(); renderSelection(); R.draw(); return; }
+        R.draw(); afterAction();
         return;
       }
       // not adjacent yet: walk to the nearest open hex beside the target
@@ -550,6 +558,10 @@ async function start() {
   document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); closeMenus(); actions[b.dataset.act]?.(b); }));
 
   function setStatus(t) { $('statusbar').textContent = t; }
+  function flashStatus(t, good) {
+    const el = $('statusbar'); el.textContent = t;
+    el.classList.remove('flash-good', 'flash-bad'); void el.offsetWidth; el.classList.add(good ? 'flash-good' : 'flash-bad');
+  }
 
   setInterval(() => { if (ui.active && !ui.queue.length) { ui.blink = !ui.blink; R.draw(); } else if (ui.blink) { ui.blink = false; R.draw(); } }, 450);
   window.addEventListener('resize', () => R.resize());
