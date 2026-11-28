@@ -91,23 +91,36 @@ async function start() {
     showEvents([{ title: 'New game: Higher Ed: Age of Conquest II', wide: true,
       text: `<div class="newgame"><div><h4>1. Your university system</h4><div class="level-list">${civRows}</div></div>
         <div><h4>2. Starting era</h4><div class="level-list">${eraRows}</div><h4>3. Difficulty</h4><div class="level-list">${lvlRows}</div></div></div>
-        <p class="small muted">Adjunct and a later era make a good one-class-period game. Every game ends in ${END_YEAR}.</p>`,
+        <p class="small muted">For one class period, use Quick Game on the title screen (2020, Adjunct, about 10 turns). Every game ends in ${END_YEAR}.</p>`,
       onOpen: el => {
         el.querySelectorAll('input[name="civ"]').forEach(r => r.addEventListener('change', () => { pick.civ = r.value; }));
         el.querySelectorAll('input[name="era"]').forEach(r => r.addEventListener('change', () => { pick.startYear = +r.value; }));
         el.querySelectorAll('input[name="lvl"]').forEach(r => r.addEventListener('change', () => { pick.level = r.value; }));
       },
-      buttons: [{ label: 'Start', act: () => {
-          try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
-          closeTitle();
-          if (pick.startYear > 1946) {
-            setTimeout(() => {
-              layer.innerHTML = `<div class="dialog"><div class="wtitle">Writing the history books…</div><div class="dbody"><p>Playing out ${pick.startYear - 1946} years of higher ed history. This takes a few seconds.</p></div></div>`;
-              setTimeout(() => { layer.innerHTML = ''; boot(null, pick); }, 80);
-            }, 0);
-          } else boot(null, pick);
-        } },
+      buttons: [{ label: 'Start', act: () => startGame(pick) },
         ...(cancellable ? [{ label: 'Cancel' }] : [])] }]);
+  }
+  function startGame(pick) {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    closeTitle();
+    if (pick.startYear > 1946) {
+      setTimeout(() => {
+        layer.innerHTML = `<div class="dialog"><div class="wtitle">Writing the history books…</div><div class="dbody"><p>Playing out ${pick.startYear - 1946} years of higher ed history. This takes a few seconds.</p></div></div>`;
+        setTimeout(() => { layer.innerHTML = ''; boot(null, pick); }, 80);
+      }, 0);
+    } else boot(null, pick);
+  }
+  // Quick Game: pick a system (or be surprised) and start in 2020 at the easiest level: about 10 turns, one class period
+  const QUICK = { startYear: 2020, level: 'adjunct' };
+  function quickGameDialog() {
+    const pick = { civ: 'directional', ...QUICK };
+    const rows = PLAYABLE.map(id => `<label class="radio level-row civ-row compact" style="--civ:${CIVS[id].color};--tex:url(${textureTile(id, CIVS[id].color, 10).toDataURL()})"><input type="radio" name="qciv" value="${id}" ${id === pick.civ ? 'checked' : ''}> <b>${esc(id === 'uc' ? 'UC System' : CIVS[id].name)}</b> <span class="small muted">${esc((CIVS[id].pitch || '').split('.')[0])}</span></label>`).join('');
+    showEvents([{ title: 'Quick Game', wide: true,
+      text: `<p>Start in <b>2020</b>, the COVID Era, at the <b>${esc(LEVELS[QUICK.level].name)}</b> level. About <b>10 turns</b> to 2040: one class period. History has already played out, so you take over a grown system.</p><p>Pick your university system:</p><div class="level-list">${rows}</div>`,
+      onOpen: el => el.querySelectorAll('input[name="qciv"]').forEach(r => r.addEventListener('change', () => { pick.civ = r.value; })),
+      buttons: [{ label: 'Start', act: () => startGame(pick) },
+        { label: 'Surprise me', act: () => startGame({ ...pick, civ: PLAYABLE[Math.floor(Math.random() * PLAYABLE.length)] }) },
+        { label: 'Cancel' }] }]);
   }
 
   // ----- title screen and Hall of Fame -----
@@ -121,7 +134,7 @@ async function start() {
       onChoose: v => {
         if (v === 'continue') { closeTitle(); audio.playMusic('game'); refreshStatus(); R.resize(); nextUnit(); }
         else if (v === 'new') newGameDialog(true, { startYear: 1946 });
-        else if (v === 'later') newGameDialog(true, { startYear: 1982 });
+        else if (v === 'quick') quickGameDialog();
         else if (v === 'hall') hallDialog();
         else if (v === 'help') actions.help();
         else if (v === 'credits') actions.credits();

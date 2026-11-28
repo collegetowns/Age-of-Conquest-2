@@ -62,7 +62,7 @@ export function showTitle(env) {
   const items = [
     ...(hasSave ? [['continue', 'Continue Saved Game']] : []),
     ['new', 'Start a New Game'],
-    ['later', 'Start in a Later Era'],
+    ['quick', 'Quick Game (10 turns)'],
     ['hall', 'View Hall of Fame'],
     ['help', 'How to Play'],
     ['credits', 'View Credits']
