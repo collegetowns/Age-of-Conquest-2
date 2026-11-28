@@ -38,7 +38,16 @@ L:1/8
 K:G
 |:G2 B2 d2 B2|c2 e2 d4|B2 G2 A2 B2|A6 D2|G2 B2 d2 g2|f2 e2 d2 c2|B2 A2 G2 F2|G6 z2:|` }
 };
-export const PLAYLIST = ['anchors', 'quad', 'committee'];
+export const PLAYLIST = ['anchors', 'quad', 'committee', 'gaudeamus'];
+// Band recordings made for this game (synthesized pep-band arrangements of public-domain melodies, in music/).
+// school: the college a song belongs to, shown in the now-playing note.
+export const TRACKS = {
+  anchors: { title: 'Anchors Aweigh', school: 'U.S. Naval Academy', credit: 'Charles A. Zimmermann, 1906', file: 'music/anchors.mp3' },
+  quad: { title: 'Quad March', school: null, credit: 'Original, for this game', file: 'music/quad.mp3' },
+  committee: { title: 'Committee Meeting', school: null, credit: 'Original, for this game', file: 'music/committee.mp3' },
+  gaudeamus: { title: 'Gaudeamus igitur', school: null, credit: 'Traditional student song, 18th century', file: 'music/gaudeamus.mp3' },
+  pomp: { title: 'Pomp and Circumstance', school: null, credit: 'Edward Elgar, 1901: the graduation march', file: 'music/pomp.mp3' }
+};
 
 // ---------- a small ABC reader: melody only (first voice), keys, accidentals, lengths, ties, triplets, repeats, first/second endings ----------
 const KEY_SIG = { C: {}, G: { F: 1 }, D: { F: 1, C: 1 }, A: { F: 1, C: 1, G: 1 }, F: { B: -1 }, Bb: { B: -1, E: -1 }, Eb: { B: -1, E: -1, A: -1 } };
@@ -209,24 +218,28 @@ export function createAudio(prefs, savePrefs) {
     if (music) { clearTimeout(music.timer); clearTimeout(music.gap); try { music.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.1); const b = music.bus; setTimeout(() => b.disconnect(), 600); } catch (e) {} }
     music = null;
   }
-  // play a tune, or a playlist name: 'title', 'game' (rotates the playlist with pauses) or 'end'
-  let current = null;
+  // ----- music: band tracks streamed from music/, one at a time with a short pause between -----
+  // which: 'title', 'game' (shuffles the playlist) or 'end'
+  let current = null, el = null, gapTimer = null, playingId = null, onTrack = null;
+  function stopTrack() { clearTimeout(gapTimer); gapTimer = null; if (el) { el.pause(); el.src = ''; el = null; } playingId = null; }
   function playMusic(which) {
     current = which;
+    stopMusic(); stopTrack();
     if (!prefs.music) return;
-    if (!ctx || ctx.state !== 'running') { pendingTune = which; ensure(); if (!ctx || ctx.state !== 'running') return; }
-    stopMusic();
-    const order = which === 'title' ? ['gaudeamus'] : which === 'end' ? ['pomp'] : PLAYLIST;
-    let idx = which === 'game' ? Math.floor(Math.random() * order.length) : 0;
+    const order = which === 'title' ? ['anchors'] : which === 'end' ? ['pomp'] : PLAYLIST.slice().sort(() => Math.random() - 0.5);
+    let idx = 0;
     const next = () => {
       const id = order[idx % order.length]; idx++;
-      const s = scheduleTune(id, () => { if (music && music.id === id) music.gap = setTimeout(next, which === 'game' ? 6000 : 2500); });
-      music = { ...s, id, gap: null };
+      const tr = TRACKS[id]; if (!tr) return;
+      el = new Audio(tr.file); el.volume = 0.55; playingId = id;
+      el.addEventListener('ended', () => { if (playingId === id) gapTimer = setTimeout(next, which === 'game' ? 8000 : 4000); });
+      el.play().then(() => { if (onTrack) onTrack(tr); }).catch(() => { pendingTune = which; }); // browsers wait for a click before playing
     };
     next();
   }
-  function setMusic(on) { prefs.music = on; savePrefs(); if (on) { ensure(); playMusic(current || 'game'); } else stopMusic(); }
+  function setMusic(on) { prefs.music = on; savePrefs(); if (on) { ensure(); playMusic(current || 'game'); } else { stopMusic(); stopTrack(); } }
   function setSfx(on) { prefs.sfx = on; savePrefs(); if (on) sfx('click'); }
-  return { sfx, playMusic, stopMusic, setMusic, setSfx, nowPlaying: () => music && TUNES[music.id] ? TUNES[music.id].title : null, parse: id => parseABC(TUNES[id].abc) };
+  return { sfx, playMusic, stopMusic: () => { stopMusic(); stopTrack(); }, setMusic, setSfx, onTrack: fn => { onTrack = fn; },
+    nowPlaying: () => playingId && TRACKS[playingId] ? TRACKS[playingId].title : null, parse: id => parseABC(TUNES[id].abc) };
 }
 export { parseABC };

@@ -310,3 +310,9 @@ html.small-note, html.small-note body { overflow: auto; }
 .cs-mid .panel { min-height: 0; overflow: auto; }
 .cs-scroll { display: flex; flex-direction: column; min-height: 0; }
 .cs-scroll .list { overflow: auto; min-height: 0; flex: 1; }
+
+/* now-playing note */
+#now-playing { position: fixed; left: 14px; bottom: 32px; z-index: 50; pointer-events: none; max-width: 340px; background: rgba(20, 30, 60, .82); color: #f3f0e4; font-size: 12px; padding: 5px 10px 6px; border-left: 3px solid #f2c230; opacity: 0; transition: opacity .8s; }
+#now-playing.np-show { opacity: 1; }
+#now-playing .np-note { color: #f2c230; }
+#now-playing .np-credit { font-size: 11px; opacity: .75; }

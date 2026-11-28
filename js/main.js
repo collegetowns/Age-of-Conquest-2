@@ -835,6 +835,14 @@ async function start() {
   if (prefs.sfx === undefined) prefs.sfx = true;
   if (prefs.music === undefined) prefs.music = false;
   const audio = createAudio(prefs, savePrefs);
+  // a quiet now-playing note in the lower-left corner for the first 10 seconds of each song
+  audio.onTrack(tr => {
+    let n = document.getElementById('now-playing');
+    if (!n) { n = document.createElement('div'); n.id = 'now-playing'; n.setAttribute('role', 'status'); document.body.appendChild(n); }
+    n.innerHTML = `<span class="np-note">♪</span> <b>${esc(tr.title)}</b>${tr.school ? ` · ${esc(tr.school)}` : ''}<div class="np-credit">${esc(tr.credit)}</div>`;
+    n.classList.remove('np-hide'); n.classList.add('np-show');
+    clearTimeout(n._t); n._t = setTimeout(() => { n.classList.remove('np-show'); n.classList.add('np-hide'); }, 10000);
+  });
   const sfx = name => audio.sfx(name);
   setInterval(() => soundButtons(), 4000); // keep the music button's tooltip on the current tune
   function soundButtons() {
