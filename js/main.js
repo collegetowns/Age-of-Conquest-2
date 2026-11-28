@@ -315,7 +315,7 @@ async function start() {
   const paintSeals = el => el.querySelectorAll('canvas[data-seal]').forEach(c => drawSeal(c, c.dataset.seal, { size: 56 }));
   function talkEvent(e) {
     const t = e.talk, base = { ...e, sound: t.kind === 'war' ? 'takeover' : 'event', text: `<div class="dip-talk">${DIPLO_SEAL(t.civ)}<div>${e.text}</div></div>`, onOpen: paintSeals };
-    if (t.kind === 'meet' || t.kind === 'war') return { ...base, buttons: [{ label: 'OK' }, { label: 'Diplomacy…', act: () => setTimeout(diplomacyDialog, 0) }] };
+    if (t.kind === 'meet' || t.kind === 'war') return { ...base, buttons: [{ label: 'OK' }, { label: 'Diplomacy…', act: () => setTimeout(() => userAction(diplomacyDialog), 0) }] };
     const labels = { ceasefire: ['Accept the Ceasefire', 'Keep competing'], peace: ['Sign the Peace Accord', 'Not now'], tribute: [`Pay $${(t.amount || 0).toFixed(2)}M`, 'Refuse'] }[t.kind];
     const reply = yes => { const msg = game.answer(t, yes); setStatus(msg); refreshStatus(); save(); };
     return { ...base, buttons: [{ label: labels[0], act: () => reply(true) }, { label: labels[1], act: () => reply(false) }] };
@@ -347,10 +347,10 @@ async function start() {
       paintSeals(el);
       el.querySelectorAll('[data-dip]').forEach(b => b.addEventListener('click', () => {
         const [civ, kind] = b.dataset.dip.split(':');
-        if (kind === 'declare') { ui.queue.shift(); layer.innerHTML = ''; askDeclare(civ, () => {}); return; }
+        if (kind === 'declare') { ui.queue.shift(); layer.innerHTML = ''; userAction(() => askDeclare(civ, () => {})); return; }
         const res = game.propose(civ, kind);
         refreshStatus(); save();
-        ui.queue.shift(); layer.innerHTML = ''; diplomacyDialog();
+        ui.queue.shift(); layer.innerHTML = ''; userAction(diplomacyDialog);
         const m = layer.querySelector('#dip-msg'); if (m) m.innerHTML = `<div class="${res.ok ? 'ok' : 'warn'}">${res.text}</div>`;
       }));
     } }]);
@@ -764,10 +764,18 @@ async function start() {
     ui.pendingFocus = null; if (!R.isOnScreen(...hex)) R.centerOn(...hex);
   }
   function showEvents(list, done) {
-    ui.queue.push(...list.map(e => ({ ...e, done: e.done || null })));
-    if (done && ui.queue.length) ui.queue[ui.queue.length - 1].done = done;
+    const items = list.map(e => ({ ...e, done: e.done || null }));
+    if (done && items.length) items[items.length - 1].done = done;
+    if (ui.userAsked) {
+      // something the player just asked for (a menu item or key) goes in front of any waiting popup;
+      // the one it covers comes back when it closes
+      ui.queue.unshift(...items); popNext(); return;
+    }
+    ui.queue.push(...items);
     if (!layer.innerHTML) popNext();
   }
+  // Run a menu action or hotkey as a direct request from the player.
+  function userAction(fn) { ui.userAsked = true; try { fn(); } finally { ui.userAsked = false; } }
   function popNext() {
     const e = ui.queue[0];
     if (!e) { layer.innerHTML = ''; if (ui.pendingFocus) { const h = ui.pendingFocus; ui.pendingFocus = null; if (!R.isOnScreen(...h)) { R.centerOn(...h); R.draw(); } } return; }
@@ -962,10 +970,10 @@ async function start() {
     else if (e.key === 'Enter') { e.preventDefault(); endTurn(); }
     else if (e.key === ' ') { e.preventDefault(); order('skip'); }
     else if (e.key === 'Tab') { e.preventDefault(); if (ui.active) order('next'); else nextUnit(); }
-    else if (e.key === '?' || e.key === 'F1') { e.preventDefault(); actions.keys(); }
-    else if (/^[1-9]$/.test(e.key)) { const a = { 1: 'campuses', 2: 'report', 3: 'diplomacy', 5: 'budget', 6: 'research', 7: 'wonders', 8: 'rankings', 9: 'report' }[e.key]; if (a) actions[a](); }
+    else if (e.key === '?' || e.key === 'F1') { e.preventDefault(); userAction(actions.keys); }
+    else if (/^[1-9]$/.test(e.key)) { const a = { 1: 'campuses', 2: 'report', 3: 'diplomacy', 5: 'budget', 6: 'research', 7: 'wonders', 8: 'rankings', 9: 'report' }[e.key]; if (a) userAction(actions[a]); }
     else if (e.key === 'D' && e.shiftKey) order('disband');
-    else if (e.key === 'C' && e.shiftKey) actions.campuses();
+    else if (e.key === 'C' && e.shiftKey) userAction(actions.campuses);
     else if (e.key === 'G' && e.shiftKey) { R.view.grid = !R.view.grid; R.draw(); }
     else if (['q', 'w', 'e', 'a', 'd', 'z', 'x'].includes(k)) moveDir(k === 'q' ? 'a' : k);
     else if (k === 'b') order('found');
@@ -1071,7 +1079,7 @@ async function start() {
     'pedia-units': () => dialog('Collegiopedia: units', `<table>${Object.values(UNITS).map(u => `<tr><th>${u.name}</th><td>${u.cost} Funding · ${u.moves} move${u.moves > 1 ? 's' : ''}. ${u.about}</td></tr>`).join('')}</table>`),
     soon: btn => dialog('Coming soon', `<p>This arrives in Part ${btn.dataset.part} of the build.</p>`)
   };
-  document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); closeMenus(); actions[b.dataset.act]?.(b); }));
+  document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); closeMenus(); const fn = actions[b.dataset.act]; if (fn) userAction(() => fn(b)); }));
 
   // A combat result stays in the status bar for a few seconds; later messages are added after it instead of replacing it.
   function setStatus(t) {
