@@ -102,3 +102,8 @@ select { width: 100%; font: inherit; padding: 3px; border: 2px solid; border-col
 .warn { color: #9b1c1c; font-weight: 700; margin: 4px 0; }
 .dialog tr.me td { background: #e8e1c8; font-weight: 600; }
 .dialog .dbtns { flex-wrap: wrap; }
+
+.gov-line { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding-top: 0; }
+label.radio { display: block; padding: 6px 4px; border-bottom: 1px dotted #888; cursor: pointer; }
+.dialog h4 { margin: 12px 0 4px; font: 15px Versa, Tahoma, sans-serif; }
+button.link { background: none; border: 0; padding: 0; color: #14286e; text-decoration: underline; cursor: pointer; font: inherit; text-align: left; }

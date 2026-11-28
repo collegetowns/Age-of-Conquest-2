@@ -25,6 +25,12 @@ export function runAI(api, civId, notes) {
     if (pick) civ.research = pick.id;
   }
 
+  // budget: answer protests with Financial Aid, otherwise drift back toward tuition
+  const protesting = mine.some(cp => api.moodOf(cp).protest);
+  const b = civ.budget;
+  if (protesting && b.aid < 40) { b.aid += 10; if (b.tuition >= 20) b.tuition -= 10; else b.research -= 10; }
+  else if (!protesting && b.aid > 20 && mine.every(cp => api.moodOf(cp).unhappy === 0)) { b.aid -= 10; b.tuition += 10; }
+
   // production
   const committees = units.filter(u => u.type === 'committee').length;
   const recruiters = units.filter(u => u.type === 'recruiter').length;

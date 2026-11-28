@@ -59,6 +59,23 @@ export const BARB_UNITS = {
 export const unitDef = t => UNITS[t] || BARB_UNITS[t];
 export const civColor = id => (CIVS[id] || BARB).color;
 export const END_YEAR = 2040;
+
+// Governance (Civ II's governments). Switching means a turn under an Interim President.
+export const GOVS = {
+  founder: { name: 'Founder-for-Life', civ2: 'Despotism', tuitionMax: 60, research: 0.9, donations: 1, upkeep: 1, prestige: 0, senate: false,
+    about: 'One visionary runs everything. Tuition capped at 60%, research a little slow.' },
+  board: { name: 'Board of Trustees', civ2: 'Monarchy', tuitionMax: 70, research: 1, donations: 1.25, upkeep: 1, prestige: 0, senate: false,
+    about: 'Wealthy trustees bring their friends. Donations +25%, tuition up to 70%.' },
+  shared: { name: 'Shared Governance', civ2: 'Republic', tuitionMax: 70, research: 1.3, donations: 1, upkeep: 1, prestige: 0.5, senate: true, content: 1,
+    about: 'Faculty and administration decide together. Research +30%, happier students, +0.5 Prestige a turn. The Faculty Senate may veto takeovers, mergers and building sales.' },
+  pe: { name: 'Private Equity', civ2: 'Communism', year: 1982, tuitionMax: 90, research: 0.8, donations: 1, upkeep: 0.5, prestige: -1, senate: false,
+    about: 'Run it like a portfolio company. Upkeep halved, tuition up to 90%, but −1 Prestige a turn and slower research.' }
+};
+export const RANK_POLICIES = {
+  honest: { name: 'Report honestly', about: 'Submit real data. Costs $0.02M a turn per campus for the data office.' },
+  fudge: { name: 'Fudge the data', about: 'Your campuses score 20% higher. Each issue there is a 15% chance a scandal breaks: −8 Prestige and a ban from the next issue.' },
+  boycott: { name: 'Boycott the rankings', about: 'Your campuses are left out: no payouts, no data office cost, and +0.5 Prestige a turn for taking a stand.' }
+};
 export const BASE_CAP = 8;
 export const MIN_CAMPUS_GAP = 2.6;
 export const growthNeed = size => 8 + size * 4;
@@ -70,11 +87,12 @@ export function createGame(world, opts = {}) {
   const H = p => world.hexOf(...p);
   const state = {
     v: 1, year: 1946, turn: 1, nextId: 1, player: 'directional',
-    civs: {}, campuses: [], units: [], roads: [], huts: [], fog: [], log: [], seenEvents: [], wonders: {}, ruins: [], flags: {}, over: null, won: []
+    civs: {}, campuses: [], units: [], roads: [], huts: [], fog: [], log: [], seenEvents: [], wonders: {}, ruins: [], flags: {}, over: null, won: [], debt: 0, debtCrisis: 0, rankings: { national: [], global: [] }
   };
   Object.keys(CIVS).forEach(id => {
     state.civs[id] = { id, ai: id !== state.player, treasury: id === 'ivy' ? 2.0 : 0.3, prestige: id === 'ivy' ? 8 : 1, named: 0,
-      techs: [], research: null, rp: 0, budget: { tuition: 50, aid: 10, research: 40 } };
+      techs: [], research: null, rp: 0, budget: { tuition: 50, aid: 10, research: 40 },
+      gov: id === 'ivy' || id === 'ff' ? 'board' : 'founder', interim: 0, rankPolicy: id === 'ff' ? 'fudge' : 'honest', rankBan: 0, rankStreak: 0 };
   });
 
   // Directional Us campuses are named for their compass direction from the first campus.
@@ -114,6 +132,8 @@ export function createGame(world, opts = {}) {
   if (opts.saved) {
     Object.assign(state, opts.saved);
     state.wonders = state.wonders || {}; state.ruins = state.ruins || []; state.flags = state.flags || {}; state.won = state.won || [];
+    state.debt = state.debt || 0; state.debtCrisis = state.debtCrisis || 0; state.rankings = state.rankings || { national: [], global: [] };
+    Object.values(state.civs).forEach(c => { c.gov = c.gov || 'founder'; c.interim = c.interim || 0; c.rankPolicy = c.rankPolicy || 'honest'; c.rankBan = c.rankBan || 0; c.rankStreak = c.rankStreak || 0; });
     Object.values(state.civs).forEach(c => { c.techs = c.techs || []; c.rp = c.rp || 0; c.budget = c.budget || { tuition: 50, aid: 10, research: 40 }; if (c.research === undefined) c.research = null; });
     state.campuses.forEach(cp => { cp.buildings = cp.buildings || []; if (cp.build && !cp.build.includes(':')) cp.build = 'u:' + cp.build; });
   } else {
@@ -231,6 +251,20 @@ export function createGame(world, opts = {}) {
     return t;
   }
 
+  // ----- campus mood: unrest and Homecoming (Civ II's happiness) -----
+  const CONTENT_FROM = { recwall: 2, culture: 1, stadium: 2, finaid: 1, 'w:lazyriver': 3, 'w:gothicquad': 1 };
+  function moodOf(cp) {
+    const c = state.civs[cp.civ], g = GOVS[c.gov] || GOVS.founder;
+    let content = 4 + Math.floor(c.budget.aid / 10) + Math.floor(c.prestige / 40) + (g.content || 0);
+    cp.buildings.forEach(b => { content += CONTENT_FROM[b] || 0; });
+    if (state.year >= 1964 && state.year < 1976) content -= 1; // campus protest years
+    if (state.debtCrisis > 0) content -= 1;
+    const unhappy = Math.max(0, cp.size - content);
+    const protest = unhappy >= 3;
+    const homecoming = !protest && unhappy === 0 && cp.size >= 3 && c.budget.aid >= 20;
+    return { content, unhappy, protest, homecoming };
+  }
+
   // ----- production options -----
   const costOf = (civ, base) => Math.round(base * (knows(civ, 'genai') ? 0.85 : 1));
   function buildOptions(cp) {
@@ -261,6 +295,7 @@ export function createGame(world, opts = {}) {
   const buyPrice = cp => { const b = buildInfo(cp), left = Math.max(0, b.cost - cp.store); return +(left * (b.kind === 'wonder' ? 0.04 : 0.02)).toFixed(2); };
   function sellBuilding(cp, id) {
     const b = BUILDINGS[id]; if (!b) return 0;
+    const v = senateVote(cp.civ, `selling the ${b.name}`); if (!v.ok) return { blocked: v.why };
     const value = +(b.cost * 0.02 * (knows(cp.civ, 'progprior') ? 2 : 1)).toFixed(2);
     cp.buildings = cp.buildings.filter(x => x !== id);
     state.civs[cp.civ].treasury += value;
@@ -284,11 +319,18 @@ export function createGame(world, opts = {}) {
     if (knows(civ, 'testoptional')) prestige += 2;
     if (knows(civ, 'hedgefund')) dFlat += 1;
     const units = state.units.filter(u => u.civ === civ).length;
+    const g = GOVS[c.gov] || GOVS.founder;
     const payroll = Math.max(0, units - cps.length) * 0.05;
+    upkeep *= g.upkeep;
+    if (state.year >= 1983 && c.rankPolicy !== 'boycott') upkeep += cps.length * 0.02;
+    if (c.rankPolicy === 'boycott' && state.year >= 1983) prestige += 0.5;
+    prestige += g.prestige;
     const b = c.budget;
-    const tuition = rev * b.tuition / 100 * 0.1 * (state.flags.loans ? 1.3 : 1);
-    const rp = rev * b.research / 100 * 1.5 + grants * 0.25 + research;
-    const income = tuition + dFlat + c.treasury * interest - upkeep - payroll;
+    let tuition = rev * b.tuition / 100 * 0.1 * (state.flags.loans ? 1.3 : 1) * (state.debtCrisis > 0 ? 0.7 : 1);
+    let rp = (rev * b.research / 100 * 1.5 + grants * 0.25 + research) * g.research;
+    if (c.interim > 0) { rp = 0; tuition *= 0.5; }
+    const govDonations = perCampus.reduce((a, p) => a + p.y.d * 0.1 * (g.donations - 1), 0);
+    const income = tuition + dFlat + govDonations + c.treasury * interest - upkeep - payroll;
     return { perCampus, rev, grants, rp, prestige, upkeep, payroll, tuition, income, aidShare: b.aid / 100,
       enrollment: cps.reduce((a, x) => a + x.size * 250, 0), campuses: cps.length, treasury: c.treasury, prestigeTotal: c.prestige };
   }
@@ -460,6 +502,7 @@ export function createGame(world, opts = {}) {
     const civ = state.civs[civId], loser = CIVS[cp.civ].name, who = CIVS[civId].name;
     const nearest = state.campuses.filter(c => c.civ === civId).sort((a, b) => world.distHex(a.hex, cp.hex) - world.distHex(b.hex, cp.hex))[0];
     if (choice === 'merge') {
+      const v = senateVote(civId, 'the merger'); if (!v.ok) return { ok: false, why: v.why };
       const cost = mergerCost(cp);
       if (civ.treasury < cost) return { ok: false, why: `A merger costs ${'$' + cost.toFixed(2)}M to pay off its debts.` };
       civ.treasury = +(civ.treasury - cost).toFixed(2);
@@ -531,6 +574,7 @@ export function createGame(world, opts = {}) {
       return { ok: true, won, text, title: won ? 'Victory' : 'Defeat' };
     }
     // an undefended rival campus: hostile takeover
+    if (u.civ !== 'barb' && state.civs[u.civ] && !state.civs[u.civ].ai) { const v = senateVote(u.civ, 'a hostile takeover'); if (!v.ok) { u.moves = 0; return { ok: true, won: false, title: 'Vetoed', text: v.why }; } }
     if (u.civ === 'barb') { cp.size = Math.max(1, cp.size - 1); return { ok: true, won: true, title: 'Raided', text: `${att.name} raids ${cp.name}: it loses 1 size.` }; }
     return { ok: true, won: true, ...capture(cp, u) };
   }
@@ -581,6 +625,78 @@ export function createGame(world, opts = {}) {
     }
   }
 
+  // ----- governance -----
+  function setGov(civId, gov) {
+    const c = state.civs[civId], g = GOVS[gov];
+    if (!g || c.gov === gov) return { ok: false };
+    if (g.year && state.year < g.year) return { ok: false, why: `${g.name} isn't possible until ${g.year}.` };
+    c.gov = gov; c.interim = 1;
+    if (c.budget.tuition > g.tuitionMax) { const extra = c.budget.tuition - g.tuitionMax; c.budget.tuition = g.tuitionMax; c.budget.research += extra; }
+    return { ok: true };
+  }
+  // The Faculty Senate (Shared Governance) votes on takeovers, mergers and selling buildings.
+  function senateVote(civId, what) {
+    const c = state.civs[civId], g = GOVS[c.gov];
+    if (!g || !g.senate) return { ok: true };
+    const pass = ((state.turn * 37 + what.length * 11 + c.prestige) % 100) < 55;
+    return pass ? { ok: true, note: 'The Faculty Senate narrowly approves.' } : { ok: false, why: `The Faculty Senate votes no on ${what}. (Shared Governance: the Senate can block these. Try again next turn.)` };
+  }
+
+  // ----- rankings -----
+  function rankScores(kind) {
+    return state.campuses.filter(cp => state.civs[cp.civ].rankPolicy !== 'boycott' && !state.civs[cp.civ].rankBan).map(cp => {
+      const c = state.civs[cp.civ], y = campusYield(cp);
+      let score;
+      if (kind === 'national') {
+        const spend = cp.buildings.reduce((a, b) => a + (b.startsWith('w:') ? 0.15 : BUILDINGS[b].upkeep), 0);
+        score = spend / Math.max(1, cp.size) * 150 + (cp.size >= campusCap(cp) && cp.size >= 6 ? 6 : 0) + c.prestige * 0.3 + cp.size * 0.4
+          + (cp.buildings.includes('alumnihall') ? 3 : 0) + (cp.buildings.includes('investment') ? 4 : 0) + cp.buildings.filter(b => b.startsWith('w:')).length * 4 + (knows(cp.civ, 'testoptional') ? 3 : 0);
+      } else {
+        const fac = state.units.filter(u => u.civ === cp.civ && u.type === 'faculty' && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1]).length;
+        score = y.g + y.research * 3 + fac * 3 + (cp.buildings.includes('intlcenter') ? 5 : 0) + (cp.buildings.includes('science') ? 3 : 0) + (cp.buildings.includes('techtransfer') ? 3 : 0) + c.prestige * 0.08 + cp.size * 0.5;
+      }
+      if (c.rankPolicy === 'fudge') score *= 1.2;
+      return { id: cp.id, name: cp.name, civ: cp.civ, score: Math.round(score * 10) / 10 };
+    }).sort((a, b) => b.score - a.score);
+  }
+  function publishRanking(kind, events) {
+    const list = rankScores(kind), top = list.slice(0, 10);
+    const prev = state.rankings[kind].map(r => r.id);
+    const pay = i => i === 0 ? 6 : i < 3 ? 4 : 2;
+    top.forEach((r, i) => { state.civs[r.civ].prestige += pay(i); if (kind === 'global') { const cp = state.campuses.find(c => c.id === r.id); if (cp) cp.growth += 3; } });
+    prev.forEach(id => { if (!top.some(r => r.id === id)) { const cp = state.campuses.find(c => c.id === id); if (cp) state.civs[cp.civ].prestige = Math.max(0, state.civs[cp.civ].prestige - 1); } });
+    state.rankings[kind] = top;
+    Object.values(state.civs).forEach(c => { if (c.rankBan > 0) c.rankBan--; });
+    // scandals for fudgers
+    const scandals = [];
+    Object.values(state.civs).forEach(c => {
+      if (c.rankPolicy !== 'fudge') return;
+      let h = (state.turn * 374761393 + c.id.charCodeAt(0) * 668265263) ^ 0x5bd1e995; h = Math.imul(h ^ (h >>> 13), 1274126177); const roll = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+      if (roll < 0.15) { c.prestige = Math.max(0, c.prestige - 8); c.rankBan = 2; scandals.push(c.id); }
+    });
+    // rankings victory: the player's campus #1 in the national ranking three issues running
+    if (kind === 'national') {
+      const pc = state.civs[state.player];
+      pc.rankStreak = top[0] && top[0].civ === state.player ? pc.rankStreak + 1 : 0;
+    }
+    events.push({ ranking: kind, top, scandals });
+  }
+
+  // ----- student debt -----
+  function debtTick(events) {
+    if (state.year < 1982) return;
+    const tuitionTotal = Object.keys(state.civs).reduce((a, id) => { const c = state.civs[id]; return a + (c.dead ? 0 : c.budget.tuition); }, 0) / Object.keys(state.civs).length;
+    const enrolled = state.campuses.reduce((a, c) => a + c.size, 0);
+    state.debt += enrolled * tuitionTotal / 100 * 0.6;
+    if (state.debtCrisis > 0) state.debtCrisis--;
+    if (state.debt >= 500 && !state.debtCrisis) {
+      state.debtCrisis = 4; state.debt = 250;
+      const worst = Object.values(state.civs).filter(c => !c.dead).sort((a, b) => b.budget.tuition - a.budget.tuition)[0];
+      if (worst) worst.prestige = Math.max(0, worst.prestige - 3);
+      events.push({ title: 'Student Debt Crisis', text: `<p>Student debt passes a breaking point. For the next 4 turns, <b>tuition brings in 30% less</b> everywhere and students are harder to keep happy. ${worst ? `<b>${CIVS[worst.id].name}</b>, with the highest tuition, takes the blame (−3 Prestige).` : ''}</p><p>Lower tuition in your budget slows the next crisis.</p>` });
+    }
+  }
+
   // ----- fog of war -----
   function updateFog() {
     const civ = state.player, fog = state.fog;
@@ -596,6 +712,16 @@ export function createGame(world, opts = {}) {
     const pc = econ.perCampus.find(p => p.cp === cp);
     const y = pc.y, mine = cp.civ === state.player;
     const cap = campusCap(cp);
+    const mood = moodOf(cp);
+    if (mood.protest) {
+      if (mine && !cp._protest) notes.push(`Students are protesting at ${cp.name}! No growth or building until they calm down. Raise Financial Aid or build a Rec Center or Cultural Centers.`);
+      cp._protest = true;
+      return;
+    }
+    if (cp._protest && mine) notes.push(`The protests at ${cp.name} are over.`);
+    cp._protest = false;
+    if (mood.homecoming) { cp.growth += 3; if (mine && !cp._homecoming) notes.push(`Homecoming Week at ${cp.name}! Happy students and generous Financial Aid: +3 growth a turn while it lasts.`); }
+    cp._homecoming = mood.homecoming;
     cp.growth += y.s - cp.size * 2 + Math.round(pc.rev * econ.aidShare * 0.6);
     const need = growthNeed(cp.size);
     if (cp.growth >= need) {
@@ -647,6 +773,7 @@ export function createGame(world, opts = {}) {
     const prevStage = stageOf('directional', state.year, state.civs.directional.techs);
     Object.keys(state.civs).forEach(id => {
       const c = state.civs[id], econ = civEconomy(id);
+      if (c.interim > 0) c.interim--;
       c.treasury = Math.max(0, +(c.treasury + econ.income).toFixed(2));
       c.prestige = Math.max(0, +(c.prestige + econ.prestige).toFixed(2));
       {
@@ -692,6 +819,14 @@ export function createGame(world, opts = {}) {
     state.units.filter(u => u.civ === state.player && u.path).forEach(u => events.push(...advance(u)));
     renameAll();
     updateFog();
+    state.campuses.filter(c => c.civ === state.player).forEach(cp => {
+      const near = state.units.filter(u => u.civ !== state.player && unitDef(u.type).attack >= 1 && u.type !== 'committee' && world.distHex(u.hex, cp.hex) <= 2.1 && state.fog[u.hex[1]][u.hex[0]] === 2);
+      if (near.length) {
+        const def = state.units.filter(u => u.civ === state.player && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1] && ['adjuncts', 'faculty'].includes(u.type)).length;
+        const who = [...new Set(near.map(u => `${u.civ === 'barb' ? '' : CIVS[u.civ].name + ' '}${unitDef(u.type).name}`))].join(', ');
+        notes.push(`Threat near ${cp.name}: ${who}. ${def ? `${def} defender${def > 1 ? 's' : ''} on campus.` : 'NO DEFENDERS! Train Adjuncts or Tenured Faculty.'}`);
+      }
+    });
     const era = eraOf(state.year).name;
     if (era !== prevEra) events.push({ title: `A new era: ${era}`, text: `<p>The year is ${state.year}. ${eraBlurb(era)}</p>` });
     const stage = stageOf('directional', state.year, state.civs.directional.techs);
@@ -709,6 +844,11 @@ export function createGame(world, opts = {}) {
       events.push({ title: 'The Bayh-Dole Act', text: '<p>Universities can now own patents from federally funded research. If you know Federal Research Contracts, campuses can build a <b>Tech Transfer Office</b>.</p>' });
     }
     const once = (id, year, fn) => { if (state.year >= year && !state.seenEvents.includes(id)) { state.seenEvents.push(id); const e = fn(); if (e) events.push(e); } };
+    if (state.year >= 1984 && state.year % 4 === 0) publishRanking('national', events);
+    if (state.year >= 2006 && state.year % 4 === 2) publishRanking('global', events);
+    debtTick(events);
+    once('forgiveness', 2024, () => { state.debt = Math.round(state.debt * 0.5); return { title: 'Loan Forgiveness', text: '<p>Washington forgives a big slice of student debt. The national debt meter is cut in half.</p>' }; });
+    once('aigov', 1982, () => ({ title: 'Private Equity discovers higher ed', text: '<p>A new governance model is available: <b>Private Equity</b>. Halve your upkeep, charge whatever you like, and watch your Prestige drain. Administration → Governance.</p>' }));
     once('loans', 1982, () => { state.flags.loans = true; return { title: 'Federal Student Loans', text: '<p>Washington guarantees student loans, and tuition can rise without anyone noticing yet. <b>Tuition revenue +30%</b> for everyone, for the rest of the game.</p>' }; });
     once('intl', 2000, () => { state.flags.intl = true; return { title: 'The international student boom', text: '<p>Full-pay students arrive from abroad. Coastal campuses and those with an International Student Center get <b>+1 Students</b>. Canadian Recruiters start working the border.</p>' }; });
     once('recession', 2008, () => { Object.values(state.civs).forEach(c => { c.treasury = +(c.treasury * 0.85).toFixed(2); }); state.campuses.filter(c => c.civ === 'cc').forEach(c => { c.growth += 10; }); return { title: 'The 2008 Recession', text: '<p>Endowments crash and states cut budgets: every treasury loses <b>15%</b>. Laid-off workers flood Community Colleges.</p>' }; });
@@ -724,6 +864,7 @@ export function createGame(world, opts = {}) {
     else {
       if (Object.keys(CIVS).every(id => id === P || !civAlive(id))) winOnce('conquest', 'Conquest Victory', '<p>Every rival campus has been absorbed or closed. You are the only higher education left in North America.</p>');
       if (state.year >= 1966 && mineSize > total / 2) winOnce('enrollment', 'Enrollment Victory', '<p>More than half of all students on the continent are now enrolled with you.</p>');
+      if (state.civs[P].rankStreak >= 3) winOnce('rankings', 'Rankings Victory', '<p>One of your campuses has been #1 in the American Bulletin & National Report Ranking three issues in a row. Every admissions brochure in America now quotes you.</p>');
       if (state.civs[P].treasury >= 150) winOnce('endowment', 'Endowment Victory', '<p>Your treasury tops $150M. You are now a hedge fund with a university attached.</p>');
       if (state.year >= END_YEAR) state.over = { title: 'The Fiscal Year Report', text: '' , report: true };
     }
@@ -753,7 +894,7 @@ export function createGame(world, opts = {}) {
 
   updateFog();
   const api = {
-    state, world, siteOk, ring: ringHexes, adjacentRivals, attack, canAttack, attackOdds, enemyUnitsAt, defenseOf, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
+    state, world, siteOk, ring: ringHexes, moodOf, setGov, senateVote, rankScores, adjacentRivals, attack, canAttack, attackOdds, enemyUnitsAt, defenseOf, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
     campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, findPath, advance, passable, canFound, found, startRoad,
     endTurn, startTurnUnits, updateFog, moveCost, buildOptions, buildInfo, buyPrice, sellBuilding, availableTechs, setResearch, knows, ownsWonder
   };

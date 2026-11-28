@@ -10,7 +10,7 @@ It's a static web app: open `index.html` through any web server (GitHub Pages wo
 - [x] Part 2 — Campuses, units and the turn loop
 - [x] Part 3 — Tech tree, buildings and campus screen
 - [x] Part 4 — AI rivals, eras, events and conquest
-- [ ] Part 5 — Rankings, governance, polish
+- [x] Part 5 — Rankings, governance, unrest, Student Debt, polish
 
 ## Editing the pixel art
 

@@ -2,13 +2,24 @@
 import { createWorld, TILE_INFO, PHYS_NAMES } from './world.js';
 import { loadSprites } from './sprites.js';
 import { createRenderer } from './render.js';
-import { createGame, CIVS, UNITS, eraOf, growthNeed, techById, END_YEAR } from './game.js';
+import { createGame, CIVS, UNITS, eraOf, growthNeed, techById, END_YEAR, GOVS, RANK_POLICIES } from './game.js';
 import { TECHS, BUILDINGS, WONDERS } from './rules.js';
 import { openCampusScreen } from './campusview.js';
 
 const SAVE_KEY = 'aoc2-save-v1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const CONCEPTS = `<table>
+  <tr><th>Students, Grants, Donations, Prestige</th><td>Civ II's food, shields, trade and culture. Students grow campuses, Grants build things, Donations pay the bills, Prestige multiplies everything and wins rankings.</td></tr>
+  <tr><th>Recruitment Area</th><td>The hexes a campus draws from (Civ II's city radius). It works one extra hex per size. The Recruitment Office and Parking Structure enlarge it.</td></tr>
+  <tr><th>City, Suburbs, Rural, No Man's Land</th><td>The development layer. It sprawls each era, as metros grew after the war, and the Enrollment Cliff thins it in the Northeast and Midwest.</td></tr>
+  <tr><th>Campus types</th><td>Urban Campus (lots of students, no room for parking), College Town (room but capped at size 12, +Prestige), Suburban Campus (the balanced middle).</td></tr>
+  <tr><th>Conquest</th><td>Attack like Civ II, or poach students until a campus is Distressed, then choose a Merger, a Teach-Out or letting it close. American higher ed has been consolidating this way since the 2010s.</td></tr>
+  <tr><th>Governance</th><td>Founder-for-Life, Board of Trustees, Shared Governance (with a Faculty Senate that can veto) and, from 1982, Private Equity. Switching brings an Interim President.</td></tr>
+  <tr><th>Unrest and Homecoming</th><td>Civ II's happiness. Campuses bigger than their "content" level protest and stop working. Financial Aid, Rec Centers, Cultural Centers and Prestige keep students content; generous aid at a happy campus brings Homecoming Week.</td></tr>
+  <tr><th>Rankings</th><td>The American Bulletin & National Report Ranking (from 1984) and the Opportune British World University Rankings (from 2006). Report honestly, fudge the data, or boycott.</td></tr>
+  <tr><th>Student Debt</th><td>Civ II's pollution. High tuition across the country fills the national debt meter; at 500 a Debt Crisis cuts tuition revenue for everyone.</td></tr>
+  <tr><th>Sources</th><td>Each entry will cite the real history it parodies. (Coming soon.)</td></tr></table>`;
 const money = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(1) + 'M';
 
 async function start() {
@@ -58,6 +69,8 @@ async function start() {
       ? `<div class="bar-label"><span>Researching <b>${esc(t.name)}</b></span><span>${(n => n === 1 ? '1 turn' : n + ' turns')(Math.max(1, Math.ceil((t.cost - civ.rp) / Math.max(0.1, s.rp))))}</span></div><div class="bar"><i style="width:${Math.min(100, civ.rp / t.cost * 100)}%;background:#5b5fa8"></i></div>`
       : `<div class="bar-label"><span><b>No research chosen.</b></span><button class="btn tiny" data-act="research">Choose</button></div>`;
     $('st-research').querySelector('[data-act="research"]')?.addEventListener('click', e => { e.stopPropagation(); researchDialog(); });
+    const g = GOVS[civ.gov];
+    $('st-gov').innerHTML = `<span>${civ.interim ? '<b class="warn">Interim President</b>' : esc(g.name)}</span>${st.year >= 1982 ? `<span title="National student debt. A crisis hits at 500.">Debt ${Math.round(st.debt)}/500${st.debtCrisis ? ' · <b class="warn">CRISIS</b>' : ''}</span>` : ''}`;
   }
 
   // ----- selection panel -----
@@ -239,7 +252,7 @@ async function start() {
     const report = text.length ? [{ title: `${game.state.year}: campus report`, text: '<ul>' + text.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>' }] : [];
     const found = techs.map(t => ({ title: 'Your Provost reports a breakthrough', text: `<p>Your faculty have mastered <b>${esc(t.name)}</b>.</p><p>${esc(t.text)}</p>` }));
     const after = () => { if (!game.state.civs[game.state.player].research && game.availableTechs(game.state.player).length) researchDialog(() => nextUnit()); else nextUnit(); };
-    const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e).filter(Boolean);
+    const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e.ranking ? rankingEvent(e) : e).filter(Boolean);
     const all = [...found, ...evs, ...report];
     if (game.state.over) { showEvents(all, () => endScreen()); if (!all.length) endScreen(); return; }
     if (all.length) showEvents(all, after); else after();
@@ -275,6 +288,48 @@ async function start() {
     showEvents([{ title: o.title, text, wide: true, buttons: [{ label: 'New game', act: () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} boot(null); } }, { label: 'Keep looking at the map' }] }]);
   }
 
+  // ----- rankings -----
+  const RANK_NAMES = { national: 'American Bulletin & National Report Ranking', global: 'Opportune British World University Rankings' };
+  function rankTable(top) {
+    if (!top.length) return '<p class="muted">No issue published yet.</p>';
+    return `<table><tr><th>#</th><th>Campus</th><th>Civ</th><th>Score</th></tr>${top.map((r, i) => `<tr${r.civ === game.state.player ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(CIVS[r.civ].name)}</td><td>${r.score}</td></tr>`).join('')}</table>`;
+  }
+  function rankingEvent(e) {
+    const mine = e.top.findIndex(r => r.civ === game.state.player);
+    const intro = e.ranking === 'national'
+      ? 'The new issue is out. The formula rewards spending per student, selectivity (being full), alumni giving and existing Prestige.'
+      : 'The global league table is out. It rewards research, Grants, Tenured Faculty and international students. Top 10 campuses get a wave of international applicants (+3 growth).';
+    const sc = e.scandals.map(id => `<p class="warn">Scandal! ${esc(CIVS[id].name)} was caught fudging its data: −8 Prestige and banned from the next issue.</p>`).join('');
+    return { title: `${RANK_NAMES[e.ranking]}, ${game.state.year}`, wide: true, text: `<p>${intro}</p>${sc}${rankTable(e.top)}<p class="small">${mine >= 0 ? `Your best campus is <b>#${mine + 1}</b>: +${mine === 0 ? 6 : mine < 3 ? 4 : 2} Prestige.` : game.state.civs[game.state.player].rankPolicy === 'boycott' ? 'You are boycotting the rankings.' : 'None of your campuses made the top 10.'} Payouts: #1 +6, #2–3 +4, #4–10 +2 Prestige; dropping out costs 1.${e.ranking === 'national' ? ' Hold #1 for three issues running for a Rankings Victory.' : ''}</p>` };
+  }
+  function rankingsDialog() {
+    const civ = game.state.civs[game.state.player], st = game.state;
+    const html = `${st.year < 1984 ? '<p>The first American Bulletin & National Report Ranking appears in 1984. The Opportune British World University Rankings start in 2006.</p>' : ''}
+      <h4>${RANK_NAMES.national}</h4>${rankTable(st.rankings.national)}
+      ${st.year >= 2006 ? `<h4>${RANK_NAMES.global}</h4>${rankTable(st.rankings.global)}` : ''}
+      <h4>Your rankings policy</h4>
+      ${Object.entries(RANK_POLICIES).map(([k, p]) => `<label class="radio"><input type="radio" name="rankpol" value="${k}" ${civ.rankPolicy === k ? 'checked' : ''}> <b>${esc(p.name)}</b> <span class="small muted">${esc(p.about)}</span></label>`).join('')}`;
+    showEvents([{ title: 'World: rankings', text: html, wide: true, buttons: [{ label: 'Close' }], onOpen: el => {
+      el.querySelectorAll('input[name="rankpol"]').forEach(r => r.addEventListener('change', () => { civ.rankPolicy = r.value; refreshStatus(); save(); }));
+    } }]);
+  }
+
+  // ----- governance -----
+  function governanceDialog() {
+    const civ = game.state.civs[game.state.player];
+    const rows = Object.entries(GOVS).map(([k, g]) => {
+      const locked = g.year && game.state.year < g.year;
+      return `<label class="radio${locked ? ' muted' : ''}"><input type="radio" name="gov" value="${k}" ${civ.gov === k ? 'checked' : ''} ${locked ? 'disabled' : ''}> <b>${esc(g.name)}</b> <span class="small muted">(Civ II's ${g.civ2})${locked ? ` · from ${g.year}` : ''}</span><br><span class="small">${esc(g.about)}</span></label>`;
+    }).join('');
+    showEvents([{ title: 'Administration: governance', wide: true, text: `<p class="small muted">Changing governance means one turn under an <b>Interim President</b>: no research and half tuition.</p>${rows}`, buttons: [{ label: 'Close' }], onOpen: el => {
+      el.querySelectorAll('input[name="gov"]').forEach(r => r.addEventListener('change', () => {
+        const res = game.setGov(game.state.player, r.value);
+        if (res.ok) { setStatus(`The board names an Interim President while you move to ${GOVS[r.value].name}.`); refreshStatus(); save(); }
+        else if (res.why) setStatus(res.why);
+      }));
+    } }]);
+  }
+
   // ----- research -----
   function researchDialog(done) {
     const civ = game.state.civs[game.state.player], s = game.civSummary(game.state.player);
@@ -297,7 +352,7 @@ async function start() {
   function budgetDialog() {
     const civ = game.state.civs[game.state.player];
     const b = { ...civ.budget };
-    const html = `<p class="small muted">Split each turn's revenue (Donations + enrollment) three ways. Tuition fills the treasury, Financial Aid speeds enrollment growth, Research pays for new techs.</p>
+    const html = `<p class="small muted">${esc(GOVS[civ.gov].name)} caps tuition at ${GOVS[civ.gov].tuitionMax}%. Split each turn's revenue (Donations + enrollment) three ways. Tuition fills the treasury, Financial Aid speeds enrollment growth, Research pays for new techs.</p>
       ${['tuition', 'aid', 'research'].map(k => `<div class="slider-row"><label for="bud-${k}">${{ tuition: 'Tuition', aid: 'Financial Aid', research: 'Research' }[k]}</label><input type="range" id="bud-${k}" min="0" max="100" step="10" value="${b[k]}"><b id="bud-${k}-v">${b[k]}%</b></div>`).join('')}
       <div id="bud-proj" class="small"></div>`;
     showEvents([{ title: 'Administration: budget', text: html, buttons: [{ label: 'Done' }], onOpen: el => {
@@ -311,11 +366,14 @@ async function start() {
       };
       keys.forEach(k => el.querySelector(`#bud-${k}`).addEventListener('input', e => {
         const v = +e.target.value, others = keys.filter(x => x !== k);
+        const cap = GOVS[civ.gov].tuitionMax;
         let rest = 100 - v; b[k] = v;
+        if (k === 'tuition' && v > cap) { b.tuition = cap; rest = 100 - cap; }
         const tot = others.reduce((a, x) => a + b[x], 0) || 1;
         let first = Math.round(rest * b[others[0]] / tot / 10) * 10;
         if (tot === 1) first = Math.round(rest / 20) * 10;
         b[others[0]] = Math.max(0, Math.min(rest, first)); b[others[1]] = rest - b[others[0]];
+        if (b.tuition > cap) { const x = b.tuition - cap; b.tuition = cap; b.research += x; }
         proj();
       }));
       proj();
@@ -460,7 +518,16 @@ async function start() {
     },
     new: () => dialog('New game', '<p>Start over in 1946? Your current game will be lost.</p>', [{ label: 'Start over', act: () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} boot(null); } }, { label: 'Cancel' }]),
     endturn: () => endTurn(),
-    research: () => researchDialog(), report: () => dialog('Fiscal Year Report', reportTable() + `<p class="small muted">The game ends in ${END_YEAR}. Score = students ÷ 250 + Prestige + 2 × treasury ($M) + 5 per campus.</p>`), budget: () => budgetDialog(), wonders: () => wondersDialog(),
+    campuses: () => {
+      const list = myCampuses();
+      const rows = list.map(cp => { const y = game.campusYield(cp), m = game.moodOf(cp), info = game.buildInfo(cp), def = game.unitsAt(...cp.hex).filter(u => u.civ === cp.civ && ['adjuncts', 'faculty'].includes(u.type)).length;
+        return `<tr><td><button class="link" data-open="${cp.id}">${esc(cp.name)}</button></td><td>${cp.size}</td><td>${y.s}·${y.g}·${y.d}</td><td>${m.protest ? '<b class="warn">Protest</b>' : m.homecoming ? 'Homecoming' : `${m.unhappy} unhappy`}</td><td>${def ? def + ' defender' + (def > 1 ? 's' : '') : '<b class="warn">None</b>'}</td><td>${esc(info.name)}</td></tr>`; }).join('');
+      showEvents([{ title: 'Dean of Admissions: your campuses', wide: true, text: `<table><tr><th>Campus</th><th>Size</th><th>S·G·D</th><th>Mood</th><th>Garrison</th><th>Building</th></tr>${rows}</table>`, buttons: [{ label: 'Close' }], onOpen: el => {
+        el.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { const cp = game.state.campuses.find(c => c.id === +b.dataset.open); el.querySelector('.dbtns .btn').click(); openCampus(cp); }));
+      } }]);
+    },
+    research: () => researchDialog(), rankings: () => rankingsDialog(), governance: () => governanceDialog(),
+    'pedia-concepts': () => dialog('Collegiopedia: how higher ed works here', CONCEPTS), report: () => dialog('Fiscal Year Report', reportTable() + `<p class="small muted">The game ends in ${END_YEAR}. Score = students ÷ 250 + Prestige + 2 × treasury ($M) + 5 per campus.</p>`), budget: () => budgetDialog(), wonders: () => wondersDialog(),
     'pedia-buildings': () => dialog('Collegiopedia: improvements', `<table>${Object.values(BUILDINGS).map(b => `<tr><th>${esc(b.name)}</th><td class="small">${b.cost} Grants · ${money(b.upkeep)}/turn. ${esc(b.about)}</td></tr>`).join('')}</table>`),
     'pedia-techs': () => dialog('Collegiopedia: techs', `<table>${TECHS.map(t => `<tr><th>${esc(t.name)}</th><td class="small">${t.year} · ${t.cost} points. ${esc(t.text)}</td></tr>`).join('')}</table>`),
     found: () => order('found'), road: () => order('road'),

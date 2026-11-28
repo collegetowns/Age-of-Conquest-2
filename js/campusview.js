@@ -178,6 +178,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
     const info = game.buildInfo(cp), opts = game.buildOptions(cp), buy = game.buyPrice(cp);
     const turns = y.g > 0 ? Math.ceil(Math.max(0, info.cost - cp.store) / y.g) : '—';
     const units = game.unitsAt(...cp.hex);
+    const mood = game.moodOf(cp);
     const commuters = (cp._worked || []).filter(h => ['C', 'S'].includes(game.world.devAt(...h))).length;
     const comShare = Math.round(commuters / Math.max(1, (cp._worked || []).length) * 100);
     const groups = { unit: 'Units', building: 'Improvements', wonder: 'Wonders of the World' };
@@ -192,7 +193,9 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
         <section class="panel cs-area"><div class="wtitle">Recruitment Area</div><canvas id="cs-area" width="300" height="250"></canvas>
           <div class="small muted pad">Bright outlines are worked tiles (Students·Grants·Donations). Radius ${game.campusRadius(cp)}.</div></section>
         <section class="panel cs-view"><canvas id="cs-iso" width="660" height="440" aria-label="Isometric view of the campus"></canvas>
-          <div class="cs-students"><b>Students</b> ${(cp.size * 250).toLocaleString()} <span class="sw" style="background:#2f6db3"></span>Residential ${100 - comShare}% <span class="sw" style="background:#d18a2c"></span>Commuters ${comShare}%</div></section>
+          <div class="cs-students"><b>Students</b> ${(cp.size * 250).toLocaleString()} <span class="sw" style="background:#2f6db3"></span>Residential ${100 - comShare}% <span class="sw" style="background:#d18a2c"></span>Commuters ${comShare}%
+            <span class="sw" style="background:#c8102e"></span>Unhappy ${mood.unhappy} of ${cp.size} (content up to ${mood.content})
+            ${mood.protest ? '<b class="warn">PROTEST: no growth or building</b>' : mood.homecoming ? '<b style="color:#1d6b2a">Homecoming Week: +3 growth</b>' : ''}</div></section>
         <section class="panel"><div class="wtitle">Per turn</div><div class="pad">
           <div class="bar-label"><span>Students</span><span>${y.s} − ${cp.size * 2} upkeep${aid ? ` + ${aid} aid` : ''} = <b>${surplus >= 0 ? '+' : ''}${surplus}</b></span></div>
           <div class="bar"><i style="width:${Math.min(100, Math.max(0, cp.growth) / need * 100)}%;background:#4f8a3c"></i></div>
@@ -218,7 +221,8 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
         </div></section>
         <section class="panel"><div class="wtitle">On campus</div><div class="pad list">
           ${units.length ? units.map(u => `<div class="row"><span>${esc(UNITS[u.type].name)}</span></div>`).join('') : '<div class="muted">No units here.</div>'}
-          <div class="small muted" style="margin-top:8px">Every size uses 2 Students a turn. Financial Aid (in the budget) adds a little growth.</div>
+          <div class="small muted" style="margin-top:8px">Every size uses 2 Students a turn. Financial Aid (in the budget) adds growth and keeps students content. Keep a defender here on sentry.</div>
+          <div class="small warn" id="cs-msg"></div>
         </div></section>
       </div>
     </div>`;
@@ -230,7 +234,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
     const sel = host.querySelector('#cs-build');
     sel.addEventListener('change', () => { cp.build = sel.value; onChange(); render(); });
     host.querySelector('#cs-buy').addEventListener('click', () => { const p = game.buyPrice(cp); if (civ.treasury >= p) { civ.treasury = +(civ.treasury - p).toFixed(2); cp.store = game.buildInfo(cp).cost; onChange(); render(); } });
-    host.querySelectorAll('[data-sell]').forEach(b => b.addEventListener('click', () => { game.sellBuilding(cp, b.dataset.sell); onChange(); render(); }));
+    host.querySelectorAll('[data-sell]').forEach(b => b.addEventListener('click', () => { const r = game.sellBuilding(cp, b.dataset.sell); if (r && r.blocked) { const m = host.querySelector('#cs-msg'); if (m) m.textContent = r.blocked; return; } onChange(); render(); }));
   }
   render();
   return { render };
