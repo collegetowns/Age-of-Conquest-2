@@ -574,7 +574,7 @@ export function createGame(world, opts = {}) {
   function hire(cp, type) {
     const chk = canHire(cp, type); if (!chk.ok) return chk;
     const civ = state.civs[cp.civ];
-    civ.treasury = +(civ.treasury - chk.cost).toFixed(2); cp.hired = state.turn;
+    civ.treasury = +(civ.treasury - chk.cost).toFixed(2); cp.hired = state.turn; cp.hiredType = type;
     if (UNITS[type].costsSize) cp.size--;
     const u = addUnit(cp.civ, type, [...cp.hex]);
     if (cp.civ === state.player) state.stats.trained[type] = (state.stats.trained[type] || 0) + 1;

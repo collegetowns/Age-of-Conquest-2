@@ -37,7 +37,8 @@ const LOOK = {
   'w:starchitect': { w: 2.2, d: 2, h: 70, c: '#b9c4cf', roof: 'wavy', win: '#2f3b4a' },
   'w:bigendowment': { w: 1.6, d: 1.6, h: 110, c: '#1f2a36', roof: 'flat', win: '#e2b93b' }
 };
-const OLD_MAIN_BY_CIV = { directional: 'Normal Hall', ivy: 'Old Hall', cc: 'Main Building', ff: 'Old Main' };
+const OLD_MAIN_BY_CIV = { directional: 'Normal Hall', ivy: 'Old Hall', cc: 'Main Building', ff: 'Old Main', uc: 'Founders Hall', landgrant: 'Old Main', catholic: 'Founders Hall', hbcu: 'Founders Hall', protestant: 'Chapel Hall', tech: 'Machine Shop Hall', online: 'Administration Building', forprofit: 'Strip Mall Suite', darkacademia: 'The Old Library', ivyplus: 'Old Hall' };
+const oldMain = civ => OLD_MAIN_BY_CIV[civ] || 'Old Main';
 
 export function drawCampus(canvas, cp, game) {
   const ctx = canvas.getContext('2d');
@@ -133,7 +134,7 @@ export function drawCampus(canvas, cp, game) {
         }
       }
     }
-    const name = b === 'oldmain' ? OLD_MAIN_BY_CIV[cp.civ] : b.startsWith('w:') ? WONDERS[b.slice(2)].name : BUILDINGS[b].name;
+    const name = b === 'oldmain' ? oldMain(cp.civ) : b.startsWith('w:') ? WONDERS[b.slice(2)].name : BUILDINGS[b].name;
     labels.push([name, (A[0] + C[0]) / 2, (A[1] + C[1]) / 2 - top - 6]);
   });
   ctx.font = '13px Versa, Tahoma, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
@@ -148,6 +149,11 @@ function drawArea(canvas, cp, game, sprites) {
   const ctx = canvas.getContext('2d'), world = game.world;
   const tiles = game.area(cp), rad = game.campusRadius(cp);
   const hw = Math.min(54, canvas.width / (rad * 2 + 1.6));
+  canvas._pick = (mx, my) => { // which area tile is under the pointer (canvas pixels)
+    const [u0, v0] = world.uv(...cp.hex); let best = null, bd = 1e9;
+    tiles.forEach(([c, r]) => { const [u, v] = world.uv(c, r); const x = canvas.width / 2 + (u - u0) * hw, y = canvas.height / 2 + (v - v0) * hw; const d = (x - mx) ** 2 + (y - my) ** 2; if (d < bd) { bd = d; best = [c, r]; } });
+    return bd < hw * hw * 0.35 ? best : null;
+  };
   ctx.fillStyle = '#0b0b0b'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
   const [u0, v0] = world.uv(...cp.hex);
@@ -162,10 +168,14 @@ function drawArea(canvas, cp, game, sprites) {
     if (isCenter) { ctx.fillStyle = CIVS[cp.civ].color; ctx.fill(); ctx.drawImage(sprites.get('campus', CIVS[cp.civ].color), x - 16, y - 18, 32, 32); return; }
     ctx.strokeStyle = worked.has(c + ',' + r) ? '#fff' : 'rgba(0,0,0,.35)'; ctx.lineWidth = worked.has(c + ',' + r) ? 2 : 1; ctx.stroke();
     if (!worked.has(c + ',' + r)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill(); }
+    // labels alternate up and down by column so neighbors in a row don't run together; on a crowded
+    // (large) area only the worked tiles are labeled, and pointing at any tile shows its numbers below the map
+    if (hw < 40 && !worked.has(c + ',' + r)) return;
     const y2 = game.tileYield(c, r), t = `${y2.s}·${y2.g}·${y2.d}`;
-    ctx.font = 'bold 11px Tahoma, sans-serif'; const w = ctx.measureText(t).width;
-    ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(x - w / 2 - 3, y - 7, w + 6, 14);
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
+    const fs = hw < 36 ? 10 : 11, ly = y + (c % 2 ? hw * 0.26 : -hw * 0.26);
+    ctx.font = `bold ${fs}px Tahoma, sans-serif`; const w = ctx.measureText(t).width;
+    ctx.fillStyle = 'rgba(0,0,0,.72)'; ctx.fillRect(x - w / 2 - 2, ly - fs / 2 - 1, w + 4, fs + 2);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, ly);
   });
 }
 
@@ -193,7 +203,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
       </header>
       <div class="cs-grid">
         <section class="panel cs-area"><div class="wtitle">Recruitment Area</div><canvas id="cs-area" width="300" height="250"></canvas>
-          <div class="small muted pad">Bright outlines are worked tiles (Students·Funding·Philanthropy). Radius ${game.campusRadius(cp)}.</div></section>
+          <div class="small muted pad" id="cs-area-tip">Bright outlines are worked tiles (Students·Funding·Philanthropy). Radius ${game.campusRadius(cp)}. Point at a tile for its numbers.</div></section>
         <section class="panel cs-view"><canvas id="cs-iso" width="660" height="440" aria-label="Isometric view of the campus"></canvas>
           <div class="cs-students"><b>Students</b> ${(cp.size * 250).toLocaleString()} <span class="sw" style="background:#2f6db3"></span>Residential ${100 - comShare}% <span class="sw" style="background:#d18a2c"></span>Commuters ${comShare}%
             <span class="sw" style="background:#c8102e"></span>Unhappy ${mood.unhappy} of ${cp.size} (content up to ${mood.content})
@@ -208,20 +218,26 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
           <div class="kv"><span>Research</span><b>${y.research ? '+' + y.research : '0'}</b></div>
           <div class="kv"><span>Prestige</span><b>${y.prestige ? (y.prestige > 0 ? '+' : '') + y.prestige : '0'}</b></div>
         </div></section>
-        <section class="panel"><div class="wtitle">Campus improvements</div><div class="pad list">
-          <div class="row"><span>${OLD_MAIN_BY_CIV[cp.civ]}</span><span class="muted">—</span></div>
+        <section class="panel cs-scroll"><div class="wtitle">Campus improvements</div><div class="pad list">
+          <div class="row"><span>${oldMain(cp.civ)}</span><span class="muted">—</span></div>
           ${cp.buildings.map(b => b.startsWith('w:') ? `<div class="row"><span><b>${esc(WONDERS[b.slice(2)].name)}</b> (Wonder)</span><span class="muted">—</span></div>` : `<div class="row"><span title="${esc(BUILDINGS[b].about)}">${esc(BUILDINGS[b].name)}</span><span class="muted">${money(BUILDINGS[b].upkeep)}</span>${cp.civ === game.state.player ? `<button class="btn tiny" data-sell="${b}">Sell</button>` : ''}</div>`).join('')}
         </div></section>
-        <section class="panel"><div class="wtitle cs-tabs"><button class="cs-tab on" data-tab="capital">Capital project</button><button class="cs-tab" data-tab="personnel">Personnel</button></div><div class="pad">
+        <div class="cs-mid"><section class="panel"><div class="wtitle">Capital project</div><div class="pad">
           ${info.kind === 'campaign' ? `<div class="build-name">Capital Campaign</div><div class="small">${y.g} Funding a turn goes to the endowment (+${money(y.g * 0.01)}).</div>`
           : `<div class="build-name">${esc(info.name)} <span class="muted small">(${info.kind === 'wonder' ? 'Wonder' : 'improvement'})</span></div>
           <div class="bar-label"><span>${cp.store} of ${info.cost} Funding</span><span>${turns === 1 ? '1 turn' : turns + ' turns'}</span></div>
           <div class="bar"><i style="width:${Math.min(100, cp.store / info.cost * 100)}%;background:${CIVS[cp.civ].color}"></i></div>`}
           <div class="small muted" id="cs-about">${esc((opts.find(o => o.key === cp.build) || {}).about || '')}</div>
           <div class="orders"><button class="btn" id="cs-change">Change capital project…</button>${buy > 0 ? `<button class="btn" id="cs-buy" ${civ.treasury >= buy ? '' : 'disabled'}>Buy now for ${money(buy)}</button>` : ''}</div>
-          <div class="orders"><button class="btn" id="cs-hire" ${cp.hired === game.state.turn ? 'disabled' : ''}>Hire personnel…</button><span class="small muted">${cp.hired === game.state.turn ? 'Hired someone this turn.' : 'One hire a turn, paid from the endowment.'} Endowment ${money(civ.treasury)}</span></div>
-          <div class="small muted">Campus Security: defense <b>${game.campusSecurity(cp)}</b> (grows with size and improvements).</div>
         </div></section>
+        <section class="panel"><div class="wtitle">Personnel</div><div class="pad">
+          ${cp.hired === game.state.turn
+            ? `<div class="build-name">Hired this turn</div><div class="small">${cp.hiredType && UNITS[cp.hiredType] ? `${esc(UNITS[cp.hiredType].name)} is on campus, ready for orders.` : 'Someone new is on campus.'} You can hire again next turn.</div>`
+            : `<div class="build-name">Ready to hire</div><div class="small">One hire a turn at each campus, paid from the endowment. They start work right away.</div>`}
+          <div class="orders"><button class="btn" id="cs-hire" ${cp.hired === game.state.turn ? 'disabled' : ''}>Hire personnel…</button></div>
+          <div class="small muted">Endowment ${money(civ.treasury)}</div>
+          <div class="small muted">Campus Security: defense <b>${game.campusSecurity(cp)}</b> (grows with size and improvements).</div>
+        </div></section></div>
         <section class="panel cs-oncampus"><div class="wtitle">On campus</div><div class="pad list">
           ${units.length ? units.map((u, i) => { const t = UNITS[u.type]; return `<div class="cs-unit"><canvas class="cs-ico" data-ico="${t.sprite}" width="28" height="28"></canvas>
             <div class="cs-utext"><b>${esc(t.name)}</b> <span class="muted small">A${t.attack} D${t.defense} M${t.moves}</span><div class="small muted">${statusOf(u)}</div></div>
@@ -251,7 +267,15 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
     host.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { cp.build = b.dataset.pick; picking = false; onChange(); render(); if (onPick) onPick(cp, cp.build); }));
     host.querySelectorAll('[data-act-unit]').forEach(b => b.addEventListener('click', () => onActivate(units[+b.dataset.actUnit])));
     drawCampus(host.querySelector('#cs-iso'), cp, game);
-    drawArea(host.querySelector('#cs-area'), cp, game, sprites);
+    const areaCv = host.querySelector('#cs-area'), areaTip = host.querySelector('#cs-area-tip'), areaTip0 = areaTip.innerHTML;
+    drawArea(areaCv, cp, game, sprites);
+    areaCv.addEventListener('pointermove', e => {
+      const rc = areaCv.getBoundingClientRect(), h = areaCv._pick((e.clientX - rc.left) * areaCv.width / rc.width, (e.clientY - rc.top) * areaCv.height / rc.height);
+      if (!h) { areaTip.innerHTML = areaTip0; return; }
+      const t = game.tileYield(...h), isWorked = (cp._worked || []).some(w => w[0] === h[0] && w[1] === h[1]);
+      areaTip.innerHTML = `<b>${t.s} Students · ${t.g} Funding · ${t.d} Philanthropy</b>${h[0] === cp.hex[0] && h[1] === cp.hex[1] ? ' (campus)' : isWorked ? ' (worked)' : ' (not worked)'}`;
+    });
+    areaCv.addEventListener('pointerleave', () => { areaTip.innerHTML = areaTip0; });
     host.querySelector('[data-cs="close"]').addEventListener('click', onClose);
     host.querySelector('[data-cs="prev"]').addEventListener('click', () => onSwitch(-1));
     host.querySelector('[data-cs="next"]').addEventListener('click', () => onSwitch(1));

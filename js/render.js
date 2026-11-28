@@ -324,12 +324,12 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       if (ui.anim && ui.anim.shake && ui.anim.to[0] === c && ui.anim.to[1] === r) { cx0 += Math.sin(performance.now() / 18) * hw * 0.08; } // defender rattles on impact
       const onCampus = !!game.campusAt(c, r);
       const sc = hw >= 56 ? 3 : hw >= 30 ? 2 : 1;
-      const img = sprites.outlined(UNIT_SPRITE[top.type], civColor(top.civ));
+      const img = sprites.outlined((UNIT_SPRITE[top.type] || top.type), civColor(top.civ));
       const w = img.width * sc, h = img.height * sc;
       const fx = onCampus ? cx0 + hw * 0.24 : cx0, fy = onCampus ? cy0 + hw * 0.36 : cy0 + hw * 0.3; // feet position
       ctx.fillStyle = 'rgba(0,0,0,.35)';
       ctx.beginPath(); ctx.ellipse(fx, fy - sc, w * 0.32, Math.max(2, sc * 1.6), 0, 0, Math.PI * 2); ctx.fill();
-      if (list.length > 1) { const g2 = sprites.outlined(UNIT_SPRITE[list.find(u => u !== top).type], civColor(top.civ)); ctx.globalAlpha = 0.85; ctx.drawImage(g2, Math.round(fx - w / 2 + 4 * sc), Math.round(fy - h + 1 * sc - 3 * sc), w, h); ctx.globalAlpha = 1; }
+      if (list.length > 1) { const g2 = sprites.outlined((UNIT_SPRITE[list.find(u => u !== top).type] || list.find(u => u !== top).type), civColor(top.civ)); ctx.globalAlpha = 0.85; ctx.drawImage(g2, Math.round(fx - w / 2 + 4 * sc), Math.round(fy - h + 1 * sc - 3 * sc), w, h); ctx.globalAlpha = 1; }
       ctx.drawImage(img, Math.round(fx - w / 2), Math.round(fy - h + 3 * sc), w, h);
       const tag = top.task === 'road' ? 'R' : top.goal ? 'G' : top.sentry ? 'O' : list.length > 1 ? '+' + (list.length - 1) : '';
       if (tag) {
@@ -341,7 +341,7 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     // attack animation: the attacker lunges at the target and bounces back; losers fade out as ghosts
     const unitAt = (type, civ, x, y, alpha) => {
       const sc = hw >= 56 ? 3 : hw >= 30 ? 2 : 1;
-      const img = sprites.outlined(UNIT_SPRITE[type] || 'adjuncts', civColor(civ));
+      const img = sprites.outlined((UNIT_SPRITE[type] || type) || 'adjuncts', civColor(civ));
       const w = img.width * sc, h = img.height * sc, fy = y + hw * 0.3;
       ctx.globalAlpha = alpha;
       ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, fy - sc, w * 0.32, Math.max(2, sc * 1.6), 0, 0, Math.PI * 2); ctx.fill();

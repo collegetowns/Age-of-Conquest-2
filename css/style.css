@@ -305,3 +305,8 @@ html.small-note, html.small-note body { overflow: auto; }
 .cs-tab.on { color: #fff; background: rgba(255,255,255,.18); }
 .cs-opt[disabled] { opacity: .55; cursor: not-allowed; }
 .cs-glyph.campaign { background: #2f7d32; }
+
+.cs-mid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-height: 0; }
+.cs-mid .panel { min-height: 0; overflow: auto; }
+.cs-scroll { display: flex; flex-direction: column; min-height: 0; }
+.cs-scroll .list { overflow: auto; min-height: 0; flex: 1; }
