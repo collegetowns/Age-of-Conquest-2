@@ -158,6 +158,8 @@ export const UNITS = {
     about: 'Cheap and everywhere. Garrison them on campuses to defend against takeovers and poaching.' },
   faculty: { name: 'Tenured Faculty', cost: 30, moves: 1, vision: 1, attack: 1, defense: 4, sprite: 'faculty',
     about: 'A strong defender. Nearly impossible to remove, and you can never fire them.' },
+  retention: { name: 'Retention Specialist', cost: 25, moves: 1, vision: 1, attack: 0, defense: 3, year: 1990, sprite: 'retention',
+    about: 'Defender who keeps students enrolled. On a campus, halves what rival recruiters poach and stops Summer Melt there.' },
   transfer: { name: 'Transfer Recruiting Team', cost: 30, moves: 1, vision: 1, attack: 3, defense: 1, year: 1960, sprite: 'transfer',
     about: 'Access Era attack unit. Lures a rival campus\'s students and staff away. Attack with several: each fight leaves the defenders Shaken.' },
   mtf: { name: 'Merger Task Force', cost: 40, moves: 1, vision: 1, attack: 4, defense: 2, year: 1982, sprite: 'mtf',
@@ -353,7 +355,7 @@ export function createGame(world, opts = {}) {
         if (i === 0) state.civs[id].capital = cp.id;
         if (id === 'ivy') cp.buildings.push('library', 'alumnihall');
         else if (i === 0) cp.buildings.push('library');
-        if (id !== P || i > 0) addUnit(id, id === 'ivy' ? 'faculty' : 'adjuncts', cp.hex);
+        if (id !== P || i > 0) addUnit(id, id === 'ivy' || id === 'darkacademia' ? 'faculty' : 'adjuncts', cp.hex);
       });
     });
     home = state.campuses.find(c => c.civ === P);
@@ -739,7 +741,7 @@ export function createGame(world, opts = {}) {
   // ----- Independent Colleges ("huts") -----
   function resolveHut(u, hi) {
     const hex = state.huts[hi], res = resolveHutCore(u, hi);
-    if (res && hex && hex[3]) res.text += ` <i>(${hex[2]} comes from ${hex[3]}.)</i>`;
+    if (res && hex && hex[3]) res.text += ` <i>${hex[2]} comes from ${hex[3]}.</i>`;
     return res;
   }
   function resolveHutCore(u, hi) {
@@ -790,6 +792,20 @@ export function createGame(world, opts = {}) {
     updateFog();
     return { ok: true, campus: cp };
   }
+  // The Master Plan wonder opens a brand-new campus (size 2, with Adjuncts) at the best free site nearby.
+  function masterPlanCampus(src) {
+    let best = null, bestScore = -1;
+    const [c0, r0] = src.hex, R = Math.ceil(MIN_CAMPUS_GAP) + 4;
+    for (let r = r0 - R; r <= r0 + R; r++) for (let c = c0 - R; c <= c0 + R; c++) {
+      const h = [c, r]; if (!siteOk(h)) continue;
+      const d = world.distHex(h, src.hex); if (d > R) continue;
+      const score = [h, ...world.neighbors(c, r)].reduce((a, n) => { if (!world.inside(...n) || world.isWater(...n)) return a; const y = tileYield(...n); return a + y.s + y.g + y.d; }, 0) - d * 0.5;
+      if (score > bestScore) { bestScore = score; best = h; }
+    }
+    if (!best) return null;
+    const nc = addCampus(src.civ, best, 2); addUnit(src.civ, 'adjuncts', best); updateFog();
+    return nc;
+  }
   function startRoad(u) {
     if (u.type !== 'groundskeepers') return { ok: false, why: 'Only Groundskeepers build roads.' };
     if (hasRoad(...u.hex)) return { ok: false, why: 'There is already a road here.' };
@@ -800,6 +816,7 @@ export function createGame(world, opts = {}) {
 
   // ----- poaching and conquest -----
   const siteOk = h => world.inside(...h) && !world.isWater(...h) && !campusAt(...h) && state.campuses.every(c => world.distHex(c.hex, h) >= MIN_CAMPUS_GAP);
+  const hasRetention = cp => state.units.some(x => x.civ === cp.civ && x.type === 'retention' && x.hex[0] === cp.hex[0] && x.hex[1] === cp.hex[1]);
   const adjacentRivals = u => state.campuses.filter(c => c.civ !== u.civ && world.distHex(c.hex, u.hex) <= 1.05);
   const defenders = cp => Math.min(2, state.units.filter(x => x.civ === cp.civ && x.type === 'adjuncts' && x.hex[0] === cp.hex[0] && x.hex[1] === cp.hex[1]).length);
   function poachAmount(u, cp) {
@@ -807,6 +824,7 @@ export function createGame(world, opts = {}) {
     let amt = u.type === 'vocational' ? 3 : u.type === 'bootcamp' ? 4 : u.type === 'canadian' ? 4 : 5 + Math.floor((att ? att.prestige : 0) / 12);
     if (att) amt += fx(u.civ, 'poachPlus');
     amt -= Math.floor((def ? def.prestige : 0) / 20) + defenders(cp) * 3;
+    if (hasRetention(cp)) amt = Math.floor(amt / 2);
     return Math.max(1, amt);
   }
   function poach(u, cp, notes) {
@@ -1083,6 +1101,9 @@ export function createGame(world, opts = {}) {
 
   // ----- turn cycle -----
   let distressed = [];
+  // Summer Melt (from 2014): admitted students who never show up in the fall. Bigger campuses lose more;
+  // a Retention Specialist on campus stops it.
+  const summerMelt = cp => state.seenEvents.includes('summermelt') && cp.size >= 5 && cp.civ !== 'online' && !hasRetention(cp) ? Math.min(4, Math.floor(cp.size / 4)) : 0;
   function processCampus(cp, notes, econ) {
     const pc = econ.perCampus.find(p => p.cp === cp);
     const y = pc.y, mine = cp.civ === state.player;
@@ -1098,6 +1119,7 @@ export function createGame(world, opts = {}) {
     if (mood.homecoming) { cp.growth += 3; if (mine && !cp._homecoming) notes.push(`Homecoming Week at ${cp.name}! Happy students and generous Financial Aid: +3 growth a turn while it lasts.`); }
     cp._homecoming = mood.homecoming;
     cp.growth += y.s - cp.size * 2 + Math.round(pc.rev * econ.aidShare * 0.6);
+    cp.growth -= summerMelt(cp);
     const need = growthNeed(cp.size);
     if (cp.growth >= need) {
       if (cp.size < cap) { cp.size++; cp.growth = 0; if (mine) notes.push(`${cp.name} grows to size ${cp.size}.`); }
@@ -1134,7 +1156,10 @@ export function createGame(world, opts = {}) {
     } else {
       cp.store -= info.cost;
       if (kind === 'b') { cp.buildings.push(id); const once = BUILDINGS[id].effects.prestigeOnce; if (once) state.civs[cp.civ].prestige += once; }
-      else { cp.buildings.push('w:' + id); state.wonders[id] = cp.id; }
+      else {
+        cp.buildings.push('w:' + id); state.wonders[id] = cp.id;
+        if (id === 'masterplan') { const nc = masterPlanCampus(cp); if (nc && mine) notes.push(`The Master Plan opens a new campus: ${nc.name}!`); }
+      }
       if (mine) notes.push(kind === 'w' ? `${cp.name} completes a Wonder: ${info.name}!` : `${cp.name} completes the ${info.name}.`);
       const next = buildOptions(cp).find(o => o.kind === 'building');
       cp.build = next ? next.key : 'u:adjuncts';
@@ -1241,6 +1266,7 @@ export function createGame(world, opts = {}) {
     once('recession', 2008, () => { state.campuses.filter(c => c.civ === 'cc').forEach(c => { c.growth += 10; }); return { title: 'The 2008 Recession', text: '<p>Markets crash and states cut budgets. Invested endowments lose about <b>22%</b> this turn, and those with an Investment Office lose more. Laid-off workers flood Community Colleges.</p>' }; });
     once('bear7374', 1972, () => ({ title: 'The 1973–74 Bear Market', text: '<p>Oil shocks and inflation send stocks down. Endowments lose money this turn. Yours is mostly in bonds and savings unless you know the Endowment Model, so the hit is small.</p>' }));
     once('dotcom', 2000, () => ({ title: 'The Dot-Com Crash', text: '<p>Tech stocks collapse. Invested endowments lose money for two turns.</p>' }));
+    once('summermelt', 2014, () => ({ title: 'Summer Melt', sound: 'event', text: `<p>Researchers put a name to an old problem: <b>summer melt</b>, admitted students who say yes in the spring and never show up in the fall.</p><p>From now on, every campus of size 5 or more loses a little growth each turn to melt (more at bigger campuses). A <b>Retention Specialist</b> stationed on a campus stops it there.</p>` }));
     once('moocwave', 2012, () => {
       let n = 0;
       state.campuses.filter(c => c.civ !== 'ivyplus').forEach((cp, i) => {
@@ -1361,7 +1387,7 @@ export function createGame(world, opts = {}) {
   }
 
   updateFog();
-  const api = {
+  const api = { summerMelt, hasRetention,
     state, world, siteOk, ring: ringHexes, moodOf, setGov, senateVote, rankScores, adjacentRivals, attack, canAttack, attackOdds, enemyUnitsAt, defenseOf, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
     campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, interstateLinks, findPath, advance, setGoto, pathTurns, passable, canFound, found, startRoad,
     endTurn, startTurnUnits, updateFog, moveCost, buildOptions, buildInfo, buyPrice, sellBuilding, availableTechs, setResearch, knows, ownsWonder

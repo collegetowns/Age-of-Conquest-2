@@ -169,12 +169,14 @@ function drawArea(canvas, cp, game, sprites) {
   });
 }
 
-export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, onSwitch }) {
+export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, onSwitch, onActivate, onPick }) {
   const civ = game.state.civs[cp.civ];
+  let picking = false;
+  const statusOf = u => u.task === 'road' ? 'Building a road' : u.goal ? 'On a Go To' : u.sentry ? 'Holding office hours' : u.moves > 0 ? 'Ready for orders' : 'Done this turn';
   function render() {
     const y = game.campusYield(cp), need = growthNeed(cp.size), cap = game.campusCap(cp);
     const econ = game.civEconomy(cp.civ), pc = econ.perCampus.find(p => p.cp === cp);
-    const aid = Math.round(pc.rev * econ.aidShare * 0.6), surplus = y.s - cp.size * 2 + aid;
+    const aid = Math.round(pc.rev * econ.aidShare * 0.6), melt = game.summerMelt(cp), surplus = y.s - cp.size * 2 + aid - melt;
     const info = game.buildInfo(cp), opts = game.buildOptions(cp), buy = game.buyPrice(cp);
     const turns = y.g > 0 ? Math.ceil(Math.max(0, info.cost - cp.store) / y.g) : '—';
     const units = game.unitsAt(...cp.hex);
@@ -197,7 +199,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
             <span class="sw" style="background:#c8102e"></span>Unhappy ${mood.unhappy} of ${cp.size} (content up to ${mood.content})
             ${mood.protest ? '<b class="warn">PROTEST: no growth or building</b>' : mood.homecoming ? '<b style="color:#1d6b2a">Homecoming Week: +3 growth</b>' : ''}</div></section>
         <section class="panel"><div class="wtitle">Per turn</div><div class="pad">
-          <div class="bar-label"><span>Students</span><span>${y.s} − ${cp.size * 2} upkeep${aid ? ` + ${aid} aid` : ''} = <b>${surplus >= 0 ? '+' : ''}${surplus}</b></span></div>
+          <div class="bar-label"><span>Students</span><span>${y.s} − ${cp.size * 2} upkeep${aid ? ` + ${aid} aid` : ''}${melt ? ` − ${melt} summer melt` : ''} = <b>${surplus >= 0 ? '+' : ''}${surplus}</b></span></div>
           <div class="bar"><i style="width:${Math.min(100, Math.max(0, cp.growth) / need * 100)}%;background:#4f8a3c"></i></div>
           <div class="small muted">${cp.size >= cap ? (cap >= 16 ? 'Full. A Parking Structure lifts the cap.' : game.campusType(cp) === 'College Town' ? 'College Towns stop at size 12.' : "Full. Build a Bursar's Office, then a Recruitment Office.") : `Grows in ${surplus > 0 ? Math.ceil((need - Math.max(0, cp.growth)) / surplus) : '—'} turns`}</div>
           <div class="kv"><span>Grants</span><b>${y.g}</b></div>
@@ -214,25 +216,35 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
           <div class="build-name">${esc(info.name)} <span class="muted small">(${info.kind})</span></div>
           <div class="bar-label"><span>${cp.store} of ${info.cost} Grants</span><span>${turns === 1 ? '1 turn' : turns + ' turns'}</span></div>
           <div class="bar"><i style="width:${Math.min(100, cp.store / info.cost * 100)}%;background:${CIVS[cp.civ].color}"></i></div>
-          <label class="small" for="cs-build">Change</label>
-          <select id="cs-build">${Object.entries(groups).map(([k, label]) => { const os = opts.filter(o => o.kind === k); return os.length ? `<optgroup label="${label}">${os.map(o => `<option value="${o.key}" ${o.key === cp.build ? 'selected' : ''}>${esc(o.name)} — ${o.cost} Grants${o.upkeep ? `, ${money(o.upkeep)}/turn` : ''}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
           <div class="small muted" id="cs-about">${esc((opts.find(o => o.key === cp.build) || {}).about || '')}</div>
+          <div class="orders"><button class="btn" id="cs-change">Change production…</button></div>
           <div class="orders"><button class="btn" id="cs-buy" ${civ.treasury >= buy && buy > 0 ? '' : 'disabled'}>Buy now for ${money(buy)}</button><span class="small muted">Endowment ${money(civ.treasury)}</span></div>
         </div></section>
-        <section class="panel"><div class="wtitle">On campus</div><div class="pad list">
-          ${units.length ? units.map(u => `<div class="row"><span>${esc(UNITS[u.type].name)}</span></div>`).join('') : '<div class="muted">No units here.</div>'}
-          <div class="small muted" style="margin-top:8px">Every size uses 2 Students a turn. Financial Aid (in the budget) adds growth and keeps students content. Keep a defender here on sentry.</div>
+        <section class="panel cs-oncampus"><div class="wtitle">On campus</div><div class="pad list">
+          ${units.length ? units.map((u, i) => { const t = UNITS[u.type]; return `<div class="cs-unit"><canvas class="cs-ico" data-ico="${t.sprite}" width="28" height="28"></canvas>
+            <div class="cs-utext"><b>${esc(t.name)}</b> <span class="muted small">A${t.attack} D${t.defense} M${t.moves}</span><div class="small muted">${statusOf(u)}</div></div>
+            ${onActivate ? `<button class="btn small" data-act-unit="${i}" title="Close the campus screen and give this unit orders">Activate</button>` : ''}</div>`; }).join('') : '<div class="muted">No units here. An undefended campus can be taken over.</div>'}
+          <div class="small muted" style="margin-top:8px">Every size uses 2 Students a turn. Financial Aid (in the budget) adds growth and keeps students content. Keep a defender here holding office hours.</div>
           <div class="small warn" id="cs-msg"></div>
         </div></section>
       </div>
+      ${picking ? `<div class="cs-pick" role="dialog" aria-label="Change production"><div class="wtitle">What should ${esc(cp.name)} build?</div><div class="cs-pick-body">
+        ${Object.entries(groups).map(([k, label]) => { const os = opts.filter(o => o.kind === k); return os.length ? `<h4>${label}</h4>${os.map(o => { const t = k === 'unit' ? UNITS[o.key.slice(2)] : null; const turnsTo = y.g > 0 ? Math.ceil(o.cost / y.g) : '—';
+          return `<button class="cs-opt${o.key === cp.build ? ' on' : ''}" data-pick="${o.key}">
+            ${t ? `<canvas class="cs-ico" data-ico="${t.sprite}" width="28" height="28"></canvas>` : `<span class="cs-glyph ${k}">${k === 'wonder' ? '★' : esc(o.name[0])}</span>`}
+            <span class="cs-otext"><b>${esc(o.name)}</b> <span class="muted small">${o.cost} Grants · ${turnsTo} turn${turnsTo === 1 ? '' : 's'}${o.upkeep ? ` · ${money(o.upkeep)}/turn upkeep` : ''}</span><span class="small">${esc(o.about || '')}</span></span></button>`; }).join('')}` : ''; }).join('')}
+        </div><div class="dbtns"><button class="btn" id="cs-pick-cancel">Cancel</button></div></div>` : ''}
     </div>`;
+    host.querySelectorAll('canvas[data-ico]').forEach(c => { const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#ece7d6'; g.fillRect(0, 0, 28, 28); g.drawImage(sprites.get(c.dataset.ico, CIVS[cp.civ].color), 0, 0, 28, 28); });
+    host.querySelector('#cs-change').addEventListener('click', () => { picking = true; render(); host.querySelector('.cs-opt.on')?.scrollIntoView({ block: 'center' }); });
+    host.querySelector('#cs-pick-cancel')?.addEventListener('click', () => { picking = false; render(); });
+    host.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { cp.build = b.dataset.pick; picking = false; onChange(); render(); if (onPick) onPick(cp, cp.build); }));
+    host.querySelectorAll('[data-act-unit]').forEach(b => b.addEventListener('click', () => onActivate(units[+b.dataset.actUnit])));
     drawCampus(host.querySelector('#cs-iso'), cp, game);
     drawArea(host.querySelector('#cs-area'), cp, game, sprites);
     host.querySelector('[data-cs="close"]').addEventListener('click', onClose);
     host.querySelector('[data-cs="prev"]').addEventListener('click', () => onSwitch(-1));
     host.querySelector('[data-cs="next"]').addEventListener('click', () => onSwitch(1));
-    const sel = host.querySelector('#cs-build');
-    sel.addEventListener('change', () => { cp.build = sel.value; onChange(); render(); });
     host.querySelector('#cs-buy').addEventListener('click', () => { const p = game.buyPrice(cp); if (civ.treasury >= p) { civ.treasury = +(civ.treasury - p).toFixed(2); cp.store = game.buildInfo(cp).cost; onChange(); render(); } });
     host.querySelectorAll('[data-sell]').forEach(b => b.addEventListener('click', () => { const r = game.sellBuilding(cp, b.dataset.sell); if (r && r.blocked) { const m = host.querySelector('#cs-msg'); if (m) m.textContent = r.blocked; return; } onChange(); render(); }));
   }

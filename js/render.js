@@ -133,6 +133,26 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     ctx.fillText(text, Math.round(x), Math.round(y + 2));
   }
 
+  // Interstate chains as simplified polylines (hex lists), computed once.
+  let _polys = null, _polysFor = null;
+  function interstatePolys() {
+    if (_polysFor === game.interstateLinks) return _polys;
+    const key = h => h[0] + ',' + h[1], adj = new Map(), hexOf = new Map();
+    game.interstateLinks.forEach(([a, b]) => { [[a, b], [b, a]].forEach(([x, y]) => { hexOf.set(key(x), x); if (!adj.has(key(x))) adj.set(key(x), []); adj.get(key(x)).push(key(y)); }); });
+    const used = new Set(), ek = (x, y) => x < y ? x + '|' + y : y + '|' + x, chains = [];
+    const walk = (start, next) => { const ch = [start, next]; used.add(ek(start, next)); let prev = start, cur = next;
+      while (adj.get(cur).length === 2) { const nx = adj.get(cur).find(n => n !== prev); if (used.has(ek(cur, nx))) break; used.add(ek(cur, nx)); ch.push(nx); prev = cur; cur = nx; }
+      return ch; };
+    [...adj.keys()].filter(k => adj.get(k).length !== 2).forEach(k => adj.get(k).forEach(n => { if (!used.has(ek(k, n))) chains.push(walk(k, n)); }));
+    adj.forEach((ns, k) => ns.forEach(n => { if (!used.has(ek(k, n))) chains.push(walk(k, n)); })); // loops
+    const P = k => world.uv(...hexOf.get(k)), EPS = 0.4;
+    const rdp = pts => { if (pts.length < 3) return pts; const [ax, ay] = P(pts[0]), [bx, by] = P(pts[pts.length - 1]); const L = Math.hypot(bx - ax, by - ay) || 1;
+      let iMax = 0, dMax = 0; for (let i = 1; i < pts.length - 1; i++) { const [px, py] = P(pts[i]); const d = Math.abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / L; if (d > dMax) { dMax = d; iMax = i; } }
+      return dMax <= EPS * unitW ? [pts[0], pts[pts.length - 1]] : [...rdp(pts.slice(0, iMax + 1)).slice(0, -1), ...rdp(pts.slice(iMax))]; };
+    const [x0] = world.uv(0, 0), [x1] = world.uv(1, 0), unitW = Math.abs(x1 - x0); // one hex width in uv units
+    _polys = chains.map(ch => rdp(ch).map(k => hexOf.get(k))); _polysFor = game.interstateLinks;
+    return _polys;
+  }
   function draw() {
     const { dpr, hw } = view;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -176,10 +196,14 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     ctx.lineCap = 'round';
     if (state.year >= 1956) {
       // Interstates: grey asphalt with a dashed yellow center line
-      const links = game.interstateLinks.filter(([a, b]) => vis(...a) || vis(...b));
-      ctx.strokeStyle = '#3d3d3d'; ctx.lineWidth = Math.max(3, hw / 6); ctx.beginPath(); links.forEach(([a, b]) => seg(a, b)); ctx.stroke();
-      ctx.strokeStyle = '#6a6a6a'; ctx.lineWidth = Math.max(2, hw / 9); ctx.beginPath(); links.forEach(([a, b]) => seg(a, b)); ctx.stroke();
-      if (hw >= 24) { ctx.strokeStyle = '#f2c230'; ctx.lineWidth = Math.max(1, hw / 40); ctx.setLineDash([hw / 7, hw / 9]); ctx.beginPath(); links.forEach(([a, b]) => seg(a, b)); ctx.stroke(); ctx.setLineDash([]); }
+      // Straight runs are drawn as straight lines: north-south hex chains zigzag, so each chain is simplified
+      // (the line still passes through every hex on it).
+      const polys = interstatePolys().filter(pl => pl.some(h => vis(...h)));
+      const path = () => { ctx.beginPath(); polys.forEach(pl => pl.forEach((h, i) => { const [x, y] = toScreen(...world.uv(...h)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); })); };
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#3d3d3d'; ctx.lineWidth = Math.max(3, hw / 6); path(); ctx.stroke();
+      ctx.strokeStyle = '#6a6a6a'; ctx.lineWidth = Math.max(2, hw / 9); path(); ctx.stroke();
+      if (hw >= 24) { ctx.strokeStyle = '#f2c230'; ctx.lineWidth = Math.max(1, hw / 40); ctx.setLineDash([hw / 7, hw / 9]); path(); ctx.stroke(); ctx.setLineDash([]); }
     }
     // Feeder roads: brown, linking each road hex to every neighboring road hex, campus or interstate (on-ramps)
     const isRoadHex = (c, r) => game.roadSet.has(c + ',' + r);
@@ -277,7 +301,7 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       ctx.beginPath(); ctx.ellipse(fx, fy - sc, w * 0.32, Math.max(2, sc * 1.6), 0, 0, Math.PI * 2); ctx.fill();
       if (list.length > 1) { const g2 = sprites.outlined(UNIT_SPRITE[list.find(u => u !== top).type], civColor(top.civ)); ctx.globalAlpha = 0.85; ctx.drawImage(g2, Math.round(fx - w / 2 + 4 * sc), Math.round(fy - h + 1 * sc - 3 * sc), w, h); ctx.globalAlpha = 1; }
       ctx.drawImage(img, Math.round(fx - w / 2), Math.round(fy - h + 3 * sc), w, h);
-      const tag = top.task === 'road' ? 'R' : top.goal ? 'G' : top.sentry ? 'S' : list.length > 1 ? '+' + (list.length - 1) : '';
+      const tag = top.task === 'road' ? 'R' : top.goal ? 'G' : top.sentry ? 'O' : list.length > 1 ? '+' + (list.length - 1) : '';
       if (tag) {
         const bx = Math.round(fx + w * 0.22), by = Math.round(fy - h * 0.72), bs = Math.max(11, sc * 6);
         ctx.fillStyle = tag.startsWith('+') ? '#fff' : civColor(top.civ); ctx.fillRect(bx, by, bs, bs); ctx.strokeStyle = tag.startsWith('+') ? '#000' : '#fff'; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, bs - 1, bs - 1);

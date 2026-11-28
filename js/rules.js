@@ -90,7 +90,7 @@ export const BUILDINGS = {
 };
 
 export const WONDERS = {
-  masterplan: { name: 'The Master Plan', cost: 120, tech: 'masterplan', effects: { foundSize: 2 }, about: 'New campuses you found start at size 2.' },
+  masterplan: { name: 'The Master Plan', cost: 120, tech: 'masterplan', effects: { foundSize: 2 }, about: 'Opens a brand-new campus nearby right away (size 2, with Adjuncts), and new campuses you found start at size 2.' },
   gothicquad: { name: 'The Gothic Quad', cost: 160, tech: 'greatbooks', effects: { prestige: 3 }, about: 'Prestige from looking 300 years old. +3 Prestige every turn.' },
   commonapp: { name: 'The Common App', cost: 180, tech: 'openadmissions', year: 1975, effects: { sAll: 2 }, about: 'Everyone applies everywhere. +2 Students at every one of your campuses.' },
   lazyriver: { name: 'The Lazy River', cost: 200, tech: 'enrollmgmt', effects: { s: 6 }, about: 'Huge Student draw, no academic value. +6 Students here.' },

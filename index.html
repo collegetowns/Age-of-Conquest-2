@@ -31,7 +31,7 @@
         <button data-act="new">New game</button>
         <button data-act="title">Title screen</button>
         <button data-act="hall">Hall of Fame</button>
-        <button data-act="help">How to play</button>
+        <button data-act="help">How to play</button><button data-act="keys">Keyboard shortcuts <kbd>?</kbd></button>
         <button data-act="credits">About and credits</button>
       </div>
     </div>
@@ -41,18 +41,18 @@
     <div class="menu" data-menu="view"><button>View</button>
       <div class="dropdown">
         <button data-act="hints">Movement hints: hover / compass / letters / off <kbd>K</kbd></button>
-        <button data-act="battlereports">Battle reports on/off</button>
+        <button data-act="advice">Consultant Advice on/off</button><button data-act="battlereports">Battle reports on/off</button>
         <button data-act="sfx">Sound effects on/off</button>
         <button data-act="music">Music on/off</button>
         <button data-act="zoom-in">Zoom in <kbd>+</kbd></button>
         <button data-act="zoom-out">Zoom out <kbd>−</kbd></button>
         <button data-act="center">Center on your campus <kbd>C</kbd></button>
-        <button data-act="grid">Show hex grid <kbd>G</kbd></button>
+        <button data-act="grid">Show hex grid <kbd>Shift+G</kbd></button>
         <button data-act="reveal">Reveal whole map (preview)</button>
       </div>
     </div>
     <div class="menu" data-menu="orders"><button>Orders</button>
-      <div class="dropdown"><button data-act="found">Found campus <kbd>B</kbd></button><button data-act="road">Build feeder road <kbd>R</kbd></button><button data-act="goto">Go to… <kbd>G</kbd></button><button data-act="gotocampus">Go to campus… <kbd>H</kbd></button><button data-act="endturn">End turn <kbd>Enter</kbd></button></div>
+      <div class="dropdown"><button data-act="found">Found campus <kbd>B</kbd></button><button data-act="road">Build feeder road <kbd>R</kbd></button><button data-act="goto">Go to… <kbd>G</kbd></button><button data-act="gotocampus">Go to campus… <kbd>H</kbd></button><button data-act="nextunit">Next unit <kbd>N</kbd></button><button data-act="officehours">Office hours <kbd>F</kbd></button><button data-act="activate">Activate units on campus <kbd>A</kbd></button><button data-act="disband">Disband unit <kbd>Shift+D</kbd></button><button data-act="endturn">End turn <kbd>Enter</kbd></button></div>
     </div>
     <div class="menu" data-menu="advisors"><button>Advisors</button>
       <div class="dropdown"><button data-act="research">Provost (research)</button><button data-act="campuses">Dean of Admissions (campus list)</button><button data-act="budget">VP of Advancement (budget)</button><button data-act="report">Athletic Director (standings)</button><button data-act="rankings">General Counsel (rankings policy)</button></div>
@@ -72,6 +72,7 @@
     <section class="map-pane bevel-in" id="map-pane">
       <canvas id="map" aria-label="Game map of North America"></canvas>
       <div id="tile-info" class="tile-float" hidden></div>
+      <div id="advice" class="advice" role="status" aria-live="polite" hidden></div>
       <div class="zoom-ctl">
         <button class="btn icon" data-act="zoom-in" aria-label="Zoom in">+</button>
         <button class="btn icon" data-act="zoom-out" aria-label="Zoom out">−</button>
