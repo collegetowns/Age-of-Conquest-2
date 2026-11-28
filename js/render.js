@@ -348,7 +348,7 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
           ctx.globalAlpha = 0.85; ctx.strokeText(k, x, y); ctx.fillStyle = color(t); ctx.fillText(k, x, y); ctx.globalAlpha = 1;
         });
       } else if (ui.hints === 'compass') {
-        const R = 30, cx = 14 + R + 6, cy = view.h - 14 - R - 6;
+        const R = 30, cx = 14 + R + 6, cy = 14 + R + 6; // top-left, clear of the tile box
         ctx.fillStyle = 'rgba(15,15,15,.62)'; ctx.beginPath(); ctx.arc(cx, cy, R + 12, 0, Math.PI * 2); ctx.fill();
         // a little hex in the middle
         ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = (60 * i - 90) * Math.PI / 180; ctx.lineTo(cx + Math.cos(a) * 9, cy + Math.sin(a) * 9); } ctx.closePath();

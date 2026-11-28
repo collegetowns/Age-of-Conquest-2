@@ -71,6 +71,7 @@
   <main class="body">
     <section class="map-pane bevel-in" id="map-pane">
       <canvas id="map" aria-label="Game map of North America"></canvas>
+      <div id="tile-info" class="tile-float" hidden></div>
       <div class="zoom-ctl">
         <button class="btn icon" data-act="zoom-in" aria-label="Zoom in">+</button>
         <button class="btn icon" data-act="zoom-out" aria-label="Zoom out">−</button>
@@ -95,10 +96,6 @@
       <div class="panel grow">
         <div class="wtitle" id="sel-title">Selection</div>
         <div id="sel-body" class="tile-info"></div>
-      </div>
-      <div class="panel">
-        <div class="wtitle">Tile</div>
-        <div id="tile-info" class="tile-info">Hover over the map to inspect a tile.</div>
       </div>
       <button class="btn end-turn" data-act="endturn">End turn</button>
     </aside>

@@ -183,7 +183,7 @@ async function start() {
         ${u.type === 'recruiter' ? `<div class="muted small">${game.adjacentRivals(u).length ? `Next to ${esc(game.adjacentRivals(u)[0].name)}: poaching takes about ${game.poachAmount(u, game.adjacentRivals(u)[0])} of its students' growth.` : 'Move next to a rival campus to poach its students.'}</div>` : ''}
         ${(() => { const near = world.neighbors(...u.hex).filter(h => { const c = game.campusAt(...h); return (c && c.civ !== u.civ) || game.enemyUnitsAt(u.civ, ...h).length; }); if (!t.attack || !near.length) return ''; const h = near[0], c = game.campusAt(...h); return `<div class="small"><b>Attack:</b> move into ${c && c.civ !== u.civ ? esc(c.name) : 'the enemy unit'} · odds ${Math.round(game.attackOdds(u, h) * 100)}%${game.enemyUnitsAt(u.civ, ...h).some(d => d.shaken) ? ' · defenders Shaken' : ''}${c && c.civ !== u.civ && !game.enemyUnitsAt(u.civ, ...h).length ? ' · undefended: you take it over' : ''}</div>`; })()}
         ${['adjuncts', 'faculty'].includes(u.type) ? '<div class="muted small">Keep defenders on your campuses (Sentry). Undefended campuses can be taken over.</div>' : ''}
-        <div class="muted small">${ui.gotoMode ? '<b>Go To:</b> click a destination anywhere on the map. The unit walks there over the next turns.' : 'Click a hex or use the arrow keys to move. <b>G</b> sends a unit far away over several turns. Shift + arrows scrolls the map.'}</div>`;
+        <div class="muted small ${ui.gotoMode ? '' : 'tip'}">${ui.gotoMode ? '<b>Go To:</b> click a destination anywhere on the map. The unit walks there over the next turns.' : 'Click a hex or use the arrow keys to move. <b>G</b> sends a unit far away over several turns. Shift + arrows scrolls the map.'}</div>`;
       const sc = $('sel-sprite').getContext('2d'); sc.imageSmoothingEnabled = false;
       sc.fillStyle = '#ece7d6'; sc.fillRect(0, 0, 32, 32); sc.drawImage(sprites.get(t.sprite, CIVS[u.civ].color), 0, 0, 32, 32);
       box.querySelectorAll('[data-ord]').forEach(b => b.addEventListener('click', () => order(b.dataset.ord)));
@@ -225,7 +225,8 @@ async function start() {
   // ----- tile inspector (hover) -----
   function describe(hex) {
     const box = $('tile-info');
-    if (!hex) return;
+    if (!hex) { box.hidden = true; return; }
+    box.hidden = false;
     const [c, r] = hex, fog = game.state.fog;
     if (fog[r][c] === 0) { box.innerHTML = '<b>Uncharted Market</b><div class="muted">Never seen. Send an Admissions Recruiter.</div>'; return; }
     const d = world.devAt(c, r), p = world.phys(c, r);
@@ -717,6 +718,7 @@ async function start() {
       if (drag.moved) { R.pan(-dx, -dy); drag.x = e.clientX; drag.y = e.clientY; }
     } else describe(R.screenToHex(e.clientX - rect.left, e.clientY - rect.top));
   });
+  canvas.addEventListener('pointerleave', () => { $('tile-info').hidden = true; });
   canvas.addEventListener('pointerup', e => {
     const rect = canvas.getBoundingClientRect();
     if (drag && !drag.moved && !ui.queue.length && e.button === 0) clickHex(R.screenToHex(e.clientX - rect.left, e.clientY - rect.top));
