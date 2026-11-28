@@ -89,7 +89,7 @@ const STAGE_NOTES = {
 };
 
 // Where each civ starts: [u, v, size]. Places in data/map.json are used where they exist.
-const START_SPOTS = {
+export const START_SPOTS = {
   uc: [[13.4, 25.2, 2]],
   landgrant: [[42.4, 21.5, 2]],
   catholic: [[54.3, 22.7, 2]],
@@ -196,7 +196,7 @@ export function createGame(world, opts = {}) {
   const H = p => world.hexOf(...p);
   const state = {
     v: 1, year: 1946, turn: 1, nextId: 1, player: PLAYABLE.includes(opts.civ) ? opts.civ : 'directional', startYear: opts.startYear || 1946, level: LEVELS[opts.level] ? opts.level : 'adjunct',
-    civs: {}, campuses: [], units: [], roads: [], huts: [], fog: [], log: [], seenEvents: [], wonders: {}, ruins: [], flags: {}, over: null, won: [], debt: 0, debtCrisis: 0, rankings: { national: [], global: [] }
+    civs: {}, campuses: [], units: [], roads: [], huts: [], fog: [], log: [], seenEvents: [], wonders: {}, ruins: [], flags: {}, over: null, won: [], stats: { battles: 0, battlesWon: 0, takeovers: 0, trained: {}, bestRank: null, peakEndowment: 0, peakCampuses: 0 }, debt: 0, debtCrisis: 0, rankings: { national: [], global: [] }
   };
   const newCiv = id => {
     const money = { ivy: 2.0, uc: 0.8, landgrant: 0.6 }, pres = { ivy: 8, catholic: 3, hbcu: 2, landgrant: 2 };
@@ -255,6 +255,7 @@ export function createGame(world, opts = {}) {
   if (opts.saved) {
     Object.assign(state, opts.saved);
     if (!LEVELS[state.level]) state.level = 'assistant'; // games saved before levels existed
+    state.stats = state.stats || { battles: 0, battlesWon: 0, takeovers: 0, trained: {}, bestRank: null, peakEndowment: 0, peakCampuses: 0 };
     state.wonders = state.wonders || {}; state.ruins = state.ruins || []; state.flags = state.flags || {}; state.won = state.won || [];
     state.debt = state.debt || 0; state.debtCrisis = state.debtCrisis || 0; state.rankings = state.rankings || { national: [], global: [] };
     Object.values(state.civs).forEach(c => { c.gov = c.gov || 'founder'; c.interim = c.interim || 0; c.rankPolicy = c.rankPolicy || 'honest'; c.rankBan = c.rankBan || 0; c.rankStreak = c.rankStreak || 0; });
@@ -791,6 +792,7 @@ export function createGame(world, opts = {}) {
       const best = foes.slice().sort((a, b) => defenseOf(b) - defenseOf(a))[0];
       const p = att.attack / (att.attack + defenseOf(best));
       const won = rand() < p;
+      if (u.civ === state.player) { state.stats.battles++; if (won) state.stats.battlesWon++; }
       const loser = won ? best : u;
       state.units = state.units.filter(x => x !== loser);
       // every fight rattles the whole garrison on that hex
@@ -805,6 +807,7 @@ export function createGame(world, opts = {}) {
     // an undefended rival campus: hostile takeover
     if (u.civ !== 'barb' && state.civs[u.civ] && !state.civs[u.civ].ai) { const v = senateVote(u.civ, 'a hostile takeover'); if (!v.ok) { u.moves = 0; return { ok: true, won: false, title: 'Vetoed', text: v.why }; } }
     if (u.civ === 'barb') { cp.size = Math.max(1, cp.size - 1); return { ok: true, won: true, title: 'Raided', text: `${att.name} raids ${cp.name}: it loses 1 size.` }; }
+    if (u.civ === state.player) state.stats.takeovers++;
     return { ok: true, won: true, ...capture(cp, u) };
   }
   function capture(cp, u) {
@@ -898,6 +901,7 @@ export function createGame(world, opts = {}) {
     const list = rankScores(kind), top = list.slice(0, 10);
     const prev = state.rankings[kind].map(r => r.id);
     const pay = i => i === 0 ? 6 : i < 3 ? 4 : 2;
+    if (kind === 'national') { const mine = top.findIndex(r => r.civ === state.player); if (mine >= 0 && (state.stats.bestRank == null || mine + 1 < state.stats.bestRank)) state.stats.bestRank = mine + 1; }
     top.forEach((r, i) => { state.civs[r.civ].prestige += pay(i); if (kind === 'global') { const cp = state.campuses.find(c => c.id === r.id); if (cp) cp.growth += 3; } });
     prev.forEach(id => { if (!top.some(r => r.id === id)) { const cp = state.campuses.find(c => c.id === id); if (cp) state.civs[cp.civ].prestige = Math.max(0, state.civs[cp.civ].prestige - 1); } });
     state.rankings[kind] = top;
@@ -990,7 +994,7 @@ export function createGame(world, opts = {}) {
       const ivyFull = cp.civ === 'ivyplus' && state.units.filter(u => u.civ === 'ivyplus' && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1]).length >= (cp.guardCap || 3);
       if (ivyFull) { /* Ivy Plus only replaces lost guards */ }
       else if (!state.civs[cp.civ].ai || state.units.filter(u => u.civ === cp.civ).length < state.campuses.filter(c => c.civ === cp.civ).length * 2 + 3) addUnit(cp.civ, id, cp.hex);
-      if (mine) notes.push(`${cp.name} trains ${ut.name}.`);
+      if (mine) { notes.push(`${cp.name} trains ${ut.name}.`); state.stats.trained[id] = (state.stats.trained[id] || 0) + 1; }
     } else {
       cp.store -= info.cost;
       if (kind === 'b') { cp.buildings.push(id); const once = BUILDINGS[id].effects.prestigeOnce; if (once) state.civs[cp.civ].prestige += once; }
@@ -1013,6 +1017,7 @@ export function createGame(world, opts = {}) {
       if (c.interim > 0) c.interim--;
       c.treasury = Math.max(0, +(c.treasury + econ.income).toFixed(2));
       c.prestige = Math.max(0, +(c.prestige + econ.prestige).toFixed(2));
+      if (id === state.player) { state.stats.peakEndowment = Math.max(state.stats.peakEndowment, c.treasury); state.stats.peakCampuses = Math.max(state.stats.peakCampuses, state.campuses.filter(x => x.civ === id).length); }
       {
         c.rp += econ.rp;
         if (c.research) {
@@ -1115,7 +1120,7 @@ export function createGame(world, opts = {}) {
     once('cliff', 2026, () => { state.flags.cliff = true; return { title: 'The Enrollment Cliff', text: '<p>Fewer babies were born after 2008, and now there are fewer high school graduates. Suburbs and cities in the <b>Northeast and Midwest give 1 fewer Student</b> from now on. Mergers are cheaper than ever.</p>' }; });
     // victory and defeat (the player)
     const P = state.player, total = state.campuses.reduce((a, c) => a + c.size, 0), mineSize = state.campuses.filter(c => c.civ === P).reduce((a, c) => a + c.size, 0);
-    const winOnce = (id, title, text) => { if (!state.won.includes(id)) { state.won.push(id); events.push({ title, text, victory: true }); } };
+    const winOnce = (id, title, text) => { if (!state.won.includes(id)) { state.won.push(id); events.push({ title, text, victory: id }); } };
     if (!civAlive(P)) state.over = { title: 'Your system has closed', text: '<p>Your last campus is gone. Higher education moves on without you.</p>' };
     else {
       if (Object.keys(CIVS).every(id => id === P || !civAlive(id))) winOnce('conquest', 'Conquest Victory', '<p>Every rival campus has been absorbed or closed. You are the only higher education left in North America.</p>');
@@ -1184,6 +1189,9 @@ export function createGame(world, opts = {}) {
     while (state.year < year && !state.over) endTurn();
     state.civs[P].ai = false;
     state.over = null; state.won = [];
+    // the Hall of Fame only counts what you do yourself, and a head start can't hand you a Rankings Victory
+    state.stats = { battles: 0, battlesWon: 0, takeovers: 0, trained: {}, bestRank: null, peakEndowment: state.civs[P].treasury, peakCampuses: state.campuses.filter(c => c.civ === P).length };
+    state.civs[P].rankStreak = 0;
     if (!state.campuses.some(c => c.civ === P)) { // should not happen, but never hand over an empty civ
       const spot = state.huts.length ? state.huts.shift() : null;
       if (spot) addCampus(P, [spot[0], spot[1]], 3);

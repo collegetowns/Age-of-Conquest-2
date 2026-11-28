@@ -2,10 +2,12 @@
 import { createWorld, TILE_INFO, PHYS_NAMES } from './world.js';
 import { loadSprites } from './sprites.js';
 import { createRenderer } from './render.js';
-import { createGame, CIVS, PLAYABLE, UNITS, unitDef, LEVELS, LEVEL_ORDER, MEDIA_COLLEGES, eraOf, growthNeed, techById, END_YEAR, GOVS, RANK_POLICIES } from './game.js';
+import { createGame, START_SPOTS, CIVS, PLAYABLE, UNITS, unitDef, LEVELS, LEVEL_ORDER, MEDIA_COLLEGES, eraOf, growthNeed, techById, END_YEAR, GOVS, RANK_POLICIES } from './game.js';
 import { TECHS, BUILDINGS, WONDERS } from './rules.js';
 import { openCampusScreen } from './campusview.js';
 import { createAudio, TUNES } from './audio.js';
+import { showTitle, diplomaHTML, paintDiplomaSeals, hallHTML, paintHallSeals, recordVictory, recordGameEnd } from './screens.js';
+import { tileColor } from './render.js';
 
 const SAVE_KEY = 'aoc2-save-v1';
 const $ = id => document.getElementById(id);
@@ -65,7 +67,7 @@ async function start() {
     const home = myCampuses()[0];
     R.centerOn(...home.hex);
     refreshStatus(); setStatus('');
-    if (!savedState && quiet) { soundButtons(); newGameDialog(false); return; }
+    if (quiet) { soundButtons(); return; } // loaded behind the title screen
     audio.playMusic('game'); soundButtons();
     if (!savedState) {
       const st = game.state, P = st.player, era = eraOf(st.year).name;
@@ -78,9 +80,9 @@ async function start() {
   }
 
   // ----- new game: civ, starting era and difficulty -----
-  function newGameDialog(cancellable) {
+  function newGameDialog(cancellable, preset = {}) {
     audio.playMusic('title');
-    const pick = { civ: 'directional', startYear: 1946, level: 'adjunct' };
+    const pick = { civ: 'directional', startYear: preset.startYear || 1946, level: 'adjunct' };
     const civRows = PLAYABLE.map(id => `<label class="radio level-row civ-row" style="--civ:${CIVS[id].color}"><input type="radio" name="civ" value="${id}" ${id === pick.civ ? 'checked' : ''}> <b>${esc(id === 'uc' ? 'UC System' : CIVS[id].name)}</b><div class="small">${esc(CIVS[id].pitch || '')}</div></label>`).join('');
     const eraRows = START_ERAS.map(([y, n, about]) => `<label class="radio level-row compact" title="${esc(about)}"><input type="radio" name="era" value="${y}" ${y === pick.startYear ? 'checked' : ''}> <b>${y} · ${esc(n)}</b> <span class="small muted">${esc(about.split('. ').pop())}</span></label>`).join('');
     const lvlRows = LEVEL_ORDER.map(id => { const l = LEVELS[id]; return `<label class="radio level-row compact" title="${esc(l.about)}"><input type="radio" name="lvl" value="${id}" ${id === pick.level ? 'checked' : ''}> <b>${esc(l.name)}</b> <span class="small muted">${esc(l.about.split('.')[0])}</span></label>`; }).join('');
@@ -95,6 +97,7 @@ async function start() {
       },
       buttons: [{ label: 'Start', act: () => {
           try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+          closeTitle();
           if (pick.startYear > 1946) {
             setTimeout(() => {
               layer.innerHTML = `<div class="dialog"><div class="wtitle">Writing the history books…</div><div class="dbody"><p>Playing out ${pick.startYear - 1946} years of higher ed history. This takes a few seconds.</p></div></div>`;
@@ -103,6 +106,29 @@ async function start() {
           } else boot(null, pick);
         } },
         ...(cancellable ? [{ label: 'Cancel' }] : [])] }]);
+  }
+
+  // ----- title screen and Hall of Fame -----
+  function openTitle() {
+    closeTitle();
+    const m = world.map;
+    const starts = [['directional', m.places.playerStart], ['ivy', m.places.ivyStart], ['cc', m.places.ccStart1], ['cc', m.places.ccStart2], ['cc', m.places.ccStart3], ['ff', m.places.ffStart],
+      ...Object.entries(START_SPOTS).map(([id, list]) => [id, list[0]])].map(([civ, p]) => ({ civ, u: p[0], v: p[1] }));
+    let hasSave = false; try { hasSave = !!localStorage.getItem(SAVE_KEY) && !game.state.over; } catch (e) {}
+    ui.title = showTitle({ host: $('app'), world, tileColor, hasSave, audio, prefs, starts, isBlocked: () => ui.queue.length > 0, onSoundChange: soundButtons,
+      onChoose: v => {
+        if (v === 'continue') { closeTitle(); audio.playMusic('game'); refreshStatus(); R.resize(); nextUnit(); }
+        else if (v === 'new') newGameDialog(true, { startYear: 1946 });
+        else if (v === 'later') newGameDialog(true, { startYear: 1982 });
+        else if (v === 'hall') hallDialog();
+        else if (v === 'help') actions.help();
+        else if (v === 'credits') actions.credits();
+      } });
+  }
+  function closeTitle() { if (ui.title) { ui.title.close(); ui.title = null; } }
+  function hallDialog() {
+    showEvents([{ title: 'Hall of Fame', wide: true, sound: 'none', text: hallHTML(), onOpen: el => paintHallSeals(el),
+      buttons: [{ label: 'Close' }, { label: 'Reset…', act: () => dialog('Reset the Hall of Fame?', '<p>This erases every medal, seal and record saved in this browser.</p>', [{ label: 'Erase it', act: () => { try { localStorage.removeItem('aoc2-hall'); } catch (e) {} hallDialog(); } }, { label: 'Keep it' }]) }] }]);
   }
 
   const myCampuses = () => game.state.campuses.filter(c => c.civ === game.state.player);
@@ -429,7 +455,7 @@ async function start() {
     const report = text.length ? [{ title: `${game.state.year}: campus report`, text: '<ul>' + text.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>' }] : [];
     const found = techs.map(t => ({ title: 'Your Provost reports a breakthrough', text: `<p>Your faculty have mastered <b>${esc(t.name)}</b>.</p><p>${esc(t.text)}</p>` }));
     const after = () => { if (!game.state.civs[game.state.player].research && game.availableTechs(game.state.player).length) researchDialog(() => nextUnit()); else nextUnit(); };
-    const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e.ranking ? rankingEvent(e) : e).filter(Boolean);
+    const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e.ranking ? rankingEvent(e) : e.victory ? victoryEvent(e) : e).filter(Boolean);
     const all = [...found, ...evs, ...report];
     if (game.state.over) { showEvents(all, () => endScreen()); if (!all.length) endScreen(); return; }
     if (all.length) showEvents(all, after); else after();
@@ -458,12 +484,21 @@ async function start() {
     const rows = game.fiscalReport();
     return `<table><tr><th>System</th><th>Campuses</th><th>Students</th><th>Prestige</th><th>Endowment</th><th>Score</th></tr>${rows.map(r => `<tr${r.id === game.state.player ? ' class="me"' : ''}><td>${esc(r.name)}</td><td>${r.campuses}</td><td>${r.enrollment.toLocaleString()}</td><td>${r.prestige}</td><td>$${r.treasury.toFixed(1)}M</td><td><b>${r.score}</b></td></tr>`).join('')}</table>`;
   }
+  function victoryEvent(e) {
+    recordVictory(game.state, e.victory);
+    return { title: e.title, wide: true, sound: 'takeover', text: diplomaHTML({ state: game.state, report: game.fiscalReport(), kind: 'victory', victory: e.victory }) + `<div class="dip-note">${e.text}</div><p class="small muted">Play continues to ${END_YEAR}. Screenshot this certificate to share it.</p>`,
+      onOpen: el => paintDiplomaSeals(el), buttons: [{ label: 'Keep playing' }, { label: 'Hall of Fame', act: () => hallDialog() }] };
+  }
   function endScreen() {
     audio.playMusic('end');
     const o = game.state.over; if (!o) return;
-    const rows = game.fiscalReport(), rank = rows.findIndex(r => r.id === game.state.player) + 1;
-    const text = o.report ? `<p>It's ${game.state.year}. The board has seen the numbers. You finish <b>#${rank} of ${rows.length}</b>${game.state.won.length ? `, with ${game.state.won.length} victor${game.state.won.length > 1 ? 'ies' : 'y'} along the way` : ''}.</p>${reportTable()}<p class="small muted">Score = students ÷ 250 + Prestige + 2 × endowment ($M) + 5 per campus.</p>` : o.text + reportTable();
-    showEvents([{ title: o.title, text, wide: true, buttons: [{ label: 'New game', act: () => newGameDialog(true) }, { label: 'Keep looking at the map' }] }]);
+    const st = game.state, report = game.fiscalReport(), alive = st.campuses.some(c => c.civ === st.player);
+    recordGameEnd(st, report); save();
+    showEvents([{ title: alive ? (st.won.length ? 'Commencement' : 'Accredited through ' + st.year) : 'Your system has closed', wide: true, sound: alive ? 'takeover' : 'bad',
+      text: diplomaHTML({ state: st, report, kind: alive ? 'end' : 'closed' }) + `<details class="dip-details"><summary>Final standings</summary>${reportTable()}</details><p class="small muted">Screenshot this to share it. Your result is saved in the Hall of Fame.</p>`,
+      onOpen: el => paintDiplomaSeals(el),
+      buttons: [{ label: 'Hall of Fame', act: () => hallDialog() }, { label: 'New game', act: () => newGameDialog(true) }, { label: 'Title screen', act: () => openTitle() }, { label: 'Keep looking at the map' }] }]);
+
   }
 
   // ----- rankings -----
@@ -713,6 +748,7 @@ async function start() {
   window.addEventListener('keydown', e => {
     if (e.target.closest('input, textarea, select')) return;
     if (ui.busy) { e.preventDefault(); return; } // an attack animation is playing
+    if (ui.title && !ui.queue.length) return; // the title screen handles its own keys
     if (ui.queue.length) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); layer.querySelector('.dbtns [data-i]')?.click(); } return; }
     if (cs) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); closeCampus(); } return; }
     if (e.key === 'Enter' && ui.campus && ui.campus.civ === game.state.player && !ui.active) { e.preventDefault(); openCampus(ui.campus); return; }
@@ -768,6 +804,8 @@ async function start() {
     center: () => R.centerOn(...(ui.active ? ui.active.hex : myCampuses()[0].hex)),
     grid: () => { R.view.grid = !R.view.grid; R.draw(); },
     hints: () => cycleHints(),
+    title: () => { save(); openTitle(); },
+    hall: () => hallDialog(),
     sfx: () => { audio.setSfx(!prefs.sfx); soundButtons(); setStatus(`Sound effects ${prefs.sfx ? 'on' : 'off'}.`); },
     music: () => { audio.setMusic(!prefs.music); setTimeout(soundButtons, 300); setStatus(prefs.music ? `Music on${audio.nowPlaying() ? ': ' + audio.nowPlaying() : ''}. Public-domain tunes; see Game → About and credits.` : 'Music off.'); },
     battlereports: () => { prefs.battleReports = !prefs.battleReports; savePrefs(); setStatus(`Battle reports ${prefs.battleReports ? 'on: a report pauses the game after every fight' : 'off: results show in the status bar only'}.`); },
@@ -837,7 +875,8 @@ async function start() {
   window.addEventListener('resize', () => R.resize());
 
   window.AOC2 = { get game() { return game; }, get ui() { return ui; }, order, moveActive, endTurn };
-  if (saved) boot(saved); else boot(null, {}, true);
+  if (saved) boot(saved, {}, true); else boot(null, {}, true);
+  openTitle();
 }
 
 start().catch(err => {
