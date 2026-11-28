@@ -85,7 +85,7 @@ async function start() {
   function newGameDialog(cancellable, preset = {}) {
     audio.playMusic('title');
     const pick = { civ: 'directional', startYear: preset.startYear || 1946, level: 'adjunct' };
-    const civRows = PLAYABLE.map(id => `<label class="radio level-row civ-row" style="--civ:${CIVS[id].color};--tex:url(${textureTile(id, CIVS[id].color, 10).toDataURL()})"><input type="radio" name="civ" value="${id}" ${id === pick.civ ? 'checked' : ''}> <b>${esc(id === 'uc' ? 'UC System' : CIVS[id].name)}</b><div class="small">${esc(CIVS[id].pitch || '')}</div></label>`).join('');
+    const civRows = SORTED_SYSTEMS().map(id => `<label class="radio level-row civ-row" style="--civ:${CIVS[id].color};--tex:url(${textureTile(id, CIVS[id].color, 10).toDataURL()})"><input type="radio" name="civ" value="${id}" ${id === pick.civ ? 'checked' : ''}> <b>${esc(id === 'uc' ? 'UC System' : CIVS[id].name)}</b><div class="small">${esc(CIVS[id].pitch || '')}</div></label>`).join('');
     const eraRows = START_ERAS.map(([y, n, about]) => `<label class="radio level-row compact" title="${esc(about)}"><input type="radio" name="era" value="${y}" ${y === pick.startYear ? 'checked' : ''}> <b>${y} · ${esc(n)}</b> <span class="small muted">${esc(about.split('. ').pop())}</span></label>`).join('');
     const lvlRows = LEVEL_ORDER.map(id => { const l = LEVELS[id]; return `<label class="radio level-row compact" title="${esc(l.about)}"><input type="radio" name="lvl" value="${id}" ${id === pick.level ? 'checked' : ''}> <b>${esc(l.name)}</b> <span class="small muted">${esc(l.about.split('.')[0])}</span></label>`; }).join('');
     showEvents([{ title: 'New game: Higher Ed: Age of Conquest II', wide: true,
@@ -100,6 +100,9 @@ async function start() {
       buttons: [{ label: 'Start', act: () => startGame(pick) },
         ...(cancellable ? [{ label: 'Cancel' }] : [])] }]);
   }
+  // university systems in alphabetical order by the name players see
+  const sysLabel = id => id === 'uc' ? 'UC System' : CIVS[id].name;
+  const SORTED_SYSTEMS = () => [...PLAYABLE].sort((a, b) => sysLabel(a).localeCompare(sysLabel(b)));
   function startGame(pick) {
     try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
     closeTitle();
@@ -114,7 +117,7 @@ async function start() {
   const QUICK = { startYear: 2020, level: 'adjunct' };
   function quickGameDialog() {
     const pick = { civ: 'directional', ...QUICK };
-    const rows = PLAYABLE.map(id => `<label class="radio level-row civ-row compact" style="--civ:${CIVS[id].color};--tex:url(${textureTile(id, CIVS[id].color, 10).toDataURL()})"><input type="radio" name="qciv" value="${id}" ${id === pick.civ ? 'checked' : ''}> <b>${esc(id === 'uc' ? 'UC System' : CIVS[id].name)}</b> <span class="small muted">${esc((CIVS[id].pitch || '').split('.')[0])}</span></label>`).join('');
+    const rows = SORTED_SYSTEMS().map(id => `<label class="radio level-row civ-row compact" style="--civ:${CIVS[id].color};--tex:url(${textureTile(id, CIVS[id].color, 10).toDataURL()})"><input type="radio" name="qciv" value="${id}" ${id === pick.civ ? 'checked' : ''}> <b>${esc(id === 'uc' ? 'UC System' : CIVS[id].name)}</b> <span class="small muted">${esc((CIVS[id].pitch || '').split('.')[0])}</span></label>`).join('');
     showEvents([{ title: 'Quick Game', wide: true,
       text: `<p>Start in <b>2020</b>, the COVID Era, at the <b>${esc(LEVELS[QUICK.level].name)}</b> level. About <b>10 turns</b> to 2040: one class period. History has already played out, so you take over a grown system.</p><p>Pick your university system:</p><div class="level-list">${rows}</div>`,
       onOpen: el => el.querySelectorAll('input[name="qciv"]').forEach(r => r.addEventListener('change', () => { pick.civ = r.value; })),
