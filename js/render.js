@@ -8,7 +8,7 @@ const BASE = {
   Nwoods: '#5f7f4c', Nscrub: '#8a9a64', Ndesert: '#d6c28f', Nswamp: '#6f8f66', Nmount: '#8d8a7c'
 };
 const FOG_STALE = 'rgba(0,0,0,0.5)';
-const UNIT_SPRITE = { committee: 'committee', recruiter: 'recruiter', groundskeepers: 'groundskeepers', adjuncts: 'adjuncts', vocational: 'vocational', canadian: 'canadian' };
+const UNIT_SPRITE = { committee: 'committee', recruiter: 'recruiter', groundskeepers: 'groundskeepers', adjuncts: 'adjuncts', vocational: 'vocational', canadian: 'canadian', faculty: 'faculty', mtf: 'mtf', pe: 'pe' };
 
 export function tileColor(world, c, r) {
   const d = world.devAt(c, r), p = world.phys(c, r);

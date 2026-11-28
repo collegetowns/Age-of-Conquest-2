@@ -71,7 +71,7 @@ async function start() {
       const found = u.type === 'committee' ? game.canFound(u) : null;
       box.innerHTML = `
         <div class="unit-row"><canvas id="sel-sprite" width="32" height="32"></canvas><div>
-          <div><b>Moves left:</b> ${moves} of ${t.moves}</div>
+          <div><b>Moves left:</b> ${moves} of ${t.moves} · <b>Attack</b> ${t.attack} · <b>Defense</b> ${t.defense}</div>
           <div class="muted">${u.task === 'road' ? `Building a Feeder Road (${u.taskLeft} turns left)` : u.path ? 'Moving to a destination' : u.sentry ? 'On sentry' : esc(t.about)}</div>
         </div></div>
         <div class="orders">
@@ -84,7 +84,8 @@ async function start() {
         </div>
         ${found && !found.ok ? `<div class="muted small">${esc(found.why)}</div>` : ''}
         ${u.type === 'recruiter' ? `<div class="muted small">${game.adjacentRivals(u).length ? `Next to ${esc(game.adjacentRivals(u)[0].name)}: poaching takes about ${game.poachAmount(u, game.adjacentRivals(u)[0])} of its students' growth.` : 'Move next to a rival campus to poach its students.'}</div>` : ''}
-        ${u.type === 'adjuncts' ? '<div class="muted small">Adjuncts stationed on a campus make it harder to poach (up to two count).</div>' : ''}
+        ${(() => { const near = world.neighbors(...u.hex).filter(h => { const c = game.campusAt(...h); return (c && c.civ !== u.civ) || game.enemyUnitsAt(u.civ, ...h).length; }); if (!t.attack || !near.length) return ''; const h = near[0], c = game.campusAt(...h); return `<div class="small"><b>Attack:</b> move into ${c && c.civ !== u.civ ? esc(c.name) : 'the enemy unit'} · odds ${Math.round(game.attackOdds(u, h) * 100)}%${c && c.civ !== u.civ && !game.enemyUnitsAt(u.civ, ...h).length ? ' · undefended: you take it over' : ''}</div>`; })()}
+        ${['adjuncts', 'faculty'].includes(u.type) ? '<div class="muted small">Keep defenders on your campuses (Sentry). Undefended campuses can be taken over.</div>' : ''}
         <div class="muted small">Click a hex or use the arrow keys to move. Shift + arrows scrolls the map.</div>`;
       const sc = $('sel-sprite').getContext('2d'); sc.imageSmoothingEnabled = false;
       sc.fillStyle = '#ece7d6'; sc.fillRect(0, 0, 32, 32); sc.drawImage(sprites.get(t.sprite, CIVS[u.civ].color), 0, 0, 32, 32);
@@ -138,7 +139,7 @@ async function start() {
     const ivy = map.ivyPlus.find(([, u, v]) => { const h = world.hexOf(u, v); return h && h[0] === c && h[1] === r; });
     const roadTxt = game.hasRoad(c, r) && !cp ? (game.interstateSet.has(c + ',' + r) && game.state.year >= 1956 ? ' · Interstate' : ' · Feeder Road') : '';
     box.innerHTML = `
-      ${cp ? `<b>${esc(cp.name)}</b> <span class="muted">(${esc(CIVS[cp.civ].name)}, size ${cp.size})</span><br>` : ''}
+      ${cp ? `<b>${esc(cp.name)}</b> <span class="muted">(${esc(CIVS[cp.civ].name)}, size ${cp.size})</span><br>${cp.civ !== game.state.player && fog[r][c] === 2 ? `<span class="small">${game.enemyUnitsAt(game.state.player, c, r).length ? `Defended by ${game.enemyUnitsAt(game.state.player, c, r).length} unit(s)` : '<b>Undefended</b>'}</span><br>` : ''}` : ''}
       ${ivy ? `<b>${esc(ivy[0])}</b> <span class="muted">(Ivy Plus)</span><br>` : ''}
       ${game.hutAt(c, r) >= 0 ? '<b>Independent College</b> <span class="muted">(move a unit here)</span><br>' : ''}
       <b>${info.name}</b>${feature && d !== 'W' ? ` · ${feature}` : ''}${roadTxt}
@@ -174,10 +175,25 @@ async function start() {
   }
 
   function moveActive(target) {
+    target = [...target];
     const u = ui.active; if (!u) return;
     if (u.task) { setStatus('These Groundskeepers are busy building a road.'); return; }
-    const rival = game.campusAt(...target);
-    if (rival && rival.civ !== u.civ) { setStatus(`${rival.name} belongs to ${CIVS[rival.civ].name}. Taking over rival campuses (mergers, teach-outs, closures) arrives in Part 4.`); return; }
+    const rival = game.campusAt(...target), foes = game.enemyUnitsAt(u.civ, ...target);
+    if ((rival && rival.civ !== u.civ) || foes.length) {
+      if (world.distHex(u.hex, target) <= 1.05) {
+        const chk = game.canAttack(u, target);
+        if (!chk.ok) { setStatus(chk.why); return; }
+        const res = game.attack(u, target);
+        refreshStatus(); save(); R.draw();
+        ui.active = null;
+        showEvents([{ title: res.title, text: `<p>${esc(res.text)}</p>` }], () => afterAction());
+        return;
+      }
+      // not adjacent yet: walk to the nearest open hex beside the target
+      const spot = world.neighbors(...target).filter(h => game.passable(u, ...h)).sort((a, b) => world.distHex(a, u.hex) - world.distHex(b, u.hex))[0];
+      if (!spot) { setStatus('No open hex next to that target.'); return; }
+      target = spot;
+    }
     const path = game.findPath(u, target);
     if (!path) { setStatus("Can't get there. Units can't cross water, and rival campuses block the way."); return; }
     u.path = path; u.sentry = false;
@@ -455,7 +471,7 @@ async function start() {
       <tr><th>Turn</th><td><kbd>Enter</kbd> ends the turn (two years pass).</td></tr>
       <tr><th>Map</th><td>Drag or arrow keys to scroll, wheel or <kbd>+</kbd>/<kbd>−</kbd> to zoom, <kbd>C</kbd> to center.</td></tr>
       <tr><th>Campuses</th><td>Each works its center plus one Recruitment Area tile per size. Every size uses 2 Students a turn; the rest grows it. Grants build. Double-click a campus (or select it and press Enter) for the campus screen.</td></tr>
-      <tr><th>Conquest</th><td>Move an Admissions Recruiter next to a rival campus and press <kbd>P</kbd> to poach its students. Drain it to size 1 and it becomes Distressed; then choose a Merger, a Teach-Out, or let it die. Adjuncts stationed on a campus defend it.</td></tr>
+      <tr><th>Conquest</th><td><b>Attack</b> like Civ: move a unit into a rival unit or campus. Odds are Attack ÷ (Attack + Defense); defenders on a campus get +50%. Beat the last defender, or walk into an undefended campus, and you take it over. Merger Task Forces (1982) and Private Equity Firms (2000) are the strong attackers; Tenured Faculty defend best. <b>Or poach</b>: move an Admissions Recruiter next to a rival campus and press <kbd>P</kbd>. Drain it to size 1 and it becomes Distressed; then choose a Merger, a Teach-Out, or let it die. Adjuncts stationed on a campus defend it.</td></tr>
       <tr><th>Research</th><td>Advisors → Provost picks what to research. Administration → Budget splits revenue between Tuition, Financial Aid and Research.</td></tr></table>`),
     credits: () => dialog('About and credits', `
       <p><b>Higher Ed: Age of Conquest II</b>, a Civ II–inspired strategy game about American higher education, from <a href="https://www.collegetowns.org" target="_blank" rel="noopener">College Towns</a>.</p>

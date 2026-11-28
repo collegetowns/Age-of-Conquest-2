@@ -33,21 +33,28 @@ export function stageOf(civId, year, techs) {
   return [...st].reverse().find(s => year >= s[0])[1];
 }
 
+// attack / defense work like Civ II: odds = attack ÷ (attack + defense), defenders on a campus get +50%.
 export const UNITS = {
-  committee: { name: 'Founding Committee', cost: 30, moves: 1, vision: 1, sprite: 'committee', costsSize: true,
+  committee: { name: 'Founding Committee', cost: 30, moves: 1, vision: 1, attack: 0, defense: 1, sprite: 'committee', costsSize: true,
     about: 'Founds a new campus. Takes one size from the campus that trains it.' },
-  recruiter: { name: 'Admissions Recruiter', cost: 20, moves: 3, vision: 2, sprite: 'recruiter',
-    about: 'Explores the Uncharted Market. Fast and sees far.' },
-  groundskeepers: { name: 'Groundskeepers', cost: 20, moves: 1, vision: 1, sprite: 'groundskeepers',
+  recruiter: { name: 'Admissions Recruiter', cost: 20, moves: 3, vision: 2, attack: 1, defense: 1, sprite: 'recruiter',
+    about: 'Fast explorer. Can poach students (P) or make light raids.' },
+  groundskeepers: { name: 'Groundskeepers', cost: 20, moves: 1, vision: 1, attack: 0, defense: 1, sprite: 'groundskeepers',
     about: 'Builds Feeder Roads, which triple movement along them.' },
-  adjuncts: { name: 'Adjuncts', cost: 10, moves: 1, vision: 1, sprite: 'adjuncts',
-    about: 'Cheap and everywhere. Their real job arrives with conquest in Part 4.' }
+  adjuncts: { name: 'Adjuncts', cost: 10, moves: 1, vision: 1, attack: 1, defense: 2, sprite: 'adjuncts',
+    about: 'Cheap and everywhere. Garrison them on campuses to defend against takeovers and poaching.' },
+  faculty: { name: 'Tenured Faculty', cost: 30, moves: 1, vision: 1, attack: 1, defense: 4, sprite: 'faculty',
+    about: 'A strong defender. Nearly impossible to remove, and you can never fire them.' },
+  mtf: { name: 'Merger Task Force', cost: 40, moves: 1, vision: 1, attack: 4, defense: 2, year: 1982, sprite: 'mtf',
+    about: 'Loan Era attack unit. Move it into a rival campus to fight its defenders and take it over.' },
+  pe: { name: 'Private Equity Firm', cost: 60, moves: 2, vision: 1, attack: 6, defense: 2, year: 2000, sprite: 'pe',
+    about: 'The strongest attacker. Fast, expensive, and it buys campuses out from under people.' }
 };
 
 export const BARB = { name: 'Barbarians', color: '#5f5e5a' };
 export const BARB_UNITS = {
-  vocational: { name: 'Vocational School', moves: 1, vision: 1, sprite: 'vocational', about: 'Trade schools luring students away from college. They leave after a few turns.' },
-  canadian: { name: 'Canadian Recruiters', moves: 2, vision: 1, sprite: 'canadian', about: 'Cheap tuition from across the border. They leave after a few turns.' }
+  vocational: { name: 'Vocational School', moves: 1, vision: 1, attack: 2, defense: 1, sprite: 'vocational', about: 'Trade schools luring students away from college. They leave after a few turns.' },
+  canadian: { name: 'Canadian Recruiters', moves: 2, vision: 1, attack: 3, defense: 1, sprite: 'canadian', about: 'Cheap tuition from across the border. They leave after a few turns.' }
 };
 export const unitDef = t => UNITS[t] || BARB_UNITS[t];
 export const civColor = id => (CIVS[id] || BARB).color;
@@ -117,6 +124,8 @@ export function createGame(world, opts = {}) {
     addCampus('ff', H(map.places.ffStart), 2);
     addUnit('directional', 'committee', home.hex);
     addUnit('directional', 'recruiter', home.hex);
+    addUnit('directional', 'adjuncts', home.hex);
+    state.campuses.filter(c => c.civ !== 'directional').forEach(c => addUnit(c.civ, c.civ === 'ivy' ? 'faculty' : 'adjuncts', c.hex));
     const toLand = h => {
       if (!world.isWater(...h)) return h;
       let best = null, bd = Infinity;
@@ -226,7 +235,7 @@ export function createGame(world, opts = {}) {
   const costOf = (civ, base) => Math.round(base * (knows(civ, 'genai') ? 0.85 : 1));
   function buildOptions(cp) {
     const civ = cp.civ, out = [];
-    Object.entries(UNITS).forEach(([id, u]) => out.push({ key: 'u:' + id, kind: 'unit', name: u.name, cost: u.cost, about: u.about }));
+    Object.entries(UNITS).forEach(([id, u]) => { if (u.year && state.year < u.year) return; out.push({ key: 'u:' + id, kind: 'unit', name: u.name, cost: u.cost, about: `Attack ${u.attack} · Defense ${u.defense} · Moves ${u.moves}. ${u.about}` }); });
     Object.entries(BUILDINGS).forEach(([id, b]) => {
       if (cp.buildings.includes(id)) return;
       if (b.tech && !knows(civ, b.tech)) return;
@@ -476,6 +485,71 @@ export function createGame(world, opts = {}) {
   }
   function civAlive(id) { return state.campuses.some(c => c.civ === id); }
 
+  // ----- combat (Civ II style) -----
+  const enemyUnitsAt = (civ, c, r) => state.units.filter(u => u.civ !== civ && u.hex[0] === c && u.hex[1] === r);
+  function defenseOf(d) {
+    const def = unitDef(d.type), cp = campusAt(...d.hex);
+    let v = def.defense;
+    if (cp && cp.civ === d.civ) v *= 1.5;
+    if (d.sentry) v *= 1.25;
+    if (world.phys(...d.hex) === 'h' || world.phys(...d.hex) === 'm') v *= 1.25;
+    return v;
+  }
+  function canAttack(u, target) {
+    const def = unitDef(u.type);
+    if (!def.attack) return { ok: false, why: `${def.name} can't attack.` };
+    if (u.moves <= 0) return { ok: false, why: 'No moves left this turn.' };
+    if (world.distHex(u.hex, target) > 1.05) return { ok: false, why: 'Move next to the target first.' };
+    const cp = campusAt(...target), foes = enemyUnitsAt(u.civ, ...target);
+    if (!foes.length && !(cp && cp.civ !== u.civ)) return { ok: false, why: 'Nothing to attack there.' };
+    return { ok: true };
+  }
+  // Odds the attacker wins, for the UI.
+  function attackOdds(u, target) {
+    const foes = enemyUnitsAt(u.civ, ...target);
+    if (!foes.length) return 1;
+    const best = foes.slice().sort((a, b) => defenseOf(b) - defenseOf(a))[0];
+    const a = unitDef(u.type).attack, d = defenseOf(best);
+    return a / (a + d);
+  }
+  function attack(u, target, rand = Math.random) {
+    const chk = canAttack(u, target); if (!chk.ok) return chk;
+    const cp = campusAt(...target), foes = enemyUnitsAt(u.civ, ...target);
+    const att = unitDef(u.type), who = u.civ === 'barb' ? 'Barbarians' : CIVS[u.civ].name;
+    u.moves = 0; u.path = null;
+    if (foes.length) {
+      const best = foes.slice().sort((a, b) => defenseOf(b) - defenseOf(a))[0];
+      const p = att.attack / (att.attack + defenseOf(best));
+      const won = rand() < p;
+      const loser = won ? best : u;
+      state.units = state.units.filter(x => x !== loser);
+      const bName = unitDef(best.type).name, bWho = best.civ === 'barb' ? 'Barbarians' : CIVS[best.civ].name;
+      const text = won
+        ? `Your odds were ${Math.round(p * 100)}%. ${who}'s ${att.name} defeats ${bWho}'s ${bName}${cp ? ` at ${cp.name}` : ''}.${foes.length > 1 ? ` ${foes.length - 1} defender${foes.length > 2 ? 's' : ''} still hold${foes.length > 2 ? '' : 's'} the hex.` : cp ? ` ${cp.name} is now undefended.` : ''}`
+        : `Your odds were ${Math.round(p * 100)}%. ${bWho}'s ${bName} holds${cp ? ` ${cp.name}` : ''}. ${who}'s ${att.name} is lost.`;
+      updateFog();
+      return { ok: true, won, text, title: won ? 'Victory' : 'Defeat' };
+    }
+    // an undefended rival campus: hostile takeover
+    if (u.civ === 'barb') { cp.size = Math.max(1, cp.size - 1); return { ok: true, won: true, title: 'Raided', text: `${att.name} raids ${cp.name}: it loses 1 size.` }; }
+    return { ok: true, won: true, ...capture(cp, u) };
+  }
+  function capture(cp, u) {
+    const civId = u.civ, loserId = cp.civ, loser = state.civs[loserId], winner = state.civs[civId];
+    const loserSize = state.campuses.filter(c => c.civ === loserId).reduce((a, c) => a + c.size, 0) || 1;
+    const plunder = +Math.min(loser.treasury, loser.treasury * cp.size / loserSize).toFixed(2);
+    loser.treasury = +(loser.treasury - plunder).toFixed(2); winner.treasury = +(winner.treasury + plunder).toFixed(2);
+    const oldName = cp.name;
+    const shrank = cp.size > 1; if (shrank) cp.size -= 1;
+    const lost = cp.buildings.filter(b => !b.startsWith('w:'));
+    let destroyed = null;
+    if (lost.length) { destroyed = lost[Math.floor((cp.id * 7 + state.turn) % lost.length)]; cp.buildings = cp.buildings.filter(b => b !== destroyed); }
+    cp.civ = civId; cp.distress = 0; cp.drained = {}; cp.growth = 0; cp.integrate = 3; cp.store = 0; cp.build = 'u:adjuncts';
+    if (cp.base && (civId === 'directional' || civId === 'cc')) cp.name = fullName(cp);
+    u.hex = [...cp.hex]; updateFog();
+    return { title: 'Hostile takeover', text: `${CIVS[civId].name} takes over ${oldName}${cp.name !== oldName ? ` (now ${cp.name})` : ''} from ${CIVS[loserId].name}. ${shrank ? 'It loses 1 size in the turmoil' : 'Its few remaining students stay on'}${destroyed ? ` and its ${BUILDINGS[destroyed].name} is shut down` : ''}. Plunder: $${plunder.toFixed(2)}M.` };
+  }
+
   // ----- barbarians: vocational schools and Canadian recruiters -----
   function barbarians(notes) {
     state.units.filter(u => u.civ === 'barb').forEach(u => {
@@ -486,7 +560,10 @@ export function createGame(world, opts = {}) {
         const spot = world.neighbors(...target.hex).filter(h => passable(u, ...h)).sort((a, b) => world.distHex(a, u.hex) - world.distHex(b, u.hex))[0];
         if (spot) { u.path = findPath(u, spot); advance(u); }
       }
-      if (world.distHex(target.hex, u.hex) <= 1.05 && u.moves > 0) poach(u, target, notes);
+      if (world.distHex(target.hex, u.hex) <= 1.05 && u.moves > 0) {
+        const res = attack(u, target.hex);
+        if (res.ok && target.civ === state.player && notes) notes.push(`${unitDef(u.type).name}: ${res.text}`);
+      }
     });
     const gone = state.units.filter(u => u.civ === 'barb' && u.ttl <= 0);
     if (gone.length) state.units = state.units.filter(u => !gone.includes(u));
@@ -549,7 +626,7 @@ export function createGame(world, opts = {}) {
       if (ut.costsSize && cp.size <= 1) { if (mine && !cp._sizeNote) { cp._sizeNote = true; notes.push(`${cp.name} needs size 2 to send out a Founding Committee.`); } return; }
       cp.store -= info.cost; cp._sizeNote = false;
       if (ut.costsSize) cp.size--;
-      if (!state.civs[cp.civ].ai || state.units.filter(u => u.civ === cp.civ).length < 2) addUnit(cp.civ, id, cp.hex);
+      if (!state.civs[cp.civ].ai || state.units.filter(u => u.civ === cp.civ).length < state.campuses.filter(c => c.civ === cp.civ).length * 2 + 3) addUnit(cp.civ, id, cp.hex);
       if (mine) notes.push(`${cp.name} trains ${ut.name}.`);
     } else {
       cp.store -= info.cost;
@@ -676,7 +753,7 @@ export function createGame(world, opts = {}) {
 
   updateFog();
   const api = {
-    state, world, siteOk, ring: ringHexes, adjacentRivals, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
+    state, world, siteOk, ring: ringHexes, adjacentRivals, attack, canAttack, attackOdds, enemyUnitsAt, defenseOf, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
     campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, findPath, advance, passable, canFound, found, startRoad,
     endTurn, startTurnUnits, updateFog, moveCost, buildOptions, buildInfo, buyPrice, sellBuilding, availableTechs, setResearch, knows, ownsWonder
   };

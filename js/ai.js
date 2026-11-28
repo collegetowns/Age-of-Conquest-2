@@ -1,10 +1,12 @@
 // Rival civ AI: research, what each campus builds, where Founding Committees go, and recruiter raids.
 // Personalities: Ivy League stays small and builds Prestige; Community Colleges go wide; Football Factory goes for Donations.
 
+const DEFENDERS = ['adjuncts', 'faculty'];
+const ATTACKERS = ['mtf', 'pe', 'recruiter', 'adjuncts'];
 const PERSONALITY = {
-  ivy: { maxCampuses: 4, foundAt: 4, recruiters: 1, priority: ['library', 'alumnihall', 'science', 'bursar', 'recruitoffice', 'culture', 'brandoffice', 'w:gothicquad', 'w:starchitect', 'investment', 'w:bigendowment', 'intlcenter', 'parking'], research: ['greatbooks', 'alumni', 'fedresearch', 'endowment', 'branding', 'testoptional'] },
-  cc: { maxCampuses: 9, foundAt: 2, recruiters: 1, priority: ['bursar', 'quonset', 'finaid', 'recruitoffice', 'tower', 'library', 'online', 'w:commonapp', 'parking', 'zoom'], research: ['gibill', 'bridges', 'openadmissions', 'coeducation', 'opm', 'adultlearners'] },
-  ff: { maxCampuses: 5, foundAt: 3, recruiters: 2, priority: ['bursar', 'stadium', 'alumnihall', 'recruitoffice', 'quonset', 'recwall', 'w:lazyriver', 'parking', 'library', 'brandoffice'], research: ['alumni', 'gibill', 'tvcontracts', 'enrollmgmt', 'branding'] }
+  ivy: { aggression: 0.5, attackUnit: 'pe', maxCampuses: 4, foundAt: 4, recruiters: 1, priority: ['library', 'alumnihall', 'science', 'bursar', 'recruitoffice', 'culture', 'brandoffice', 'w:gothicquad', 'w:starchitect', 'investment', 'w:bigendowment', 'intlcenter', 'parking'], research: ['greatbooks', 'alumni', 'fedresearch', 'endowment', 'branding', 'testoptional'] },
+  cc: { aggression: 0.6, attackUnit: 'mtf', maxCampuses: 9, foundAt: 2, recruiters: 1, priority: ['bursar', 'quonset', 'finaid', 'recruitoffice', 'tower', 'library', 'online', 'w:commonapp', 'parking', 'zoom'], research: ['gibill', 'bridges', 'openadmissions', 'coeducation', 'opm', 'adultlearners'] },
+  ff: { aggression: 1, attackUnit: 'mtf', maxCampuses: 5, foundAt: 3, recruiters: 2, priority: ['bursar', 'stadium', 'alumnihall', 'recruitoffice', 'quonset', 'recwall', 'w:lazyriver', 'parking', 'library', 'brandoffice'], research: ['alumni', 'gibill', 'tvcontracts', 'enrollmgmt', 'branding'] }
 };
 
 export function runAI(api, civId, notes) {
@@ -27,11 +29,18 @@ export function runAI(api, civId, notes) {
   const committees = units.filter(u => u.type === 'committee').length;
   const recruiters = units.filter(u => u.type === 'recruiter').length;
   const eraCap = Math.min(pers.maxCampuses, 2 + Math.floor((state.year - 1946) / 8));
+  const garrison = cp => state.units.filter(u => u.civ === civId && DEFENDERS.includes(u.type) && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1]).length;
+  const attackers = units.filter(u => ['mtf', 'pe'].includes(u.type) || (u.type === 'recruiter' && state.year >= 1960)).length;
   mine.forEach(cp => {
     const [kind] = cp.build.split(':');
-    if (kind !== 'u' && cp.store > 0) return; // keep building what was started
     const opts = api.buildOptions(cp);
+    // an undefended campus always trains a defender first
+    if (!garrison(cp) && !units.some(u => DEFENDERS.includes(u.type) && u._goal === cp.id)) { cp.build = civId === 'ivy' && opts.some(o => o.key === 'u:faculty') ? 'u:faculty' : 'u:adjuncts'; return; }
+    if (kind !== 'u' && cp.store > 0) return; // keep building what was started
     let choice = null;
+    const atk = opts.find(o => o.key === 'u:' + pers.attackUnit) || opts.find(o => o.key === 'u:mtf') || opts.find(o => o.key === 'u:recruiter');
+    const wantAttackers = Math.ceil(mine.length * pers.aggression * (state.year >= 1982 ? 1 : 0.5));
+    if (atk && state.year >= 1960 && attackers < wantAttackers && cp.size >= 4 && !mine.some(c => c !== cp && c.build === atk.key)) choice = atk.key;
     if (mine.length + committees < eraCap && cp.size >= pers.foundAt && !mine.some(c => c !== cp && c.build === 'u:committee')) choice = 'u:committee';
     if (!choice && cp.size >= 6 && !cp.buildings.includes('recruitoffice')) choice = opts.find(o => o.key === 'b:bursar' || o.key === 'b:recruitoffice')?.key;
     if (!choice) for (const p of pers.priority) { const key = p.startsWith('w:') ? p : 'b:' + p; if (opts.some(o => o.key === key)) { choice = key; break; } }
@@ -59,18 +68,16 @@ export function runAI(api, civId, notes) {
       u.path = api.findPath(u, u.target);
       api.advance(u);
       if (u.hex[0] === u.target[0] && u.hex[1] === u.target[1]) api.found(u);
-    } else if (u.type === 'recruiter') {
-      const rivals = state.campuses.filter(c => c.civ !== civId).sort((a, b) => world.distHex(a.hex, u.hex) - world.distHex(b.hex, u.hex));
-      const target = rivals.find(c => world.distHex(c.hex, u.hex) < 14);
-      if (!target) return;
-      const adj = api.adjacentRivals(u);
-      if (adj.length) { api.poach(u, adj[0], notes); return; }
-      const spot = world.neighbors(...target.hex).filter(h => api.passable(u, ...h)).sort((a, b) => world.distHex(a, u.hex) - world.distHex(b, u.hex))[0];
-      if (spot) { u.path = api.findPath(u, spot); api.advance(u); const a2 = api.adjacentRivals(u); if (a2.length && u.moves > 0) api.poach(u, a2[0], notes); }
-    } else if (u.type === 'adjuncts') {
-      // adjuncts stay home to defend against poaching
-      const home = mine.sort((a, b) => world.distHex(a.hex, u.hex) - world.distHex(b.hex, u.hex))[0];
-      if (home && (home.hex[0] !== u.hex[0] || home.hex[1] !== u.hex[1])) { u.path = api.findPath(u, home.hex); api.advance(u); }
+    } else if (DEFENDERS.includes(u.type) && !u._raider) {
+      // defenders garrison the nearest campus that needs one
+      const here = mine.find(c => c.hex[0] === u.hex[0] && c.hex[1] === u.hex[1]);
+      if (here && garrison(here) <= 1) { u.sentry = true; u._goal = here.id; return; }
+      const need = mine.filter(c => garrison(c) === 0).sort((a, b) => world.distHex(a.hex, u.hex) - world.distHex(b.hex, u.hex))[0];
+      const goal = need || mine.slice().sort((a, b) => world.distHex(a.hex, u.hex) - world.distHex(b.hex, u.hex))[0];
+      if (goal) { u._goal = goal.id; if (goal.hex[0] !== u.hex[0] || goal.hex[1] !== u.hex[1]) { u.path = api.findPath(u, goal.hex); api.advance(u); } else u.sentry = true; }
+      if (here && garrison(here) > 1 && state.year >= 1960) u._raider = true;
+    } else if (ATTACKERS.includes(u.type)) {
+      attackOrMove(api, civId, u, pers, notes);
     }
   });
 }
@@ -89,4 +96,39 @@ function bestSite(api, civId, from) {
     if (score > bs) { bs = score; best = [c, r]; }
   }
   return best;
+}
+
+// Attack an adjacent target if the odds are good, otherwise head for the weakest rival campus nearby.
+function attackOrMove(api, civId, u, pers, notes) {
+  const { state, world } = api;
+  if (state.year < 1960) {
+    if (u.type === 'recruiter') { const adj = api.adjacentRivals(u); if (adj.length) { api.poach(u, adj[0], notes); return; } }
+  }
+  const tryAdjacent = () => {
+    for (const h of world.neighbors(...u.hex)) {
+      const cp = api.campusAt(...h), foes = api.enemyUnitsAt(civId, ...h);
+      if (!foes.length && !(cp && cp.civ !== civId)) continue;
+      if (foes.length && foes.every(f => f.civ === 'barb') && !cp) { if (api.attackOdds(u, h) > 0.4) { api.attack(u, h); return true; } continue; }
+      if (state.year < 1960) continue;
+      const odds = api.attackOdds(u, h);
+      if (odds >= 0.6 - pers.aggression * 0.15) {
+        const wasPlayer = cp && cp.civ === state.player;
+        const res = api.attack(u, h);
+        if (res.ok && wasPlayer) notes.push(`${res.title}: ${res.text.replace(/<[^>]+>/g, '')}`);
+        else if (res.ok && foes.some(f => f.civ === state.player)) notes.push(res.text.replace(/<[^>]+>/g, ''));
+        return true;
+      }
+    }
+    return false;
+  };
+  if (u.moves > 0 && tryAdjacent()) return;
+  if (u.type === 'recruiter') { const adj = api.adjacentRivals(u); if (adj.length && u.moves > 0) { api.poach(u, adj[0], notes); return; } }
+  // pick a target: rival campuses within reach, weakest defense first
+  const targets = state.campuses.filter(c => c.civ !== civId && world.distHex(c.hex, u.hex) < 14)
+    .map(c => ({ c, def: api.enemyUnitsAt(civId, ...c.hex).reduce((a, d) => a + api.defenseOf(d), 0) }))
+    .sort((a, b) => (a.def * 3 + world.distHex(a.c.hex, u.hex)) - (b.def * 3 + world.distHex(b.c.hex, u.hex)));
+  const t = targets[0];
+  if (!t) return;
+  const spot = world.neighbors(...t.c.hex).filter(h => api.passable(u, ...h)).sort((a, b) => world.distHex(a, u.hex) - world.distHex(b, u.hex))[0];
+  if (spot) { u.path = api.findPath(u, spot); api.advance(u); if (u.moves > 0) tryAdjacent(); }
 }
