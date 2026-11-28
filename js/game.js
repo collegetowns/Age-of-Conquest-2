@@ -774,7 +774,8 @@ export function createGame(world, opts = {}) {
   function capture(cp, u) {
     const civId = u.civ, loserId = cp.civ, loser = state.civs[loserId], winner = state.civs[civId];
     const loserSize = state.campuses.filter(c => c.civ === loserId).reduce((a, c) => a + c.size, 0) || 1;
-    const plunder = +Math.min(loser.treasury, loser.treasury * cp.size / loserSize).toFixed(2);
+    const plunder = +Math.min(  // the endowment transfer: the campus's share of the loser's endowment
+      loser.treasury, loser.treasury * cp.size / loserSize).toFixed(2);
     loser.treasury = +(loser.treasury - plunder).toFixed(2); winner.treasury = +(winner.treasury + plunder).toFixed(2);
     const oldName = cp.name;
     const shrank = cp.size > 1; if (shrank) cp.size -= 1;
@@ -785,7 +786,7 @@ export function createGame(world, opts = {}) {
     rehome(cp, civId);
     const prize = loserId === 'ivyplus' ? 6 : 0; winner.prestige += prize;
     u.hex = [...cp.hex]; updateFog();
-    return { title: 'Hostile takeover', text: `${CIVS[civId].name} takes over ${oldName}${cp.name !== oldName ? ` (now ${cp.name})` : ''} from ${CIVS[loserId].name}. ${shrank ? 'It loses 1 size in the turmoil' : 'Its few remaining students stay on'}${destroyed ? ` and its ${BUILDINGS[destroyed].name} is shut down` : ''}. Plunder: $${plunder.toFixed(2)}M.${prize ? ` Landing an Ivy Plus campus: +${prize} Prestige.` : ''}` };
+    return { title: 'Hostile takeover', text: `${CIVS[civId].name} takes over ${oldName}${cp.name !== oldName ? ` (now ${cp.name})` : ''} from ${CIVS[loserId].name}. ${shrank ? 'It loses 1 size in the turmoil' : 'Its few remaining students stay on'}${destroyed ? ` and its ${BUILDINGS[destroyed].name} is shut down` : ''}. Endowment transfer: $${plunder.toFixed(2)}M moves from ${CIVS[loserId].name} to you.${prize ? ` Landing an Ivy Plus campus: +${prize} Prestige.` : ''}` };
   }
 
   // ----- barbarians: vocational schools and Canadian recruiters -----
