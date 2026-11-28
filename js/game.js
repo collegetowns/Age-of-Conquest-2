@@ -180,6 +180,15 @@ export const MEDIA_COLLEGES = [
   ['Bob\'s College of Knowledge', 'an old schoolyard joke', 41.4, 25.2]
 ];
 
+// ----- the endowment -----
+// Market return per turn (two years) for a fully invested endowment, by the turn's starting year.
+export const MARKET = [[1946, 0.06], [1972, -0.10], [1974, 0.08], [1986, 0.03], [1988, 0.08], [2000, -0.07], [2004, 0.08], [2008, -0.22], [2010, 0.08], [2020, 0.16], [2022, -0.05], [2024, 0.06]];
+export const marketAt = y => [...MARKET].reverse().find(m => y >= m[0])[1];
+// Private systems pay the federal endowment tax (2018 on); public ones never do.
+export const PRIVATE_SYSTEMS = ['ivy', 'ivyplus', 'catholic'];
+// Game dollars are about 1/100 of real ones; the real per-student thresholds ($500k, $750k, $2M) are scaled down and squeezed so the richest systems land in the top tier as Harvard does.
+export const ENDOW_TAX = { start: 2018, raise: 2026, tiers: [[10000, 0.08], [7500, 0.04], [5000, 0.014]], minStudents2018: 500, minStudents2026: 3000 };
+
 const HUT_NAMES = ['Bellwether College', 'Mount Hollis College', 'Saint Brendan Academy', 'Fenwick College', 'Cedar Crest Seminary', 'Linden Hall College', 'Harrowgate Institute', 'Willowmere College'];
 
 export function createGame(world, opts = {}) {
@@ -192,7 +201,7 @@ export function createGame(world, opts = {}) {
   const newCiv = id => {
     const money = { ivy: 2.0, uc: 0.8, landgrant: 0.6 }, pres = { ivy: 8, catholic: 3, hbcu: 2, landgrant: 2 };
     state.civs[id] = { id, ai: id !== state.player, treasury: money[id] ?? 0.3, prestige: pres[id] ?? 1, named: 0,
-      techs: [], research: null, rp: 0, budget: { tuition: 50, aid: 10, research: 40 },
+      techs: [], research: null, rp: 0, budget: { tuition: 50, aid: 10, research: 40, payout: id === 'ivy' ? 3 : id === 'cc' ? 5 : 4 },
       gov: id === 'ivy' || id === 'ff' ? 'board' : 'founder', interim: 0, rankPolicy: id === 'ff' ? 'fudge' : 'honest', rankBan: 0, rankStreak: 0 };
   };
   // Ivy Plus is created when its first campus appears, so it doesn't count as dead before then.
@@ -249,7 +258,7 @@ export function createGame(world, opts = {}) {
     state.wonders = state.wonders || {}; state.ruins = state.ruins || []; state.flags = state.flags || {}; state.won = state.won || [];
     state.debt = state.debt || 0; state.debtCrisis = state.debtCrisis || 0; state.rankings = state.rankings || { national: [], global: [] };
     Object.values(state.civs).forEach(c => { c.gov = c.gov || 'founder'; c.interim = c.interim || 0; c.rankPolicy = c.rankPolicy || 'honest'; c.rankBan = c.rankBan || 0; c.rankStreak = c.rankStreak || 0; });
-    Object.values(state.civs).forEach(c => { c.techs = c.techs || []; c.rp = c.rp || 0; c.budget = c.budget || { tuition: 50, aid: 10, research: 40 }; if (c.research === undefined) c.research = null; });
+    Object.values(state.civs).forEach(c => { c.techs = c.techs || []; c.rp = c.rp || 0; c.budget = c.budget || { tuition: 50, aid: 10, research: 40 }; if (c.budget.payout === undefined) c.budget.payout = 4; if (c.research === undefined) c.research = null; });
     state.campuses.forEach(cp => { cp.buildings = cp.buildings || []; if (cp.build && !cp.build.includes(':')) cp.build = 'u:' + cp.build; });
   } else {
     const toLand = h => {
@@ -466,7 +475,7 @@ export function createGame(world, opts = {}) {
       const r = y.d + cp.size;
       rev += r; grants += y.g; research += y.research; prestige += y.prestige;
       cp.buildings.forEach(b => { if (!b.startsWith('w:')) upkeep += BUILDINGS[b].upkeep; else { const e = WONDERS[b.slice(2)].effects; prestige += e.prestige || 0; dFlat += e.dFlat || 0; } });
-      if (cp.buildings.includes('investment')) interest = 0.03;
+      if (cp.buildings.includes('investment')) interest = 1;
       return { cp, y, rev: r };
     });
     if (knows(civ, 'greatbooks')) prestige += 1;
@@ -486,11 +495,38 @@ export function createGame(world, opts = {}) {
     let rp = (rev * b.research / 100 * 1.5 + grants * 0.25 + research) * g.research / (isAI(civ) ? L().aiCost : 1);
     if (c.interim > 0) { rp = 0; tuition *= 0.5; }
     const govDonations = perCampus.reduce((a, p) => a + p.y.d * 0.1 * (g.donations - 1), 0);
-    const income = tuition + dFlat + govDonations + c.treasury * interest - upkeep - payroll;
-    return { perCampus, rev, grants, rp, prestige, upkeep, payroll, tuition, income, aidShare: b.aid / 100,
+    // the endowment: market returns (less any endowment tax), and the payout that funds campuses as Grants
+    const end = endowmentOf(civ, !!interest);
+    const income = tuition + dFlat + govDonations + end.returns - end.tax - end.payout - upkeep - payroll;
+    const totalSize = cps.reduce((a, x) => a + x.size, 0) || 1;
+    perCampus.forEach(p => { p.payoutG = Math.round(end.payoutGrants * p.cp.size / totalSize); });
+    return { endowment: end, perCampus, rev, grants, rp, prestige, upkeep, payroll, tuition, income, aidShare: b.aid / 100,
       enrollment: cps.reduce((a, x) => a + x.size * 250, 0), campuses: cps.length, treasury: c.treasury, prestigeTotal: c.prestige };
   }
-  const civSummary = civ => { const e = civEconomy(civ); return { campuses: e.campuses, enrollment: e.enrollment, grants: e.grants, income: e.income, payroll: e.payroll, upkeep: e.upkeep, treasury: e.treasury, prestige: Math.floor(e.prestigeTotal), rp: e.rp, prestigeRate: e.prestige, rev: e.rev }; };
+  // returns on the endowment this turn, the tax on them and the payout (spending rule)
+  function endowmentOf(civ, office) {
+    const c = state.civs[civ], cps = state.campuses.filter(x => x.civ === civ);
+    const market = marketAt(state.year);
+    // before the Endowment Model it sits in bonds and savings: small, steady returns
+    let rate = knows(civ, 'endowment') ? market : 0.025 + market * 0.25;
+    if (knows(civ, 'endowment') && office) rate *= 1.5; // the Investment Office goes into alternatives: bigger swings both ways
+    const returns = c.treasury * rate;
+    const taxRate = endowmentTaxRate(civ, cps);
+    const tax = returns > 0 ? returns * taxRate : 0;
+    const payoutPct = c.budget.payout ?? 4;
+    const payout = c.treasury * payoutPct / 100;
+    return { market, rate, returns, taxRate, tax, payoutPct, payout, payoutGrants: payout * 12 };
+  }
+  function endowmentTaxRate(civ, cps = state.campuses.filter(x => x.civ === civ)) {
+    if (!PRIVATE_SYSTEMS.includes(civ) || state.year < ENDOW_TAX.start) return 0;
+    const students = cps.reduce((a, x) => a + x.size * 250, 0); if (!students) return 0;
+    const perStudent = state.civs[civ].treasury * 1e6 / students;
+    if (state.year < ENDOW_TAX.raise) return students >= ENDOW_TAX.minStudents2018 && perStudent >= 5000 ? 0.014 : 0;
+    if (students < ENDOW_TAX.minStudents2026) return 0;
+    const tier = ENDOW_TAX.tiers.find(([min]) => perStudent >= min);
+    return tier ? tier[1] : 0;
+  }
+  const civSummary = civ => { const e = civEconomy(civ); return { endowment: e.endowment, campuses: e.campuses, enrollment: e.enrollment, grants: e.grants, income: e.income, payroll: e.payroll, upkeep: e.upkeep, treasury: e.treasury, prestige: Math.floor(e.prestigeTotal), rp: e.rp, prestigeRate: e.prestige, rev: e.rev }; };
 
   // ----- research -----
   function availableTechs(civ) {
@@ -933,7 +969,7 @@ export function createGame(world, opts = {}) {
       }
     }
     if (cp.integrate > 0) cp.integrate--;
-    cp.store += y.g;
+    cp.store += y.g + (pc.payoutG || 0);
     const [kind, id] = cp.build.split(':');
     const info = buildInfo(cp);
     if (kind === 'w' && state.wonders[id]) {
@@ -1056,7 +1092,18 @@ export function createGame(world, opts = {}) {
     once('aigov', 1982, () => ({ title: 'Private Equity discovers higher ed', text: '<p>A new governance model is available: <b>Private Equity</b>. Halve your upkeep, charge whatever you like, and watch your Prestige drain. Administration → Governance.</p>' }));
     once('loans', 1982, () => { state.flags.loans = true; return { title: 'Federal Student Loans', text: '<p>Washington guarantees student loans, and tuition can rise without anyone noticing yet. <b>Tuition revenue +30%</b> for everyone, for the rest of the game.</p>' }; });
     once('intl', 2000, () => { state.flags.intl = true; return { title: 'The international student boom', text: '<p>Full-pay students arrive from abroad. Coastal campuses and those with an International Student Center get <b>+1 Students</b>. Canadian Recruiters start working the border.</p>' }; });
-    once('recession', 2008, () => { Object.values(state.civs).forEach(c => { c.treasury = +(c.treasury * 0.85).toFixed(2); }); state.campuses.filter(c => c.civ === 'cc').forEach(c => { c.growth += 10; }); return { title: 'The 2008 Recession', text: '<p>Endowments crash and states cut budgets: every treasury loses <b>15%</b>. Laid-off workers flood Community Colleges.</p>' }; });
+    once('recession', 2008, () => { state.campuses.filter(c => c.civ === 'cc').forEach(c => { c.growth += 10; }); return { title: 'The 2008 Recession', text: '<p>Markets crash and states cut budgets. Invested endowments lose about <b>22%</b> this turn, and those with an Investment Office lose more. Laid-off workers flood Community Colleges.</p>' }; });
+    once('bear7374', 1972, () => ({ title: 'The 1973–74 Bear Market', text: '<p>Oil shocks and inflation send stocks down. Endowments lose money this turn. Yours is mostly in bonds and savings unless you know the Endowment Model, so the hit is small.</p>' }));
+    once('dotcom', 2000, () => ({ title: 'The Dot-Com Crash', text: '<p>Tech stocks collapse. Invested endowments lose money for two turns.</p>' }));
+    once('boom2021', 2020, () => ({ title: 'The Endowment Boom', text: '<p>Markets surge after the pandemic shock and invested endowments post record gains this turn, especially those with an Investment Office in private equity and venture capital.</p>' }));
+    once('endowtax1', ENDOW_TAX.start, () => {
+      const hit = PRIVATE_SYSTEMS.filter(id => state.civs[id] && endowmentTaxRate(id) > 0).map(id => CIVS[id].name);
+      return { title: 'The Endowment Tax', text: `<p>The 2017 tax law creates a <b>1.4% federal excise tax</b> on the investment income of rich private universities. Public systems never pay it.</p><p>${hit.length ? `Paying now: <b>${hit.join(', ')}</b>.` : 'No private system is rich enough to pay yet.'}${PRIVATE_SYSTEMS.includes(state.player) ? ' You are a private system, so watch your endowment per student.' : ' As a public system, you are exempt.'}</p>` };
+    });
+    once('endowtax2', ENDOW_TAX.raise, () => {
+      const hit = PRIVATE_SYSTEMS.filter(id => state.civs[id] && endowmentTaxRate(id) > 0).map(id => `${CIVS[id].name} (${(endowmentTaxRate(id) * 100).toFixed(1)}%)`);
+      return { title: 'The Endowment Tax Goes Up', text: `<p>A 2025 federal law replaces the flat 1.4% with tiers by endowment per student: <b>1.4%, 4% and 8%</b>. Systems with fewer than 3,000 tuition-paying students are now exempt, and public systems still pay nothing.</p><p>${hit.length ? `Paying now: <b>${hit.join(', ')}</b>.` : 'No private system pays at the moment.'}</p>` };
+    });
     once('varsityblues', 2019, () => { state.civs.ivy.prestige = Math.max(0, state.civs.ivy.prestige - 6); return { title: 'Varsity Blues', text: '<p>An admissions bribery scandal breaks. Rich parents faked athletic records to buy their kids in. The <b>Ivy League loses 6 Prestige</b>.</p>' }; });
     once('covid', 2020, () => { let hit = 0; state.campuses.forEach(c => { if (!c.buildings.includes('zoom') && !c.buildings.includes('online') && c.size > 3) { c.size--; hit++; } }); return { title: 'COVID-19', text: `<p>Campuses close overnight. Every campus above size 3 without an Online Division or Zoom Studio <b>loses 1 size</b> (${hit} campuses hit).</p>` }; });
     once('relief', 2022, () => { Object.values(state.civs).forEach(c => { c.treasury += 1; }); return { title: 'Federal Relief Funds', text: '<p>Washington sends emergency money: <b>+$1.0M</b> to everyone.</p>' }; });
@@ -1070,7 +1117,7 @@ export function createGame(world, opts = {}) {
       if (Object.keys(CIVS).every(id => id === P || !civAlive(id))) winOnce('conquest', 'Conquest Victory', '<p>Every rival campus has been absorbed or closed. You are the only higher education left in North America.</p>');
       if (state.year >= 1966 && mineSize > total / 2) winOnce('enrollment', 'Enrollment Victory', '<p>More than half of all students on the continent are now enrolled with you.</p>');
       if (state.civs[P].rankStreak >= 3) winOnce('rankings', 'Rankings Victory', '<p>One of your campuses has been #1 in the American Bulletin & National Report Ranking three issues in a row. Every admissions brochure in America now quotes you.</p>');
-      if (state.civs[P].treasury >= 150) winOnce('endowment', 'Endowment Victory', '<p>Your treasury tops $150M. You are now a hedge fund with a university attached.</p>');
+      if (state.civs[P].treasury >= 250) winOnce('endowment', 'Endowment Victory', '<p>Your endowment tops $250M. You are now a hedge fund with a university attached.</p>');
       if (state.year >= END_YEAR) state.over = { title: 'The Fiscal Year Report', text: '' , report: true };
     }
     return { notes, events };

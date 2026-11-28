@@ -19,6 +19,7 @@ const CONCEPTS = `<table>
   <tr><th>Battle</th><td>Odds are attack ÷ (attack + defense). Campuses give defenders +50%, standing guard +25%, hills +25%. Every fight leaves the whole garrison Shaken: −1 defense each for the rest of the turn, so attack in waves. Attackers: Transfer Recruiting Team (1960), Merger Task Force (1982), Private Equity Firm (2000).</td></tr>
   <tr><th>University systems</th><td>Eight playable types of college, each with two exclusive techs and its own naming arc: Directional Us (Become a "University", Regional Consolidation), Ivy League (Legacy Admissions, Early Decision), Community Colleges (Workforce Contracts, Dual Enrollment), Football Factory (Conference Realignment, Stadium Bubble), UC System (Unified System, Transfer Guarantee), Land-Grant Flagships (Flagship Designation, Extension Offices), Catholic Colleges (Jesuit Network, Sister School Merger) and HBCUs (Title III Funding, Mega-Donor Wave). UC and Land-Grant share National Lab and Out-of-State Raiding. Catholics can Establish a Football Program (no more size cap) or Quietly Drop the Denomination.</td></tr>
   <tr><th>Starting eras</th><td>Start in 1946 for the full game, or in a later era for a shorter one. History plays out to your start year with the AI running your system, so you inherit a grown system, and the map is already known.</td></tr>
+  <tr><th>Endowment</th><td>Your system's invested money. Each turn it earns a market return (bonds and savings until you learn the Endowment Model, then stocks; an Investment Office adds private equity for bigger swings). Real crashes and booms hit by era: 1973–74, the dot-com crash, 2008, the 2021 boom. A payout of 0–8% (Administration → Budget) turns part of it into Grants for your campuses. From 2018 rich private systems pay a federal endowment tax on their returns (1.4%), raised in 2026 to tiers of 1.4%, 4% and 8%; public systems never pay. Reach $250M for an Endowment Victory.</td></tr>
   <tr><th>Difficulty</th><td>Six levels on the faculty ladder, like Civ II's Chieftain to Deity: ${LEVEL_ORDER.map(id => LEVELS[id].name).join(', ')}. Easier levels make the AI build and research slower, hold off its attacks, give you a bigger start and happier students, and soften ranking and debt penalties.</td></tr>
   <tr><th>Fictional colleges</th><td>Some Independent Colleges are famous fakes from movies, TV and books: ${MEDIA_COLLEGES.map(m => m[0] + (m[1] ? ` (${m[1]})` : '')).join('; ')}.</td></tr>
   <tr><th>Governance</th><td>Founder-for-Life, Board of Trustees, Shared Governance (with a Faculty Senate that can veto) and, from 1982, Private Equity. Switching brings an Interim President.</td></tr>
@@ -27,6 +28,7 @@ const CONCEPTS = `<table>
   <tr><th>Student Debt</th><td>Civ II's pollution. High tuition across the country fills the national debt meter; at 500 a Debt Crisis cuts tuition revenue for everyone.</td></tr>
   <tr><th>Sources</th><td>Each entry will cite the real history it parodies. (Coming soon.)</td></tr></table>`;
 const money = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(1) + 'M';
+const pct = v => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1) + '%';
 
 async function start() {
   const [map, sprites] = await Promise.all([
@@ -110,6 +112,7 @@ async function start() {
     $('title-info').textContent = `${home ? home.name : ''} · ${CIVS[st.player].name}`;
     $('st-students').textContent = s.enrollment.toLocaleString();
     $('st-grants').textContent = `${s.grants} / turn`;
+    $('st-donations').title = s.endowment ? `Market this turn ${pct(s.endowment.market)}, your returns ${pct(s.endowment.rate)}, payout ${s.endowment.payoutPct}%${s.endowment.tax > 0 ? `, endowment tax ${(s.endowment.taxRate * 100).toFixed(1)}%` : ''}. Change the payout in Administration → Budget.` : '';
     $('st-donations').innerHTML = `${money(s.treasury)} <small style="color:${s.income >= 0 ? '#1d6b2a' : '#9b1c1c'}">${s.income >= 0 ? '+' : ''}${s.income.toFixed(2)}</small>`;
     $('st-prestige').innerHTML = `${s.prestige} <small style="color:${s.prestigeRate >= 0 ? '#1d6b2a' : '#9b1c1c'}">${s.prestigeRate >= 0 ? '+' : ''}${s.prestigeRate.toFixed(1)}</small>`;
     const civ = st.civs[st.player], t = civ.research ? techById(civ.research) : null;
@@ -446,12 +449,12 @@ async function start() {
   }
   function reportTable() {
     const rows = game.fiscalReport();
-    return `<table><tr><th>System</th><th>Campuses</th><th>Students</th><th>Prestige</th><th>Treasury</th><th>Score</th></tr>${rows.map(r => `<tr${r.id === game.state.player ? ' class="me"' : ''}><td>${esc(r.name)}</td><td>${r.campuses}</td><td>${r.enrollment.toLocaleString()}</td><td>${r.prestige}</td><td>$${r.treasury.toFixed(1)}M</td><td><b>${r.score}</b></td></tr>`).join('')}</table>`;
+    return `<table><tr><th>System</th><th>Campuses</th><th>Students</th><th>Prestige</th><th>Endowment</th><th>Score</th></tr>${rows.map(r => `<tr${r.id === game.state.player ? ' class="me"' : ''}><td>${esc(r.name)}</td><td>${r.campuses}</td><td>${r.enrollment.toLocaleString()}</td><td>${r.prestige}</td><td>$${r.treasury.toFixed(1)}M</td><td><b>${r.score}</b></td></tr>`).join('')}</table>`;
   }
   function endScreen() {
     const o = game.state.over; if (!o) return;
     const rows = game.fiscalReport(), rank = rows.findIndex(r => r.id === game.state.player) + 1;
-    const text = o.report ? `<p>It's ${game.state.year}. The board has seen the numbers. You finish <b>#${rank} of ${rows.length}</b>${game.state.won.length ? `, with ${game.state.won.length} victor${game.state.won.length > 1 ? 'ies' : 'y'} along the way` : ''}.</p>${reportTable()}<p class="small muted">Score = students ÷ 250 + Prestige + 2 × treasury ($M) + 5 per campus.</p>` : o.text + reportTable();
+    const text = o.report ? `<p>It's ${game.state.year}. The board has seen the numbers. You finish <b>#${rank} of ${rows.length}</b>${game.state.won.length ? `, with ${game.state.won.length} victor${game.state.won.length > 1 ? 'ies' : 'y'} along the way` : ''}.</p>${reportTable()}<p class="small muted">Score = students ÷ 250 + Prestige + 2 × endowment ($M) + 5 per campus.</p>` : o.text + reportTable();
     showEvents([{ title: o.title, text, wide: true, buttons: [{ label: 'New game', act: () => newGameDialog(true) }, { label: 'Keep looking at the map' }] }]);
   }
 
@@ -519,8 +522,12 @@ async function start() {
   function budgetDialog() {
     const civ = game.state.civs[game.state.player];
     const b = { ...civ.budget };
-    const html = `<p class="small muted">${esc(GOVS[civ.gov].name)} caps tuition at ${GOVS[civ.gov].tuitionMax}%. Split each turn's revenue (Donations + enrollment) three ways. Tuition fills the treasury, Financial Aid speeds enrollment growth, Research pays for new techs.</p>
+    const html = `<p class="small muted">${esc(GOVS[civ.gov].name)} caps tuition at ${GOVS[civ.gov].tuitionMax}%. Split each turn's revenue (Donations + enrollment) three ways. Tuition fills the endowment, Financial Aid speeds enrollment growth, Research pays for new techs.</p>
       ${['tuition', 'aid', 'research'].map(k => `<div class="slider-row"><label for="bud-${k}">${{ tuition: 'Tuition', aid: 'Financial Aid', research: 'Research' }[k]}</label><input type="range" id="bud-${k}" min="0" max="100" step="10" value="${b[k]}"><b id="bud-${k}-v">${b[k]}%</b></div>`).join('')}
+      <h4 style="margin:10px 0 2px">Endowment payout (spending rule)</h4>
+      <p class="small muted">Each turn, pay out a share of the endowment to your campuses as Grants (split by size). Pay out more to build faster now; less to let the endowment compound. Real universities pay out around 4–5% a year.</p>
+      <div class="slider-row"><label for="bud-payout">Payout</label><input type="range" id="bud-payout" min="0" max="8" step="1" value="${b.payout ?? 4}"><b id="bud-payout-v">${b.payout ?? 4}%</b></div>
+      <div id="bud-endow" class="small"></div>
       <div id="bud-proj" class="small"></div>`;
     showEvents([{ title: 'Administration: budget', text: html, buttons: [{ label: 'Done' }], onOpen: el => {
       const keys = ['tuition', 'aid', 'research'];
@@ -528,9 +535,14 @@ async function start() {
         civ.budget = { ...b };
         const s = game.civSummary(game.state.player);
         keys.forEach(k => { el.querySelector(`#bud-${k}`).value = b[k]; el.querySelector(`#bud-${k}-v`).textContent = b[k] + '%'; });
-        el.querySelector('#bud-proj').innerHTML = `Revenue <b>${s.rev}</b> a turn → treasury <b>${s.income >= 0 ? '+' : ''}${s.income.toFixed(2)}M</b> after upkeep ${money(s.upkeep)} and payroll ${money(s.payroll)} · research <b>${s.rp.toFixed(1)}</b> points.`;
+        const e = s.endowment;
+        el.querySelector('#bud-payout').value = b.payout ?? 4; el.querySelector('#bud-payout-v').textContent = (b.payout ?? 4) + '%';
+        const money = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(2) + 'M';
+        el.querySelector('#bud-endow').innerHTML = `This turn: market <b>${pct(e.market)}</b>, your returns <b>${pct(e.rate)}</b> (${game.knows(game.state.player, 'endowment') ? 'invested in stocks' + (e.rate !== e.market ? ' with an Investment Office' : '') : 'mostly bonds and savings until the Endowment Model'}) = <b>${money(e.returns)}</b>${e.tax > 0 ? ` · endowment tax ${(e.taxRate * 100).toFixed(1)}% = −${money(e.tax)}` : ''} · payout −${money(e.payout)} → <b>+${Math.round(e.payoutGrants)} Grants</b> across your campuses.`;
+        el.querySelector('#bud-proj').innerHTML = `Revenue <b>${s.rev}</b> a turn → endowment <b>${s.income >= 0 ? '+' : ''}${s.income.toFixed(2)}M</b> after upkeep ${money(s.upkeep)} and payroll ${money(s.payroll)} · research <b>${s.rp.toFixed(1)}</b> points.`;
         refreshStatus();
       };
+      el.querySelector('#bud-payout').addEventListener('input', e => { b.payout = +e.target.value; proj(); });
       keys.forEach(k => el.querySelector(`#bud-${k}`).addEventListener('input', e => {
         const v = +e.target.value, others = keys.filter(x => x !== k);
         const cap = GOVS[civ.gov].tuitionMax;
@@ -743,7 +755,7 @@ async function start() {
       } }]);
     },
     research: () => researchDialog(), rankings: () => rankingsDialog(), governance: () => governanceDialog(),
-    'pedia-concepts': () => dialog('Collegiopedia: how higher ed works here', CONCEPTS), report: () => dialog('Fiscal Year Report', reportTable() + `<p class="small muted">The game ends in ${END_YEAR}. Score = students ÷ 250 + Prestige + 2 × treasury ($M) + 5 per campus.</p>`), budget: () => budgetDialog(), wonders: () => wondersDialog(),
+    'pedia-concepts': () => dialog('Collegiopedia: how higher ed works here', CONCEPTS), report: () => dialog('Fiscal Year Report', reportTable() + `<p class="small muted">The game ends in ${END_YEAR}. Score = students ÷ 250 + Prestige + 2 × endowment ($M) + 5 per campus.</p>`), budget: () => budgetDialog(), wonders: () => wondersDialog(),
     'pedia-buildings': () => dialog('Collegiopedia: improvements', `<table>${Object.values(BUILDINGS).map(b => `<tr><th>${esc(b.name)}</th><td class="small">${b.cost} Grants · ${money(b.upkeep)}/turn. ${esc(b.about)}</td></tr>`).join('')}</table>`),
     'pedia-techs': () => dialog('Collegiopedia: techs', `<table>${TECHS.map(t => `<tr><th>${esc(t.name)}</th><td class="small">${t.year} · ${t.cost} points. ${esc(t.text)}</td></tr>`).join('')}</table>`),
     found: () => order('found'), road: () => order('road'), goto: () => order('goto'), gotocampus: () => order('gotocampus'),

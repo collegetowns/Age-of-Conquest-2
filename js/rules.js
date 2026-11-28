@@ -24,7 +24,7 @@ export const TECHS = [
   { id: 'intlagents', name: 'International Recruitment Agents', year: 2000, cost: 50, req: [], text: 'Full-pay students from abroad. Unlocks the International Student Center.' },
   { id: 'opm', name: 'Online Program Managers', year: 2000, cost: 50, req: [], text: 'Outsourced online degrees; split the revenue. Unlocks the Online Division.' },
   { id: 'moocs', name: 'MOOCs', year: 2000, cost: 55, req: [], text: 'Massive open online courses. Hyped for two turns: +3 Prestige, then nothing. (A trap.)' },
-  { id: 'endowment', name: 'The Endowment Model', year: 2000, cost: 60, req: ['alumni'], text: 'Donations earn investment returns. Unlocks the Investment Office and the $50 Billion Endowment.' },
+  { id: 'endowment', name: 'The Endowment Model', year: 2000, cost: 60, req: ['alumni'], text: 'Invest the endowment in stocks instead of bonds: full market returns, good years and bad. Unlocks the Investment Office and the $50 Billion Endowment.' },
   { id: 'testoptional', name: 'Test-Optional', year: 2000, cost: 45, req: [], text: 'More applicants, a lower acceptance rate. +2 Prestige every turn.' },
   // COVID Era
   { id: 'hyflex', name: 'HyFlex', year: 2020, cost: 70, req: ['opm'], text: 'Teach in person and online at once, badly. Unlocks the Zoom Studio.' },
@@ -75,7 +75,7 @@ export const BUILDINGS = {
   brandoffice: { name: 'Branding Office', cost: 40, upkeep: 0.05, tech: 'branding', effects: { prestige: 1 }, about: '+1 Prestige every turn.' },
   intlcenter: { name: 'International Student Center', cost: 70, upkeep: 0.04, tech: 'intlagents', effects: { s: 2, d: 2 }, about: 'Full-pay students from abroad. +2 Students and +2 Donations.' },
   online: { name: 'Online Division', cost: 70, upkeep: 0.05, tech: 'opm', effects: { s: 4 }, about: 'Students from anywhere. +4 Students.' },
-  investment: { name: 'Investment Office', cost: 80, upkeep: 0.05, tech: 'endowment', effects: { interest: 0.03 }, about: 'Your treasury earns 3% a turn (once per system).' },
+  investment: { name: 'Investment Office', cost: 80, upkeep: 0.05, tech: 'endowment', effects: { interest: 1 }, about: 'Private equity, hedge funds and venture capital: your endowment\'s market gains and losses are 50% bigger (once per system).' },
   zoom: { name: 'Zoom Studio', cost: 60, upkeep: 0.03, tech: 'hyflex', effects: { s: 2 }, about: '+2 Students.' }
 };
 

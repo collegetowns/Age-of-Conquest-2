@@ -217,7 +217,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
           <label class="small" for="cs-build">Change</label>
           <select id="cs-build">${Object.entries(groups).map(([k, label]) => { const os = opts.filter(o => o.kind === k); return os.length ? `<optgroup label="${label}">${os.map(o => `<option value="${o.key}" ${o.key === cp.build ? 'selected' : ''}>${esc(o.name)} — ${o.cost} Grants${o.upkeep ? `, ${money(o.upkeep)}/turn` : ''}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
           <div class="small muted" id="cs-about">${esc((opts.find(o => o.key === cp.build) || {}).about || '')}</div>
-          <div class="orders"><button class="btn" id="cs-buy" ${civ.treasury >= buy && buy > 0 ? '' : 'disabled'}>Buy now for ${money(buy)}</button><span class="small muted">Treasury ${money(civ.treasury)}</span></div>
+          <div class="orders"><button class="btn" id="cs-buy" ${civ.treasury >= buy && buy > 0 ? '' : 'disabled'}>Buy now for ${money(buy)}</button><span class="small muted">Endowment ${money(civ.treasury)}</span></div>
         </div></section>
         <section class="panel"><div class="wtitle">On campus</div><div class="pad list">
           ${units.length ? units.map(u => `<div class="row"><span>${esc(UNITS[u.type].name)}</span></div>`).join('') : '<div class="muted">No units here.</div>'}
