@@ -59,7 +59,8 @@ function devSprite(world, c, r) {
 
 export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
   const state = game.state;
-  const ctx = canvas.getContext('2d');
+  let ctx = canvas.getContext('2d'); // swapped briefly while the terrain cache is redrawn
+  const mainCtx = ctx;
   const mctx = minimap.getContext('2d');
   const view = { hw: 44, camX: 0, camY: 0, w: 0, h: 0, dpr: 1, grid: false };
   const ZOOMS = [24, 32, 44, 60];
@@ -153,16 +154,27 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     _polys = chains.map(ch => rdp(ch).map(k => hexOf.get(k))); _polysFor = game.interstateLinks;
     return _polys;
   }
-  function draw() {
-    const { dpr, hw } = view;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#0b0b0b'; ctx.fillRect(0, 0, view.w, view.h);
-    const { c0, c1, r0, r1 } = visibleRange();
-    const scale = hw >= 56 ? 3 : hw >= 40 ? 2 : hw >= 30 ? 2 : 1;
-    const sprScale = hw >= 56 ? 3 : hw >= 32 ? 2 : 1;
-    const fog = state.fog;
-    // 1. terrain
+  // ----- terrain cache: hexes and their sprites are the slow part of a frame, so they are drawn once into an
+  // offscreen image a few hexes larger than the screen, and panning just moves that image.
+  const tcache = { canvas: document.createElement('canvas'), key: '', ox: 0, oy: 0, ow: 0, oh: 0 };
+  function terrainKey() {
+    const fog = state.fog; let f = 0;
+    for (let r = 0; r < fog.length; r++) { const row = fog[r]; for (let c = 0; c < row.length; c++) f = (f * 31 + (row[c] ? 1 : 0) + c) | 0; }
+    return [view.hw, view.dpr, view.grid, state.year, f, view.w, view.h].join('|');
+  }
+  function drawTerrainCached() {
+    const key = terrainKey(), M = view.hw * 4;
+    const inside = view.camX >= tcache.ox && view.camY >= tcache.oy && view.camX + view.w <= tcache.ox + tcache.ow && view.camY + view.h <= tcache.oy + tcache.oh;
+    if (key !== tcache.key || !inside) {
+      const save = { camX: view.camX, camY: view.camY, w: view.w, h: view.h };
+      tcache.ox = Math.floor(view.camX - M); tcache.oy = Math.floor(view.camY - M); tcache.ow = Math.ceil(view.w + 2 * M); tcache.oh = Math.ceil(view.h + 2 * M);
+      const cv = tcache.canvas; cv.width = Math.ceil(tcache.ow * view.dpr); cv.height = Math.ceil(tcache.oh * view.dpr);
+      const g = cv.getContext('2d'); g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); g.imageSmoothingEnabled = false;
+      view.camX = tcache.ox; view.camY = tcache.oy; view.w = tcache.ow; view.h = tcache.oh;
+      ctx = g;
+      try {
+        const { c0, c1, r0, r1 } = visibleRange(), hw = view.hw, fog = state.fog;
+        const sprScale = hw >= 56 ? 3 : hw >= 32 ? 2 : 1;
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
       if (fog[r][c] === 0) continue;
       const [cx, cy] = toScreen(...world.uv(c, r));
@@ -177,6 +189,24 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
         if (d === 'W' && p === '.' && ((c * 7 + r * 13) % 5 === 0)) spriteAt('waves', cx, cy, sprScale);
       } else if (p === 'm' && d !== 'C') spriteAt('mountain', cx, cy, 1);
     }
+      } finally { ctx = mainCtx; Object.assign(view, save); }
+      tcache.key = key;
+    }
+    const d = view.dpr; // whole device pixels: a fractional offset forces a slow resampling copy
+    ctx.drawImage(tcache.canvas, Math.round((tcache.ox - view.camX) * d) / d, Math.round((tcache.oy - view.camY) * d) / d, tcache.ow, tcache.oh);
+  }
+
+  function draw() {
+    const { dpr, hw } = view;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#0b0b0b'; ctx.fillRect(0, 0, view.w, view.h);
+    const { c0, c1, r0, r1 } = visibleRange();
+    const scale = hw >= 56 ? 3 : hw >= 40 ? 2 : hw >= 30 ? 2 : 1;
+    const sprScale = hw >= 56 ? 3 : hw >= 32 ? 2 : 1;
+    const fog = state.fog;
+    // 1. terrain, from a cached image that is only redrawn when the view leaves it or the map changes
+    drawTerrainCached();
     // 2. rivers, borders
     const rw = Math.max(2, hw / 14);
     Object.values(world.map.rivers).forEach(pts => { polyline(pts, '#2f6aa3', rw + 1.5); polyline(pts, '#4f8fcf', rw - 0.5); });
@@ -434,7 +464,13 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       ctx.fillStyle = f.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f.text, x, ty);
       ctx.globalAlpha = 1;
     });
-    drawMinimap();
+    drawMinimapSoon();
+  }
+  let miniAt = 0, miniTimer = null;
+  function drawMinimapSoon() { // the minimap only needs a few updates a second
+    const now = performance.now();
+    if (now - miniAt > 150) { miniAt = now; clearTimeout(miniTimer); miniTimer = null; drawMinimap(); }
+    else if (!miniTimer) miniTimer = setTimeout(() => { miniTimer = null; miniAt = performance.now(); drawMinimap(); }, 160);
   }
 
   function drawMinimap() {
@@ -458,9 +494,12 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     view.camX = mx / k * view.hw - view.w / 2; view.camY = my / k * view.hw - view.h / 2; clamp(); draw();
   }
 
-  function pan(dx, dy) { view.camX += dx; view.camY += dy; clamp(); draw(); }
+  // Panning redraws at most once per animation frame, so dragging stays smooth even when a frame is slow.
+  let drawQueued = false;
+  function requestDraw() { if (drawQueued) return; drawQueued = true; requestAnimationFrame(() => { drawQueued = false; draw(); }); }
+  function pan(dx, dy) { view.camX += dx; view.camY += dy; clamp(); requestDraw(); }
 
   const isOnScreen = (c, r) => { const [x, y] = toScreen(...world.uv(c, r)); return x > view.hw && y > view.hw && x < view.w - view.hw && y < view.h - view.hw; };
   const toScreenHex = h => toScreen(...world.uv(...h));
-  return { view, resize, draw, pan, zoom, centerOn, screenToHex, minimapJump, isOnScreen, toScreenHex };
+  return { view, resize, draw, requestDraw, pan, zoom, centerOn, screenToHex, minimapJump, isOnScreen, toScreenHex };
 }

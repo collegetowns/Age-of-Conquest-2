@@ -205,7 +205,7 @@ async function start() {
         ${found && !found.ok ? `<div class="muted small">${esc(found.why)}</div>` : ''}
         ${u.type === 'recruiter' ? `<div class="muted small">${game.adjacentRivals(u).length ? `Next to ${esc(game.adjacentRivals(u)[0].name)}: poaching takes about ${game.poachAmount(u, game.adjacentRivals(u)[0])} of its students' growth.` : 'Move next to a rival campus to poach its students.'}</div>` : ''}
         ${(() => { const near = world.neighbors(...u.hex).filter(h => { const c = game.campusAt(...h); return (c && c.civ !== u.civ) || game.enemyUnitsAt(u.civ, ...h).length; }); if (!t.attack || !near.length) return ''; const h = near[0], c = game.campusAt(...h); return `<div class="small"><b>Attack:</b> move into ${c && c.civ !== u.civ ? esc(c.name) : 'the enemy unit'} · odds ${Math.round(game.attackOdds(u, h) * 100)}%${game.enemyUnitsAt(u.civ, ...h).some(d => d.shaken) ? ' · defenders Shaken' : ''}${c && c.civ !== u.civ && !game.enemyUnitsAt(u.civ, ...h).length ? ' · undefended: you take it over' : ''}</div>`; })()}
-        ${['adjuncts', 'faculty'].includes(u.type) ? '<div class="muted small">Keep defenders on your campuses holding Office Hours. Undefended campuses can be taken over.</div>' : ''}
+        ${['adjuncts', 'faculty'].includes(u.type) ? '<div class="muted small">Defenders holding Office Hours add to Campus Security. They matter most near a rival you\'re in Competition with.</div>' : ''}
         <div class="muted small ${ui.gotoMode ? '' : 'tip'}">${ui.gotoMode ? '<b>Go To:</b> click a destination anywhere on the map. The unit walks there over the next turns.' : 'Click a hex or use the arrow keys to move. <b>G</b> sends a unit far away over several turns. Shift + arrows scrolls the map.'}</div>`;
       const sc = $('sel-sprite').getContext('2d'); sc.imageSmoothingEnabled = false;
       sc.fillStyle = '#ece7d6'; sc.fillRect(0, 0, 32, 32); sc.drawImage(sprites.get(t.sprite, CIVS[u.civ].color), 0, 0, 32, 32);
@@ -855,7 +855,7 @@ async function start() {
   // ----- input -----
   const canvas = $('map'), minimap = $('minimap');
   let drag = null;
-  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: false }; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, moved: false }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     const rect = canvas.getBoundingClientRect();
     if (!drag && ui.active) {
@@ -873,6 +873,7 @@ async function start() {
         R.draw();
       }
     }
+    if (drag && e.buttons === 0) { drag = null; canvas.classList.remove('dragging'); } // the button was released somewhere else
     if (drag) {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; canvas.classList.add('dragging'); }
@@ -882,9 +883,15 @@ async function start() {
   canvas.addEventListener('pointerleave', () => { $('tile-info').hidden = true; });
   canvas.addEventListener('pointerup', e => {
     const rect = canvas.getBoundingClientRect();
-    if (drag && !drag.moved && !ui.queue.length && e.button === 0) clickHex(R.screenToHex(e.clientX - rect.left, e.clientY - rect.top));
-    drag = null; canvas.classList.remove('dragging');
+    const click = drag && !drag.moved && !ui.queue.length && e.button === 0;
+    drag = null; canvas.classList.remove('dragging'); // always let go of the map first, whatever the click does
+    try { if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+    if (click) { try { clickHex(R.screenToHex(e.clientX - rect.left, e.clientY - rect.top)); } catch (err) { console.error(err); setStatus('Something went wrong with that click: ' + err.message); } }
   });
+  const letGo = () => { drag = null; canvas.classList.remove('dragging'); };
+  canvas.addEventListener('pointercancel', letGo);
+  canvas.addEventListener('lostpointercapture', letGo);
+  window.addEventListener('blur', letGo);
   function clickHex(hex, forceMove) {
     if (!hex || ui.busy) return;
     if (ui.gotoMode) { doGoto(hex); return; }
