@@ -119,7 +119,7 @@ export const MEDIA_COLLEGES = [
   ['Moo University', "Jane Smiley's novel Moo (1995)", 47.9, 21.4],
   ['Springfield University', 'The Simpsons', 50.3, 22.4],
   ['Blue Mountain State', 'Blue Mountain State (2010–2011)', 28.6, 16.4],
-  ['Bob\'s College of Knowledge', '', 41.4, 25.2]
+  ['Bob\'s College of Knowledge', 'an old schoolyard joke', 41.4, 25.2]
 ];
 
 const HUT_NAMES = ['Bellwether College', 'Mount Hollis College', 'Saint Brendan Academy', 'Fenwick College', 'Cedar Crest Seminary', 'Linden Hall College', 'Harrowgate Institute', 'Willowmere College'];
