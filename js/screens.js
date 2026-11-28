@@ -113,23 +113,29 @@ function startLivingMap(canvas, yearEl, world, tileColor, starts) {
     seeds.push({ hex: h, civ: best.civ, year: Math.min(2030, year), size: sNow });
   });
   (world.map.ivyPlus || []).forEach(([name, u, v]) => { const h = world.hexOf(u, v); if (h) seeds.push({ hex: h, civ: 'ivyplus', year: IVY_PLUS_YEAR[name] || 1966, size: 3, star: true }); });
-  const LOOP = 42000, t0 = performance.now();
+  // flash once to each era, showing the map as it stands at the era's end; stop on The Cliff
+  const ERAS_SHOWN = [['Postwar Boom', 1946, 1965], ['Access Era', 1966, 1981], ['Loan Era', 1982, 1999], ['Maturity Era', 2000, 2019], ['COVID Era', 2020, 2025], ['The Cliff', 2026, 2040]];
+  const HOLD = 3500, FLASH = 350, t0 = performance.now();
   let raf;
   const frame = now => {
     if (!document.body.contains(canvas)) { cancelAnimationFrame(raf); return; }
-    const k = (Math.max(0, now - t0) % LOOP) / LOOP, year = Math.min(2040, Math.floor(1946 + k * 96));
+    const el = Math.max(0, now - t0), idx = Math.min(ERAS_SHOWN.length - 1, Math.floor(el / HOLD));
+    const [ename, from, to] = ERAS_SHOWN[idx], inStage = el - idx * HOLD;
     ctx.drawImage(base, 0, 0);
     seeds.forEach(sd => {
-      if (year < sd.year) return;
-      const age = Math.min(1, (year - sd.year) / 14), [x, y] = pos(...sd.hex), col = CIVS[sd.civ] ? CIVS[sd.civ].color : '#444';
-      const rad = hw * (1.1 + age * Math.min(2.4, sd.size * 0.8));
+      if (sd.year > to) return;
+      const age = Math.min(1, (to - sd.year) / 14), [x, y] = pos(...sd.hex), col = CIVS[sd.civ] ? CIVS[sd.civ].color : '#444';
+      const rad = hw * (1.1 + Math.max(0.3, age) * Math.min(2.4, sd.size * 0.8));
       ctx.globalAlpha = 0.35; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
       if (sd.star) { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? hw * 0.7 : hw * 1.6; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.stroke(); }
       else { ctx.fillRect(x - hw * 0.9, y - hw * 0.9, hw * 1.8, hw * 1.8); ctx.strokeRect(x - hw * 0.9, y - hw * 0.9, hw * 1.8, hw * 1.8); }
-      if (year - sd.year < 2) { ctx.strokeStyle = '#fff6b0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, hw * 3.5, 0, Math.PI * 2); ctx.stroke(); }
+      // campuses that opened during this era get a ring while the era is fresh
+      if (sd.year >= from && inStage < 1600) { ctx.globalAlpha = 1 - inStage / 1600; ctx.strokeStyle = '#fff6b0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, hw * (2.5 + inStage / 400), 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
     });
-    yearEl.textContent = `${year} · ${eraOf(year).name}`;
+    if (inStage < FLASH) { ctx.globalAlpha = 0.85 * (1 - inStage / FLASH); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; } // the flash between eras
+    yearEl.textContent = `${ename} · ${from}–${to}`;
+    if (idx === ERAS_SHOWN.length - 1 && inStage > 1700) return; // done: rest on The Cliff
     raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);
