@@ -5,6 +5,7 @@ import { createRenderer } from './render.js';
 import { createGame, CIVS, PLAYABLE, UNITS, unitDef, LEVELS, LEVEL_ORDER, MEDIA_COLLEGES, eraOf, growthNeed, techById, END_YEAR, GOVS, RANK_POLICIES } from './game.js';
 import { TECHS, BUILDINGS, WONDERS } from './rules.js';
 import { openCampusScreen } from './campusview.js';
+import { createAudio, TUNES } from './audio.js';
 
 const SAVE_KEY = 'aoc2-save-v1';
 const $ = id => document.getElementById(id);
@@ -64,7 +65,8 @@ async function start() {
     const home = myCampuses()[0];
     R.centerOn(...home.hex);
     refreshStatus(); setStatus('');
-    if (!savedState && quiet) { newGameDialog(false); return; }
+    if (!savedState && quiet) { soundButtons(); newGameDialog(false); return; }
+    audio.playMusic('game'); soundButtons();
     if (!savedState) {
       const st = game.state, P = st.player, era = eraOf(st.year).name;
       const intro = st.year > 1946 ? `You run <b>${esc(home.name)}</b> and the rest of the system.` : (CIVS[P].intro || '').replace('{home}', esc(home.name));
@@ -77,6 +79,7 @@ async function start() {
 
   // ----- new game: civ, starting era and difficulty -----
   function newGameDialog(cancellable) {
+    audio.playMusic('title');
     const pick = { civ: 'directional', startYear: 1946, level: 'adjunct' };
     const civRows = PLAYABLE.map(id => `<label class="radio level-row civ-row" style="--civ:${CIVS[id].color}"><input type="radio" name="civ" value="${id}" ${id === pick.civ ? 'checked' : ''}> <b>${esc(id === 'uc' ? 'UC System' : CIVS[id].name)}</b><div class="small">${esc(CIVS[id].pitch || '')}</div></label>`).join('');
     const eraRows = START_ERAS.map(([y, n, about]) => `<label class="radio level-row compact" title="${esc(about)}"><input type="radio" name="era" value="${y}" ${y === pick.startYear ? 'checked' : ''}> <b>${y} · ${esc(n)}</b> <span class="small muted">${esc(about.split('. ').pop())}</span></label>`).join('');
@@ -218,7 +221,8 @@ async function start() {
     if (kind === 'found') {
       const res = game.found(u);
       if (!res.ok) { setStatus(res.why); return; }
-      showEvents([{ title: 'A new campus', text: `<p><b>${esc(res.campus.name)}</b> opens its doors (${game.campusType(res.campus)}).</p>` }]);
+      sfx('found');
+      showEvents([{ sound: 'none', title: 'A new campus', text: `<p><b>${esc(res.campus.name)}</b> opens its doors (${game.campusType(res.campus)}).</p>` }]);
       ui.active = null; afterAction();
     } else if (kind === 'road') {
       const res = game.startRoad(u); if (!res.ok) { setStatus(res.why); return; }
@@ -294,6 +298,7 @@ async function start() {
     const defInfo = def && { id: def.id, type: def.type, civ: def.civ };
     const OUT = 450, BACK = 400, HOLD = 520;
     ui.anim = { id: u.id, type: u.type, civ: u.civ, from: [...u.hex], to: [...target], k: 0, shake: false };
+    sfx('whoosh');
     const t0 = performance.now();
     let res = null, tHit = 0;
     const step = now => {
@@ -302,6 +307,7 @@ async function start() {
         ui.anim.k = Math.min(1, t / OUT) * 0.62;
         if (t >= OUT) {
           res = resolve(); tHit = now; ui.anim.shake = true;
+          sfx('clash'); setTimeout(() => sfx(res.title === 'Hostile takeover' ? 'takeover' : res.won ? 'victory' : 'defeat'), 380);
           // the result label appears on impact
           combatFx(target, res.title === 'Hostile takeover' ? 'Taken over!' : res.title === 'Vetoed' ? 'Vetoed' : res.won ? 'Victory!' : 'Defeat', res.won ? '#7CFC8A' : '#ff6b5b');
           const alive = id => game.state.units.some(x => x.id === id);
@@ -351,7 +357,7 @@ async function start() {
     const next = pre.undefended ? '' : won
       ? (left > 0 ? `<p>${left} defender${left > 1 ? 's' : ''} still hold${left > 1 ? '' : 's'} ${pre.campus ? esc(pre.campus) : 'the hex'}, now <b>Shaken</b>. Attack again this turn while they're weakened.</p>` : pre.campus ? `<p><b>${esc(pre.campus)} is undefended.</b> Move any unit in to take it over.</p>` : '')
       : `<p>The defenders are <b>Shaken</b> for the rest of the turn: the next attacker gets better odds.</p>`;
-    return { title: won ? '⚔ Victory!' : '✖ Defeat', text: `${head}<p>${esc(res.text)}</p>${next}<label class="radio small"><input type="checkbox" id="br-off"> Don't show battle reports (results still appear in the status bar)</label>`,
+    return { sound: 'none', title: won ? '⚔ Victory!' : '✖ Defeat', text: `${head}<p>${esc(res.text)}</p>${next}<label class="radio small"><input type="checkbox" id="br-off"> Don't show battle reports (results still appear in the status bar)</label>`,
       onOpen: el => el.querySelector('#br-off')?.addEventListener('change', e => { prefs.battleReports = !e.target.checked; savePrefs(); }) };
   }
 
@@ -413,6 +419,7 @@ async function start() {
   function endTurn() {
     if (ui.queue.length) return;
     if (game.state.over) { endScreen(); return; }
+    sfx('turn');
     const { notes, events } = game.endTurn();
     ui.campus = null;
     refreshStatus(); save();
@@ -452,6 +459,7 @@ async function start() {
     return `<table><tr><th>System</th><th>Campuses</th><th>Students</th><th>Prestige</th><th>Endowment</th><th>Score</th></tr>${rows.map(r => `<tr${r.id === game.state.player ? ' class="me"' : ''}><td>${esc(r.name)}</td><td>${r.campuses}</td><td>${r.enrollment.toLocaleString()}</td><td>${r.prestige}</td><td>$${r.treasury.toFixed(1)}M</td><td><b>${r.score}</b></td></tr>`).join('')}</table>`;
   }
   function endScreen() {
+    audio.playMusic('end');
     const o = game.state.over; if (!o) return;
     const rows = game.fiscalReport(), rank = rows.findIndex(r => r.id === game.state.player) + 1;
     const text = o.report ? `<p>It's ${game.state.year}. The board has seen the numbers. You finish <b>#${rank} of ${rows.length}</b>${game.state.won.length ? `, with ${game.state.won.length} victor${game.state.won.length > 1 ? 'ies' : 'y'} along the way` : ''}.</p>${reportTable()}<p class="small muted">Score = students ÷ 250 + Prestige + 2 × endowment ($M) + 5 per campus.</p>` : o.text + reportTable();
@@ -591,6 +599,7 @@ async function start() {
   function popNext() {
     const e = ui.queue[0];
     if (!e) { layer.innerHTML = ''; return; }
+    if (!e._played) { e._played = true; const snd = soundFor(e); if (snd) sfx(snd); }
     layer.innerHTML = `<div class="dialog${e.wide ? ' wide' : ''}" role="dialog" aria-label="${esc(e.title)}"><div class="wtitle">${esc(e.title)}</div><div class="dbody">${e.text}</div><div class="dbtns">${(e.buttons || [{ label: 'OK' }]).map((b, i) => `<button class="btn" data-i="${i}">${esc(b.label)}</button>`).join('')}</div></div>`;
     layer.querySelectorAll('[data-i]').forEach(btn => btn.addEventListener('click', () => {
       const b = (e.buttons || [{}])[+btn.dataset.i];
@@ -606,7 +615,7 @@ async function start() {
 
   // ----- player preferences (kept between games) -----
   const PREFS_KEY = 'aoc2-prefs';
-  let prefs = { battleReports: true, moveHints: 'hover' };
+  let prefs = { battleReports: true, moveHints: 'hover', sfx: true, music: false };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (e) {}
   if (!['hover', 'compass', 'letters', 'off'].includes(prefs.moveHints) || prefs.hintsV !== 2) { prefs.moveHints = 'hover'; prefs.hintsV = 2; }
   const HINT_NAMES = { hover: 'point at your unit to see its six directions', compass: 'a compass in the map corner', letters: 'small letters around the unit', off: 'off' };
@@ -616,6 +625,28 @@ async function start() {
     setStatus(`Movement key hints: ${HINT_NAMES[prefs.moveHints]}. Press K to switch.`); R.draw();
   }
   function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) {} }
+  if (prefs.sfx === undefined) prefs.sfx = true;
+  if (prefs.music === undefined) prefs.music = false;
+  const audio = createAudio(prefs, savePrefs);
+  const sfx = name => audio.sfx(name);
+  setInterval(() => soundButtons(), 4000); // keep the music button's tooltip on the current tune
+  function soundButtons() {
+    $('btn-sfx')?.classList.toggle('off', !prefs.sfx);
+    $('btn-music')?.classList.toggle('off', !prefs.music);
+    if ($('btn-music')) $('btn-music').title = prefs.music ? `Music on${audio.nowPlaying() ? ': ' + audio.nowPlaying() : ''} (click to turn off)` : 'Music off (click to turn on)';
+  }
+  // pick a sound for each kind of popup
+  function soundFor(e) {
+    const t = (e.title || '') + ' ';
+    if (e.sound) return e.sound;
+    if (/^A new era/.test(t)) return 'era';
+    if (/breakthrough/i.test(t)) return 'tech';
+    if (/joins you|bequest|Teach-Out Agreement|Ivy Plus|opens/.test(t)) return 'chime';
+    if (/Victory|Taken over|Hostile takeover/.test(t)) return 'takeover';
+    if (/Crisis|Recession|Crash|Bear|is gone|Scandal|Defeat|Vetoed/.test(t)) return 'bad';
+    if (e.ranking) return 'tech';
+    return null;
+  }
 
   // ----- saving -----
   function save() {
@@ -737,6 +768,8 @@ async function start() {
     center: () => R.centerOn(...(ui.active ? ui.active.hex : myCampuses()[0].hex)),
     grid: () => { R.view.grid = !R.view.grid; R.draw(); },
     hints: () => cycleHints(),
+    sfx: () => { audio.setSfx(!prefs.sfx); soundButtons(); setStatus(`Sound effects ${prefs.sfx ? 'on' : 'off'}.`); },
+    music: () => { audio.setMusic(!prefs.music); setTimeout(soundButtons, 300); setStatus(prefs.music ? `Music on${audio.nowPlaying() ? ': ' + audio.nowPlaying() : ''}. Public-domain tunes; see Game → About and credits.` : 'Music off.'); },
     battlereports: () => { prefs.battleReports = !prefs.battleReports; savePrefs(); setStatus(`Battle reports ${prefs.battleReports ? 'on: a report pauses the game after every fight' : 'off: results show in the status bar only'}.`); },
     reveal: () => {
       ui.revealAll = !ui.revealAll;
@@ -773,7 +806,8 @@ async function start() {
     credits: () => dialog('About and credits', `
       <p><b>Higher Ed: Age of Conquest II</b>, a Civ II–inspired strategy game about American higher education, from <a href="https://www.collegetowns.org" target="_blank" rel="noopener">College Towns</a>.</p>
       <p>Title type: <b>Versa</b> by James Lewis, used under its license.</p>
-      <p>Map built from US Census boundaries (us-atlas) and Natural Earth (world-atlas). All pixel art and names are original parody.</p>`),
+      <p>Map built from US Census boundaries (us-atlas) and Natural Earth (world-atlas). All pixel art and names are original parody.</p>
+      <p><b>Music</b> (♪ in the menu bar), played by the game's own chip synth from public-domain melodies: ${Object.values(TUNES).map(t => `<i>${esc(t.title)}</i> (${esc(t.credit)})`).join('; ')}. Melody transcriptions via abcnotation.com and folktunefinder.com.</p>`),
     'pedia-tiles': () => dialog('Collegiopedia: tile types', `<table>${['C', 'S', 'R', 'N'].map(k => `<tr><th>${TILE_INFO[k].name}</th><td>${TILE_INFO[k].text}</td></tr>`).join('')}</table>`),
     'pedia-units': () => dialog('Collegiopedia: units', `<table>${Object.values(UNITS).map(u => `<tr><th>${u.name}</th><td>${u.cost} Grants · ${u.moves} move${u.moves > 1 ? 's' : ''}. ${u.about}</td></tr>`).join('')}</table>`),
     soon: btn => dialog('Coming soon', `<p>This arrives in Part ${btn.dataset.part} of the build.</p>`)

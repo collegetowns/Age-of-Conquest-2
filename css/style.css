@@ -127,3 +127,9 @@ button.link-row { display: block; width: 100%; text-align: left; }
 table.battle { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
 table.battle th { text-align: left; width: 80px; color: #444; }
 table.battle td, table.battle th { padding: 3px 6px; border-bottom: 1px solid #ccc; }
+
+.menubar { display: flex; }
+.sound-btns { margin-left: auto; display: flex; gap: 2px; padding-right: 6px; align-items: center; }
+.sound-btn { font-size: 14px; min-width: 30px; padding: 1px 6px; border: 1px solid transparent; background: transparent; cursor: pointer; }
+.sound-btn:hover { border-color: #888; }
+.sound-btn.off { opacity: .35; text-decoration: line-through; }
