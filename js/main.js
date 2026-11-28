@@ -133,12 +133,14 @@ async function start() {
       box.innerHTML = `
         <div class="unit-row"><canvas id="sel-sprite" width="32" height="32"></canvas><div>
           <div><b>Moves left:</b> ${moves} of ${t.moves} · <b>Attack</b> ${t.attack} · <b>Defense</b> ${t.defense}</div>
-          <div class="muted">${u.task === 'road' ? `Building a Feeder Road (${u.taskLeft} turns left)` : u.path ? 'Moving to a destination' : u.sentry ? 'On sentry' : esc(t.about)}</div>
+          <div class="muted">${u.task === 'road' ? `Building a Feeder Road (${u.taskLeft} turns left)` : u.goal ? `<b>Go To:</b> about ${game.pathTurns(u, u.path || [])} turn(s) to go` : u.path ? 'Moving to a destination' : u.sentry ? 'On sentry' : esc(t.about)}</div>
         </div></div>
         <div class="orders">
           ${u.type === 'committee' ? `<button class="btn" data-ord="found" ${found.ok ? '' : `title="${esc(found.why)}"`}>Found campus <kbd>B</kbd></button>` : ''}
           ${u.type === 'groundskeepers' ? '<button class="btn" data-ord="road">Build road <kbd>R</kbd></button>' : ''}
           ${u.type === 'recruiter' && game.adjacentRivals(u).length ? `<button class="btn" data-ord="poach">Poach students <kbd>P</kbd></button>` : ''}
+          ${u.task ? '' : ui.gotoMode ? '<button class="btn on" data-ord="gotocancel">Cancel Go To <kbd>Esc</kbd></button>' : `<button class="btn" data-ord="goto">Go to <kbd>G</kbd></button>${u.goal ? '<button class="btn" data-ord="gotocancel">Stop Go To</button>' : ''}`}
+          <button class="btn" data-ord="gotocampus">Go to campus… <kbd>H</kbd></button>
           <button class="btn" data-ord="skip">Skip <kbd>Space</kbd></button>
           <button class="btn" data-ord="sentry">Sentry <kbd>S</kbd></button>
           <button class="btn" data-ord="next">Next unit <kbd>N</kbd></button>
@@ -147,7 +149,7 @@ async function start() {
         ${u.type === 'recruiter' ? `<div class="muted small">${game.adjacentRivals(u).length ? `Next to ${esc(game.adjacentRivals(u)[0].name)}: poaching takes about ${game.poachAmount(u, game.adjacentRivals(u)[0])} of its students' growth.` : 'Move next to a rival campus to poach its students.'}</div>` : ''}
         ${(() => { const near = world.neighbors(...u.hex).filter(h => { const c = game.campusAt(...h); return (c && c.civ !== u.civ) || game.enemyUnitsAt(u.civ, ...h).length; }); if (!t.attack || !near.length) return ''; const h = near[0], c = game.campusAt(...h); return `<div class="small"><b>Attack:</b> move into ${c && c.civ !== u.civ ? esc(c.name) : 'the enemy unit'} · odds ${Math.round(game.attackOdds(u, h) * 100)}%${game.enemyUnitsAt(u.civ, ...h).some(d => d.shaken) ? ' · defenders Shaken' : ''}${c && c.civ !== u.civ && !game.enemyUnitsAt(u.civ, ...h).length ? ' · undefended: you take it over' : ''}</div>`; })()}
         ${['adjuncts', 'faculty'].includes(u.type) ? '<div class="muted small">Keep defenders on your campuses (Sentry). Undefended campuses can be taken over.</div>' : ''}
-        <div class="muted small">Click a hex or use the arrow keys to move. Shift + arrows scrolls the map.</div>`;
+        <div class="muted small">${ui.gotoMode ? '<b>Go To:</b> click a destination anywhere on the map. The unit walks there over the next turns.' : 'Click a hex or use the arrow keys to move. <b>G</b> sends a unit far away over several turns. Shift + arrows scrolls the map.'}</div>`;
       const sc = $('sel-sprite').getContext('2d'); sc.imageSmoothingEnabled = false;
       sc.fillStyle = '#ece7d6'; sc.fillRect(0, 0, 32, 32); sc.drawImage(sprites.get(t.sprite, CIVS[u.civ].color), 0, 0, 32, 32);
       box.querySelectorAll('[data-ord]').forEach(b => b.addEventListener('click', () => order(b.dataset.ord)));
@@ -231,12 +233,38 @@ async function start() {
     } else if (kind === 'skip') { u.moves = 0; ui.active = null; afterAction(); }
     else if (kind === 'sentry') { u.sentry = true; ui.active = null; afterAction(); }
     else if (kind === 'next') { u._skipOnce = true; nextUnit(u); }
+    else if (kind === 'goto') { if (u.task) return; ui.gotoMode = true; ui.gotoPreview = null; canvas.classList.add('goto'); setStatus(`Go To: click where to send the ${UNITS[u.type].name}. Esc cancels; H picks one of your campuses.`); renderSelection(); R.draw(); }
+    else if (kind === 'gotocancel') { if (ui.gotoMode) endGotoMode(); else { u.goal = null; u.path = null; setStatus('Go To cancelled.'); } renderSelection(); R.draw(); }
+    else if (kind === 'gotocampus') {
+      const list = myCampuses().sort((a, b) => world.distHex(a.hex, u.hex) - world.distHex(b.hex, u.hex));
+      showEvents([{ title: 'Go to which campus?', text: `<div class="level-list">${list.map(c => { const tmp = { ...u }; const r = game.setGoto(tmp, c.hex); return `<button class="btn link-row" data-goto="${c.id}" ${r.ok || (c.hex[0] === u.hex[0] && c.hex[1] === u.hex[1]) ? '' : 'disabled'}><b>${esc(c.name)}</b> <span class="small muted">${c.hex[0] === u.hex[0] && c.hex[1] === u.hex[1] ? 'here now' : r.ok ? (r.turns === 1 ? 'this turn' : `${r.turns} turns`) : 'no route'}</span></button>`; }).join('')}</div>`,
+        buttons: [{ label: 'Cancel' }],
+        onOpen: el => el.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => {
+          const cp = game.state.campuses.find(c => c.id === +b.dataset.goto);
+          ui.queue.shift(); layer.innerHTML = ''; popNext();
+          if (cp) doGoto(cp.hex);
+        })) }]);
+    }
+  }
+  function endGotoMode() { ui.gotoMode = false; ui.gotoPreview = null; canvas.classList.remove('goto'); }
+  function doGoto(hex) {
+    const u = ui.active; endGotoMode(); if (!u || !hex) return;
+    if (u.hex[0] === hex[0] && u.hex[1] === hex[1]) { setStatus('Already there.'); renderSelection(); R.draw(); return; }
+    const res = game.setGoto(u, hex);
+    if (!res.ok) { setStatus(res.why); renderSelection(); R.draw(); return; }
+    const name = UNITS[u.type].name;
+    const evs = game.advance(u);
+    refreshStatus(); save();
+    if (u.path) { const msg = `${name} is on its way: about ${res.turns} turn${res.turns > 1 ? 's' : ''}. It keeps going each turn (marked G on the map).`; ui.statusHold = { text: msg, until: Date.now() + 4000 }; setStatus(msg); if (u.moves <= 0) ui.active = null; }
+    else setStatus(`${name} arrives.`);
+    if (evs.length) showEvents(evs, () => afterAction()); else afterAction();
   }
 
   function moveActive(target) {
     target = [...target];
     const u = ui.active; if (!u) return;
     if (u.task) { setStatus('These Groundskeepers are busy building a road.'); return; }
+    u.goal = null;
     const rival = game.campusAt(...target), foes = game.enemyUnitsAt(u.civ, ...target);
     if ((rival && rival.civ !== u.civ) || foes.length) {
       if (world.distHex(u.hex, target) <= 1.05) {
@@ -244,6 +272,7 @@ async function start() {
         if (!chk.ok) { setStatus(chk.why); return; }
         const res = game.attack(u, target);
         refreshStatus(); save();
+        combatFx(target, res.title === 'Hostile takeover' ? 'Taken over!' : res.title === 'Vetoed' ? 'Vetoed' : res.won ? 'Victory!' : 'Defeat', res.won ? '#7CFC8A' : '#ff6b5b');
         // Only a change of hands (or a Senate veto) gets a popup; ordinary fights report in the status bar.
         const big = res.title === 'Hostile takeover' || res.title === 'Vetoed';
         ui.active = null;
@@ -489,6 +518,16 @@ async function start() {
   canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: false }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     const rect = canvas.getBoundingClientRect();
+    if (ui.gotoMode && ui.active && !drag) {
+      const h = R.screenToHex(e.clientX - rect.left, e.clientY - rect.top);
+      const key = h ? h.join(',') : '';
+      if (key !== ui._gotoKey) {
+        ui._gotoKey = key;
+        if (h) { const tmp = { ...ui.active, path: null, goal: null }; const r = game.setGoto(tmp, h); ui.gotoPreview = r.ok ? { path: tmp.path, turns: r.turns } : { hex: h }; }
+        else ui.gotoPreview = null;
+        R.draw();
+      }
+    }
     if (drag) {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; canvas.classList.add('dragging'); }
@@ -502,6 +541,7 @@ async function start() {
   });
   function clickHex(hex, forceMove) {
     if (!hex) return;
+    if (ui.gotoMode) { doGoto(hex); return; }
     const [c, r] = hex;
     const mine = game.unitsAt(c, r).filter(u => u.civ === game.state.player);
     const cp = game.campusAt(c, r);
@@ -543,11 +583,14 @@ async function start() {
     else if (k === 'p') order('poach');
     else if (k === 'r') order('road');
     else if (k === 's') order('sentry');
+    else if (k === 'g') order('goto');
+    else if (k === 'h' && ui.active) order('gotocampus');
     else if (k === 'n') nextUnit(ui.active);
     else if (k === 'c') { const h = ui.active ? ui.active.hex : myCampuses()[0].hex; R.centerOn(...h); }
     else if (k === 'g') { R.view.grid = !R.view.grid; R.draw(); }
     else if (e.key === '+' || e.key === '=') R.zoom(1);
     else if (e.key === '-' || e.key === '_') R.zoom(-1);
+    else if (e.key === 'Escape' && ui.gotoMode) { endGotoMode(); setStatus('Go To cancelled.'); renderSelection(); R.draw(); }
     else if (e.key === 'Escape') { closeMenus(); ui.campus = null; renderSelection(); R.draw(); }
   });
 
@@ -583,10 +626,11 @@ async function start() {
     'pedia-concepts': () => dialog('Collegiopedia: how higher ed works here', CONCEPTS), report: () => dialog('Fiscal Year Report', reportTable() + `<p class="small muted">The game ends in ${END_YEAR}. Score = students ÷ 250 + Prestige + 2 × treasury ($M) + 5 per campus.</p>`), budget: () => budgetDialog(), wonders: () => wondersDialog(),
     'pedia-buildings': () => dialog('Collegiopedia: improvements', `<table>${Object.values(BUILDINGS).map(b => `<tr><th>${esc(b.name)}</th><td class="small">${b.cost} Grants · ${money(b.upkeep)}/turn. ${esc(b.about)}</td></tr>`).join('')}</table>`),
     'pedia-techs': () => dialog('Collegiopedia: techs', `<table>${TECHS.map(t => `<tr><th>${esc(t.name)}</th><td class="small">${t.year} · ${t.cost} points. ${esc(t.text)}</td></tr>`).join('')}</table>`),
-    found: () => order('found'), road: () => order('road'),
+    found: () => order('found'), road: () => order('road'), goto: () => order('goto'), gotocampus: () => order('gotocampus'),
     help: () => dialog('How to play', `<table>
       <tr><th>Select</th><td>Click a unit or campus. Click a campus again to pick a unit standing in it. Units waiting for orders blink.</td></tr>
       <tr><th>Move</th><td>Click any hex to send the active unit there (right-click to move onto your own campus), use the <kbd>arrow keys</kbd> (Shift + arrows scrolls the map), or the keys: <kbd>W</kbd>/<kbd>E</kbd> up-left/up-right, <kbd>A</kbd>/<kbd>D</kbd> left/right, <kbd>Z</kbd>/<kbd>X</kbd> down-left/down-right.</td></tr>
+      <tr><th>Go To</th><td>Press <kbd>G</kbd> (or Orders → Go to), then click anywhere on the map. A yellow line shows the route and how many turns it takes. The unit walks there by itself over the next turns, rerouting around anything in the way. <kbd>H</kbd> picks one of your campuses from a list. <kbd>Esc</kbd> cancels.</td></tr>
       <tr><th>Orders</th><td><kbd>B</kbd> found campus, <kbd>R</kbd> build road, <kbd>Space</kbd> skip, <kbd>S</kbd> sentry, <kbd>N</kbd> next unit.</td></tr>
       <tr><th>Turn</th><td><kbd>Enter</kbd> ends the turn (two years pass).</td></tr>
       <tr><th>Map</th><td>Drag or arrow keys to scroll, wheel or <kbd>+</kbd>/<kbd>−</kbd> to zoom, <kbd>C</kbd> to center.</td></tr>
@@ -603,10 +647,23 @@ async function start() {
   };
   document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); closeMenus(); actions[b.dataset.act]?.(b); }));
 
-  function setStatus(t) { $('statusbar').textContent = t; }
+  // A combat result stays in the status bar for a few seconds; later messages are added after it instead of replacing it.
+  function setStatus(t) {
+    const h = ui.statusHold;
+    $('statusbar').textContent = h && h.until > Date.now() && t !== h.text ? `${h.text}   ·   ${t}` : t;
+  }
   function flashStatus(t, good) {
+    ui.statusHold = { text: t, until: Date.now() + 6000 };
     const el = $('statusbar'); el.textContent = t;
     el.classList.remove('flash-good', 'flash-bad'); void el.offsetWidth; el.classList.add(good ? 'flash-good' : 'flash-bad');
+  }
+
+  function combatFx(hex, text, color) {
+    const now = Date.now();
+    ui.fx = (ui.fx || []).filter(f => f.until > now);
+    ui.fx.push({ hex: [...hex], text, color, ms: 1800, until: now + 1800 });
+    const tick = () => { R.draw(); if (ui.fx.some(f => f.until > Date.now())) requestAnimationFrame(tick); else R.draw(); };
+    requestAnimationFrame(tick);
   }
 
   setInterval(() => { if (ui.active && !ui.queue.length) { ui.blink = !ui.blink; R.draw(); } else if (ui.blink) { ui.blink = false; R.draw(); } }, 450);

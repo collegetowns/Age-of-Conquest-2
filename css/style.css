@@ -121,3 +121,6 @@ label.level-row:has(input:checked) { background: #fff6d6; border-color: #8a6d1d;
 label.civ-row { border-left: 6px solid var(--civ); }
 .dialog.wide:has(.newgame) { width: min(900px, 94vw); max-height: 92vh; overflow: auto; }
 label.level-row.compact { padding: 3px 8px; }
+canvas.goto { cursor: crosshair; }
+.btn.on { background: #ffe9a8; }
+button.link-row { display: block; width: 100%; text-align: left; }

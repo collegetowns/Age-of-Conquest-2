@@ -231,7 +231,7 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       ctx.beginPath(); ctx.ellipse(fx, fy - sc, w * 0.32, Math.max(2, sc * 1.6), 0, 0, Math.PI * 2); ctx.fill();
       if (list.length > 1) { const g2 = sprites.outlined(UNIT_SPRITE[list.find(u => u !== top).type], civColor(top.civ)); ctx.globalAlpha = 0.85; ctx.drawImage(g2, Math.round(fx - w / 2 + 4 * sc), Math.round(fy - h + 1 * sc - 3 * sc), w, h); ctx.globalAlpha = 1; }
       ctx.drawImage(img, Math.round(fx - w / 2), Math.round(fy - h + 3 * sc), w, h);
-      const tag = top.task === 'road' ? 'R' : top.sentry ? 'S' : list.length > 1 ? '+' + (list.length - 1) : '';
+      const tag = top.task === 'road' ? 'R' : top.goal ? 'G' : top.sentry ? 'S' : list.length > 1 ? '+' + (list.length - 1) : '';
       if (tag) {
         const bx = Math.round(fx + w * 0.22), by = Math.round(fy - h * 0.72), bs = Math.max(11, sc * 6);
         ctx.fillStyle = tag.startsWith('+') ? '#fff' : civColor(top.civ); ctx.fillRect(bx, by, bs, bs); ctx.strokeStyle = tag.startsWith('+') ? '#000' : '#fff'; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, bs - 1, bs - 1);
@@ -255,6 +255,35 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       const [cx, cy] = toScreen(...world.uv(...ui.tile));
       hexPath(cx, cy, hw * 0.96); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
     }
+    // 7. Go To: preview while choosing, and the destination flag of the active unit
+    const pathLine = (from, path, color) => {
+      ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); ctx.beginPath();
+      [from, ...path].forEach((h, i) => { const [x, y] = toScreen(...world.uv(...h)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.stroke(); ctx.setLineDash([]);
+    };
+    const flag = (h, text, color) => {
+      const [x, y] = toScreen(...world.uv(...h));
+      hexPath(x, y, hw * 0.9); ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.stroke();
+      if (text) { ctx.font = `bold ${Math.max(11, hw * 0.34)}px Versa, Tahoma, sans-serif`; const w = ctx.measureText(text).width;
+        ctx.fillStyle = color; ctx.fillRect(x - w / 2 - 5, y - hw * 0.95, w + 10, hw * 0.42); ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y - hw * 0.74); }
+    };
+    if (ui.gotoPreview && ui.active) {
+      const p = ui.gotoPreview;
+      if (p.path) { pathLine(ui.active.hex, p.path, '#ffd24a'); flag(p.path[p.path.length - 1], p.turns === 1 ? 'this turn' : `${p.turns} turns`, '#ffd24a'); }
+      else if (p.hex) flag(p.hex, 'no route', '#ff7b6b');
+    } else if (ui.active && ui.active.goal) flag(ui.active.goal, 'Go To', '#ffd24a');
+    // 8. combat results float over the target for a moment
+    const now = Date.now();
+    (ui.fx || []).forEach(f => {
+      if (f.until < now) return;
+      const [x, y] = toScreen(...world.uv(...f.hex)), t = 1 - (f.until - now) / f.ms;
+      hexPath(x, y, hw * (1 + t * 0.4)); ctx.strokeStyle = f.color; ctx.globalAlpha = 1 - t * 0.6; ctx.lineWidth = 4; ctx.stroke();
+      ctx.font = `bold ${Math.max(14, hw * 0.45)}px Versa, Tahoma, sans-serif`; const w = ctx.measureText(f.text).width;
+      const ty = y - hw * (1.1 + t * 0.5);
+      ctx.fillStyle = 'rgba(0,0,0,.8)'; ctx.fillRect(x - w / 2 - 8, ty - hw * 0.3, w + 16, hw * 0.6);
+      ctx.fillStyle = f.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(f.text, x, ty);
+      ctx.globalAlpha = 1;
+    });
     drawMinimap();
   }
 

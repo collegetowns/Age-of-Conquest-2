@@ -92,7 +92,7 @@ const STAGE_NOTES = {
 const START_SPOTS = {
   uc: [[13.4, 25.2, 2]],
   landgrant: [[42.4, 21.5, 2]],
-  catholic: [[55.5, 20.3, 2]],
+  catholic: [[54.3, 22.7, 2]],
   hbcu: [[59.3, 31.5, 2]]
 };
 
@@ -533,7 +533,7 @@ export function createGame(world, opts = {}) {
     const key = h => h[0] + ',' + h[1];
     const open = [{ h: u.hex, g: 0, f: 0 }], came = new Map(), gs = new Map([[key(u.hex), 0]]);
     let guard = 0;
-    while (open.length && guard++ < 6000) {
+    while (open.length && guard++ < 20000) {
       open.sort((a, b) => a.f - b.f);
       const cur = open.shift();
       if (cur.h[0] === goal[0] && cur.h[1] === goal[1]) {
@@ -549,11 +549,35 @@ export function createGame(world, opts = {}) {
     }
     return null;
   }
+  // Go To (Civ II's G): a long-range destination the unit keeps walking toward, turn after turn.
+  // If the destination is a rival campus or unit, the unit heads for the nearest open hex beside it.
+  function setGoto(u, goal) {
+    let dest = goal;
+    if (!passable(u, ...goal)) {
+      dest = world.neighbors(...goal).filter(h => passable(u, ...h)).sort((a, b) => world.distHex(a, u.hex) - world.distHex(b, u.hex))[0];
+      if (!dest) return { ok: false, why: 'No open hex next to that target.' };
+    }
+    if (dest[0] === u.hex[0] && dest[1] === u.hex[1]) return { ok: false, why: 'Already there.' };
+    const path = findPath(u, dest);
+    if (!path) return { ok: false, why: "Can't find a way there over land." };
+    u.goal = dest; u.path = path; u.sentry = false;
+    return { ok: true, turns: pathTurns(u, path) };
+  }
+  function pathTurns(u, path) {
+    let cost = 0, prev = u.hex; path.forEach(h => { cost += stepCost(prev, h); prev = h; });
+    const per = unitDef(u.type).moves * 3;
+    return cost <= u.moves ? 1 : 1 + Math.ceil((cost - u.moves) / per); // 1 = arrives this turn
+  }
   function advance(u) {
     const events = [];
     while (u.path && u.path.length && u.moves > 0) {
-      const next = u.path[0];
-      if (!passable(u, ...next)) { u.path = null; break; }
+      let next = u.path[0];
+      if (!passable(u, ...next)) {
+        // blocked: reroute toward the Go To destination, or give up
+        const again = u.goal && passable(u, ...u.goal) ? findPath(u, u.goal) : null;
+        if (!again || !again.length) { u.path = null; u.goal = null; u._blocked = true; break; }
+        u.path = again; next = u.path[0];
+      }
       u.moves = Math.max(0, u.moves - stepCost(u.hex, next));
       u.hex = next; u.path.shift();
       const hi = hutAt(...next);
@@ -561,6 +585,7 @@ export function createGame(world, opts = {}) {
       updateFog();
     }
     if (u.path && !u.path.length) u.path = null;
+    if (!u.path && u.goal) { if (u.hex[0] === u.goal[0] && u.hex[1] === u.goal[1]) u._arrived = true; u.goal = null; }
     return events;
   }
 
@@ -988,6 +1013,11 @@ export function createGame(world, opts = {}) {
     world.computeDevelopment(state.year);
     state.units.forEach(u => { u.moves = u.task ? 0 : unitDef(u.type).moves * 3; u.shaken = 0; });
     state.units.filter(u => u.civ === state.player && u.path).forEach(u => events.push(...advance(u)));
+    state.units.filter(u => u.civ === state.player && (u._arrived || u._blocked)).forEach(u => {
+      const near = state.campuses.slice().sort((a, b) => world.distHex(a.hex, u.hex) - world.distHex(b.hex, u.hex))[0];
+      notes.push(`${unitDef(u.type).name} ${u._arrived ? 'reached its Go To destination' : 'found its route blocked and stopped'}${near ? ` near ${near.name}` : ''}.`);
+      delete u._arrived; delete u._blocked;
+    });
     renameAll();
     updateFog();
     state.campuses.filter(c => c.civ === state.player).forEach(cp => {
@@ -1106,7 +1136,7 @@ export function createGame(world, opts = {}) {
       const spot = state.huts.length ? state.huts.shift() : null;
       if (spot) addCampus(P, [spot[0], spot[1]], 3);
     }
-    state.units.filter(u => u.civ === P).forEach(u => { u.path = null; u.sentry = false; u._goal = undefined; u.moves = unitDef(u.type).moves * 3; });
+    state.units.filter(u => u.civ === P).forEach(u => { u.path = null; u.goal = null; u.sentry = false; u._goal = undefined; u.moves = unitDef(u.type).moves * 3; });
     // every campus you inherit gets at least one defender
     state.campuses.filter(c => c.civ === P).forEach(cp => {
       if (!state.units.some(u => u.civ === P && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1] && ['adjuncts', 'faculty'].includes(u.type)))
@@ -1120,7 +1150,7 @@ export function createGame(world, opts = {}) {
   updateFog();
   const api = {
     state, world, siteOk, ring: ringHexes, moodOf, setGov, senateVote, rankScores, adjacentRivals, attack, canAttack, attackOdds, enemyUnitsAt, defenseOf, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
-    campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, findPath, advance, passable, canFound, found, startRoad,
+    campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, findPath, advance, setGoto, pathTurns, passable, canFound, found, startRoad,
     endTurn, startTurnUnits, updateFog, moveCost, buildOptions, buildInfo, buyPrice, sellBuilding, availableTechs, setResearch, knows, ownsWonder
   };
   if (!opts.saved && state.startYear > 1946) fastForward(state.startYear);
