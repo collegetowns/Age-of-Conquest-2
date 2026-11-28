@@ -299,6 +299,8 @@ async function start() {
         ui.anim.k = Math.min(1, t / OUT) * 0.62;
         if (t >= OUT) {
           res = resolve(); tHit = now; ui.anim.shake = true;
+          // the result label appears on impact
+          combatFx(target, res.title === 'Hostile takeover' ? 'Taken over!' : res.title === 'Vetoed' ? 'Vetoed' : res.won ? 'Victory!' : 'Defeat', res.won ? '#7CFC8A' : '#ff6b5b');
           const alive = id => game.state.units.some(x => x.id === id);
           const ms = 900, until = performance.now() + ms;
           ui.ghosts = (ui.ghosts || []).filter(g => g.until > performance.now());
@@ -317,9 +319,11 @@ async function start() {
         if (tb >= HOLD + BACK) ui.anim = null;
       }
       R.draw();
-      const ghosts = (ui.ghosts || []).some(g => g.until > performance.now());
-      if (!res || ui.anim) requestAnimationFrame(step);
-      else { ui.busy = false; done(res); if (ghosts) { const tick = () => { R.draw(); if ((ui.ghosts || []).some(g => g.until > performance.now())) requestAnimationFrame(tick); }; requestAnimationFrame(tick); } }
+      // keep playing until the lunge, the bounce, the fade-outs and the result label have all finished; only then report
+      const pt = performance.now();
+      const busy = !res || ui.anim || (ui.ghosts || []).some(g => g.until > pt) || (ui.fx || []).some(f => f.until > Date.now() + 250);
+      if (busy) requestAnimationFrame(step);
+      else { ui.busy = false; done(res); }
     };
     requestAnimationFrame(step);
   }
@@ -352,7 +356,6 @@ async function start() {
     {
       {
         refreshStatus(); save();
-        combatFx(target, res.title === 'Hostile takeover' ? 'Taken over!' : res.title === 'Vetoed' ? 'Vetoed' : res.won ? 'Victory!' : 'Defeat', res.won ? '#7CFC8A' : '#ff6b5b');
         // Only a change of hands (or a Senate veto) gets a popup; ordinary fights report in the status bar.
         const big = res.title === 'Hostile takeover' || res.title === 'Vetoed';
         ui.active = null;
@@ -591,12 +594,12 @@ async function start() {
 
   // ----- player preferences (kept between games) -----
   const PREFS_KEY = 'aoc2-prefs';
-  let prefs = { battleReports: true, moveHints: 'compass' };
+  let prefs = { battleReports: true, moveHints: 'hover' };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (e) {}
-  if (!['compass', 'letters', 'off'].includes(prefs.moveHints)) prefs.moveHints = 'compass';
-  const HINT_NAMES = { compass: 'a compass in the map corner', letters: 'small letters around the unit', off: 'off' };
+  if (!['hover', 'compass', 'letters', 'off'].includes(prefs.moveHints) || prefs.hintsV !== 2) { prefs.moveHints = 'hover'; prefs.hintsV = 2; }
+  const HINT_NAMES = { hover: 'point at your unit to see its six directions', compass: 'a compass in the map corner', letters: 'small letters around the unit', off: 'off' };
   function cycleHints() {
-    const order = ['compass', 'letters', 'off'];
+    const order = ['hover', 'compass', 'letters', 'off'];
     prefs.moveHints = order[(order.indexOf(prefs.moveHints) + 1) % order.length]; ui.hints = prefs.moveHints; savePrefs();
     setStatus(`Movement key hints: ${HINT_NAMES[prefs.moveHints]}. Press K to switch.`); R.draw();
   }
@@ -613,6 +616,11 @@ async function start() {
   canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: false }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     const rect = canvas.getBoundingClientRect();
+    if (!drag && ui.active) {
+      const h = R.screenToHex(e.clientX - rect.left, e.clientY - rect.top);
+      const over = !!h && h[0] === ui.active.hex[0] && h[1] === ui.active.hex[1];
+      if (over !== !!ui.hoverUnit) { ui.hoverUnit = over; R.draw(); }
+    }
     if (ui.gotoMode && ui.active && !drag) {
       const h = R.screenToHex(e.clientX - rect.left, e.clientY - rect.top);
       const key = h ? h.join(',') : '';
@@ -742,7 +750,7 @@ async function start() {
     help: () => dialog('How to play', `<table>
       <tr><th>Select</th><td>Click a unit or campus. Click a campus again to pick a unit standing in it. Units waiting for orders blink.</td></tr>
       <tr><th>Move</th><td>Click any hex to send the active unit there (right-click to move onto your own campus), use the <kbd>arrow keys</kbd> (Shift + arrows scrolls the map), or the keys: <kbd>W</kbd>/<kbd>E</kbd> up-left/up-right, <kbd>A</kbd>/<kbd>D</kbd> left/right, <kbd>Z</kbd>/<kbd>X</kbd> down-left/down-right.</td></tr>
-      <tr><th>Six directions</th><td>Hexes have six neighbors. With a unit selected, a small compass in the corner of the map shows the key for each neighbor, red where an enemy is (<kbd>K</kbd> switches to small letters around the unit, or off): <kbd>W</kbd> <kbd>E</kbd> up-left/up-right, <kbd>A</kbd> <kbd>D</kbd> left/right, <kbd>Z</kbd> <kbd>X</kbd> down-left/down-right. Arrow keys work too: press <kbd>↑</kbd>+<kbd>←</kbd> together for up-left, and so on; <kbd>↑</kbd> alone zigzags straight up. The number pad works like Civ II (7 9 4 6 1 3).</td></tr>
+      <tr><th>Six directions</th><td>Hexes have six neighbors. With a unit selected, point at your unit and lines light up to its six neighbors with their keys, red where an enemy is (<kbd>K</kbd> switches to a corner compass, small letters, or off): <kbd>W</kbd> <kbd>E</kbd> up-left/up-right, <kbd>A</kbd> <kbd>D</kbd> left/right, <kbd>Z</kbd> <kbd>X</kbd> down-left/down-right. Arrow keys work too: press <kbd>↑</kbd>+<kbd>←</kbd> together for up-left, and so on; <kbd>↑</kbd> alone zigzags straight up. The number pad works like Civ II (7 9 4 6 1 3).</td></tr>
       <tr><th>Go To</th><td>Press <kbd>G</kbd> (or Orders → Go to), then click anywhere on the map. A yellow line shows the route and how many turns it takes. The unit walks there by itself over the next turns, rerouting around anything in the way. <kbd>H</kbd> picks one of your campuses from a list. <kbd>Esc</kbd> cancels.</td></tr>
       <tr><th>Orders</th><td><kbd>B</kbd> found campus, <kbd>R</kbd> build road, <kbd>Space</kbd> skip, <kbd>S</kbd> sentry, <kbd>N</kbd> next unit.</td></tr>
       <tr><th>Turn</th><td><kbd>Enter</kbd> ends the turn (two years pass).</td></tr>
@@ -774,7 +782,7 @@ async function start() {
   function combatFx(hex, text, color) {
     const now = Date.now();
     ui.fx = (ui.fx || []).filter(f => f.until > now);
-    ui.fx.push({ hex: [...hex], text, color, ms: 1800, until: now + 1800 });
+    ui.fx.push({ hex: [...hex], text, color, ms: 1400, until: now + 1400 });
     const tick = () => { R.draw(); if (ui.fx.some(f => f.until > Date.now())) requestAnimationFrame(tick); else R.draw(); };
     requestAnimationFrame(tick);
   }

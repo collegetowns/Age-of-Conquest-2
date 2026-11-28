@@ -294,7 +294,27 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
         : (game.campusAt(...h) && game.campusAt(...h).civ !== ui.active.civ) || state.units.some(o => o.civ !== ui.active.civ && o.hex[0] === h[0] && o.hex[1] === h[1] && fog[h[1]][h[0]] === 2) ? 'enemy' : 'ok';
       const color = k => k === 'enemy' ? '#ff6b5b' : k === 'water' ? 'rgba(255,255,255,.3)' : '#fff';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      if (ui.hints === 'letters' && hw >= 30) {
+      if (ui.hints === 'hover' && ui.hoverUnit) {
+        // point at your unit: glowing spokes to its six neighbors, each tagged with its key
+        const [ux, uy] = toScreen(...world.uv(c, r));
+        ctx.font = `bold ${Math.max(11, Math.round(hw * 0.28))}px Tahoma, sans-serif`;
+        dirs.forEach(([k, h]) => {
+          const t = kind(h); if (!world.inside(...h)) return;
+          const [x, y] = toScreen(...world.uv(...h));
+          const col = t === 'enemy' ? '#ff6b5b' : t === 'water' ? 'rgba(170,200,255,.45)' : '#ffd24a';
+          ctx.save();
+          ctx.shadowColor = col; ctx.shadowBlur = t === 'water' ? 0 : 8;
+          ctx.strokeStyle = col; ctx.lineWidth = t === 'water' ? 1.5 : 3; ctx.lineCap = 'round';
+          if (t === 'water') ctx.setLineDash([3, 4]);
+          ctx.beginPath(); ctx.moveTo(ux + (x - ux) * 0.28, uy + (y - uy) * 0.28); ctx.lineTo(ux + (x - ux) * 0.78, uy + (y - uy) * 0.78); ctx.stroke();
+          ctx.restore();
+          if (t === 'water') return;
+          const lx = ux + (x - ux) * 0.92, ly = uy + (y - uy) * 0.92, rr = Math.max(9, hw * 0.2);
+          ctx.fillStyle = 'rgba(0,0,0,.78)'; ctx.beginPath(); ctx.arc(lx, ly, rr, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = col; ctx.fillText(k, lx, ly + 1);
+        });
+      } else if (ui.hints === 'letters' && hw >= 30) {
         const [ux, uy] = toScreen(...world.uv(c, r));
         ctx.font = `bold ${Math.max(9, Math.round(hw * 0.2))}px Tahoma, sans-serif`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)';
         dirs.forEach(([k, h, ang]) => {
