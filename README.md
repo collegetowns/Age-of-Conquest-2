@@ -9,7 +9,7 @@ It's a static web app: open `index.html` through any web server (GitHub Pages wo
 - [x] Part 1 — Map engine: hex map of North America, development tiles, fog of war, minimap, window frame
 - [x] Part 2 — Campuses, units and the turn loop
 - [x] Part 3 — Tech tree, buildings and campus screen
-- [ ] Part 4 — AI rivals, eras, events and conquest
+- [x] Part 4 — AI rivals, eras, events and conquest
 - [ ] Part 5 — Rankings, governance, polish
 
 ## Editing the pixel art

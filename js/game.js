@@ -1,5 +1,6 @@
 // Game rules: civs, campuses, units, yields, growth, production, research, budget, movement and the turn cycle.
 import { TECHS, BUILDINGS, WONDERS } from './rules.js';
+import { runAI } from './ai.js';
 
 export const ERAS = [
   { name: 'Postwar Boom', from: 1946 }, { name: 'Access Era', from: 1966 }, { name: 'Loan Era', from: 1982 },
@@ -43,6 +44,14 @@ export const UNITS = {
     about: 'Cheap and everywhere. Their real job arrives with conquest in Part 4.' }
 };
 
+export const BARB = { name: 'Barbarians', color: '#5f5e5a' };
+export const BARB_UNITS = {
+  vocational: { name: 'Vocational School', moves: 1, vision: 1, sprite: 'vocational', about: 'Trade schools luring students away from college. They leave after a few turns.' },
+  canadian: { name: 'Canadian Recruiters', moves: 2, vision: 1, sprite: 'canadian', about: 'Cheap tuition from across the border. They leave after a few turns.' }
+};
+export const unitDef = t => UNITS[t] || BARB_UNITS[t];
+export const civColor = id => (CIVS[id] || BARB).color;
+export const END_YEAR = 2040;
 export const BASE_CAP = 8;
 export const MIN_CAMPUS_GAP = 2.6;
 export const growthNeed = size => 8 + size * 4;
@@ -54,7 +63,7 @@ export function createGame(world, opts = {}) {
   const H = p => world.hexOf(...p);
   const state = {
     v: 1, year: 1946, turn: 1, nextId: 1, player: 'directional',
-    civs: {}, campuses: [], units: [], roads: [], huts: [], fog: [], log: [], seenEvents: [], wonders: {}
+    civs: {}, campuses: [], units: [], roads: [], huts: [], fog: [], log: [], seenEvents: [], wonders: {}, ruins: [], flags: {}, over: null, won: []
   };
   Object.keys(CIVS).forEach(id => {
     state.civs[id] = { id, ai: id !== state.player, treasury: id === 'ivy' ? 2.0 : 0.3, prestige: id === 'ivy' ? 8 : 1, named: 0,
@@ -82,14 +91,14 @@ export function createGame(world, opts = {}) {
     const c = state.civs[civ];
     let base = null;
     if (!fixedName) base = civ === 'directional' ? directionalBase(hex) : CIVS[civ].campusNames[c.named++ % CIVS[civ].campusNames.length];
-    const cp = { id: state.nextId++, civ, base, name: fixedName || '', hex, size, growth: 0, store: 0, build: 'u:recruiter', buildings: [], founded: state.year };
+    const cp = { id: state.nextId++, civ, base, name: fixedName || '', hex, size, growth: 0, store: 0, build: 'u:recruiter', buildings: [], founded: state.year, drained: {}, distress: 0, integrate: 0 };
     if (civ !== state.player) cp.build = 'u:adjuncts';
     cp.name = fixedName || fullName(cp);
     state.campuses.push(cp);
     return cp;
   };
   const addUnit = (civ, type, hex) => {
-    const u = { id: state.nextId++, civ, type, hex, moves: UNITS[type].moves * 3, path: null, task: null, taskLeft: 0, sentry: false };
+    const u = { id: state.nextId++, civ, type, hex, moves: unitDef(type).moves * 3, path: null, task: null, taskLeft: 0, sentry: false };
     state.units.push(u);
     return u;
   };
@@ -97,7 +106,7 @@ export function createGame(world, opts = {}) {
   let home;
   if (opts.saved) {
     Object.assign(state, opts.saved);
-    state.wonders = state.wonders || {};
+    state.wonders = state.wonders || {}; state.ruins = state.ruins || []; state.flags = state.flags || {}; state.won = state.won || [];
     Object.values(state.civs).forEach(c => { c.techs = c.techs || []; c.rp = c.rp || 0; c.budget = c.budget || { tuition: 50, aid: 10, research: 40 }; if (c.research === undefined) c.research = null; });
     state.campuses.forEach(cp => { cp.buildings = cp.buildings || []; if (cp.build && !cp.build.includes(':')) cp.build = 'u:' + cp.build; });
   } else {
@@ -185,6 +194,7 @@ export function createGame(world, opts = {}) {
     const sp = specialAt(c, r);
     if (sp) { if (sp.t === 'G') y.g += 2; else y.d += 2; }
     if (state.year < 1956 && (d === 'S' || d === 'C')) y.s += 1; // GI Bill boom
+    if (state.flags.cliff && (d === 'S' || d === 'C')) { const [u, v] = world.uv(c, r); if (u >= 40 && v <= 21) y.s = Math.max(0, y.s - 1); } // the enrollment cliff hits the Northeast and Midwest
     return y;
   }
   function workedTiles(cp) {
@@ -207,6 +217,8 @@ export function createGame(world, opts = {}) {
     if (knows(civ, 'adultlearners')) t.s += 2;
     if (ownsWonder(civ, 'commonapp')) t.s += 2;
     if (campusType(cp) === 'College Town') t.prestige += 0.5;
+    if (state.flags.intl && (cp.buildings.includes('intlcenter') || world.neighbors(...cp.hex).some(h => world.isWater(...h) && world.phys(...h) === '.'))) t.s += 1;
+    if (cp.integrate > 0) t.g = Math.floor(t.g / 2);
     return t;
   }
 
@@ -265,7 +277,7 @@ export function createGame(world, opts = {}) {
     const units = state.units.filter(u => u.civ === civ).length;
     const payroll = Math.max(0, units - cps.length) * 0.05;
     const b = c.budget;
-    const tuition = rev * b.tuition / 100 * 0.1;
+    const tuition = rev * b.tuition / 100 * 0.1 * (state.flags.loans ? 1.3 : 1);
     const rp = rev * b.research / 100 * 1.5 + grants * 0.25 + research;
     const income = tuition + dFlat + c.treasury * interest - upkeep - payroll;
     return { perCampus, rev, grants, rp, prestige, upkeep, payroll, tuition, income, aidShare: b.aid / 100,
@@ -399,16 +411,110 @@ export function createGame(world, opts = {}) {
     return { ok: true };
   }
 
+  // ----- poaching and conquest -----
+  const siteOk = h => world.inside(...h) && !world.isWater(...h) && !campusAt(...h) && state.campuses.every(c => world.distHex(c.hex, h) >= MIN_CAMPUS_GAP);
+  const adjacentRivals = u => state.campuses.filter(c => c.civ !== u.civ && world.distHex(c.hex, u.hex) <= 1.05);
+  const defenders = cp => Math.min(2, state.units.filter(x => x.civ === cp.civ && x.type === 'adjuncts' && x.hex[0] === cp.hex[0] && x.hex[1] === cp.hex[1]).length);
+  function poachAmount(u, cp) {
+    const att = state.civs[u.civ], def = state.civs[cp.civ];
+    let amt = u.type === 'vocational' ? 3 : u.type === 'canadian' ? 4 : 5 + Math.floor((att ? att.prestige : 0) / 12);
+    amt -= Math.floor((def ? def.prestige : 0) / 20) + defenders(cp) * 3;
+    return Math.max(1, amt);
+  }
+  function poach(u, cp, notes) {
+    if (u.moves <= 0) return { ok: false, why: 'No moves left this turn.' };
+    if (world.distHex(cp.hex, u.hex) > 1.05) return { ok: false, why: 'Move next to a rival campus first.' };
+    const amt = poachAmount(u, cp);
+    cp.growth -= amt;
+    cp.drained[u.civ] = (cp.drained[u.civ] || 0) + amt;
+    const home = state.campuses.filter(c => c.civ === u.civ).sort((a, b) => world.distHex(a.hex, u.hex) - world.distHex(b.hex, u.hex))[0];
+    if (home) home.growth += Math.ceil(amt / 2);
+    u.moves = 0;
+    let distressedNow = false;
+    if (cp.size <= 1 && cp.growth < 0 && !cp.distress && topDrainer(cp)) { cp.distress = 3; cp._new = true; distressedNow = true; }
+    if (cp.civ === state.player && notes) notes.push(`${unitDef(u.type).name} (${u.civ === 'barb' ? 'barbarians' : CIVS[u.civ].name}) poached ${amt} students from ${cp.name}.`);
+    return { ok: true, amt, home, distressed: distressedNow, campus: cp };
+  }
+  const topDrainer = cp => Object.entries(cp.drained || {}).filter(([k]) => k !== 'barb' && state.civs[k] && k !== cp.civ).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const eraFactor = () => state.year < 1966 ? 3 : state.year < 1982 ? 2 : state.year < 2000 ? 1.5 : state.year < 2020 ? 1 : 0.6;
+  const mergerCost = cp => +((0.4 + cp.buildings.length * 0.15 + cp.size * 0.1) * eraFactor()).toFixed(2);
+  const teachOutCost = cp => +(0.2 * eraFactor() / 2).toFixed(2);
+  function removeCampus(cp, ruin) {
+    state.campuses = state.campuses.filter(c => c !== cp);
+    Object.keys(state.wonders).forEach(w => { if (state.wonders[w] === cp.id) state.wonders[w] = -1; });
+    state.units.filter(u => u.civ === cp.civ && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1]).forEach(u => {
+      const other = state.campuses.find(c => c.civ === u.civ); if (other) u.hex = other.hex; else state.units = state.units.filter(x => x !== u);
+    });
+    if (ruin) state.ruins.push([...cp.hex]);
+  }
+  function resolveDistress(cp, civId, choice) {
+    const civ = state.civs[civId], loser = CIVS[cp.civ].name, who = CIVS[civId].name;
+    const nearest = state.campuses.filter(c => c.civ === civId).sort((a, b) => world.distHex(a.hex, cp.hex) - world.distHex(b.hex, cp.hex))[0];
+    if (choice === 'merge') {
+      const cost = mergerCost(cp);
+      if (civ.treasury < cost) return { ok: false, why: `A merger costs ${'$' + cost.toFixed(2)}M to pay off its debts.` };
+      civ.treasury = +(civ.treasury - cost).toFixed(2);
+      const oldCiv = cp.civ;
+      cp.civ = civId; cp.distress = 0; cp.drained = {}; cp.growth = 0; cp.integrate = 3; cp.build = 'u:adjuncts';
+      state.units = state.units.filter(u => !(u.civ === oldCiv && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1]));
+      if (cp.base && (civId === 'directional' || civId === 'cc')) cp.name = fullName(cp);
+      return { ok: true, text: `<b>${who}</b> absorbs <b>${cp.name}</b> from ${loser}. Expect a few turns of integration: alumni protests, a mascot fight and half the usual Grants.` };
+    }
+    if (choice === 'teachout') {
+      const cost = teachOutCost(cp);
+      if (civ.treasury < cost) return { ok: false, why: 'Not enough Donations for the Teach-Out paperwork.' };
+      civ.treasury = +(civ.treasury - cost).toFixed(2);
+      if (nearest) nearest.growth += 15 + cp.size * 5;
+      removeCampus(cp, true);
+      return { ok: true, text: `<b>${cp.name}</b> closes under a Teach-Out Agreement. Its students transfer to <b>${nearest ? nearest.name : 'your campuses'}</b>. The empty campus is left as ruins.` };
+    }
+    // let it die
+    civ.prestige = Math.max(0, civ.prestige - 1);
+    state.campuses.filter(c => c !== cp && world.distHex(c.hex, cp.hex) <= 6).forEach(c => { c.growth += c.civ === civId ? 10 : 5; });
+    removeCampus(cp, true);
+    return { ok: true, text: `<b>${cp.name}</b> closes its doors. Its students scatter to nearby campuses, yours most of all. "College killer" headlines cost ${who} 1 Prestige.` };
+  }
+  function civAlive(id) { return state.campuses.some(c => c.civ === id); }
+
+  // ----- barbarians: vocational schools and Canadian recruiters -----
+  function barbarians(notes) {
+    state.units.filter(u => u.civ === 'barb').forEach(u => {
+      u.ttl--;
+      const target = state.campuses.slice().sort((a, b) => world.distHex(a.hex, u.hex) - world.distHex(b.hex, u.hex))[0];
+      if (!target) return;
+      if (world.distHex(target.hex, u.hex) > 1.05) {
+        const spot = world.neighbors(...target.hex).filter(h => passable(u, ...h)).sort((a, b) => world.distHex(a, u.hex) - world.distHex(b, u.hex))[0];
+        if (spot) { u.path = findPath(u, spot); advance(u); }
+      }
+      if (world.distHex(target.hex, u.hex) <= 1.05 && u.moves > 0) poach(u, target, notes);
+    });
+    const gone = state.units.filter(u => u.civ === 'barb' && u.ttl <= 0);
+    if (gone.length) state.units = state.units.filter(u => !gone.includes(u));
+    const rnd = (state.turn * 9301 + 49297) % 233280 / 233280;
+    if (state.year >= 1966 && rnd < Math.min(0.6, 0.2 + (state.year - 1966) / 150) && state.units.filter(u => u.civ === 'barb').length < 6) {
+      const cps = state.campuses; const cp = cps[(state.turn * 7) % cps.length];
+      const spot = ringHexes(cp.hex, 4).filter(h => world.distHex(h, cp.hex) >= 3 && passable({ civ: 'barb' }, ...h) && !unitsAt(...h).length)[(state.turn * 13) % 20];
+      if (spot) { const u = addUnit('barb', 'vocational', spot); u.ttl = 5; if (cp.civ === state.player) notes.push(`A Vocational School is recruiting near ${cp.name}. Station Adjuncts there to resist poaching.`); }
+    }
+    if (state.flags.intl && rnd > 0.55) {
+      const north = state.campuses.filter(c => ringHexes(c.hex, 6).some(h => world.country(...h) === 'C' && !world.isWater(...h)));
+      const cp = north[(state.turn * 5) % Math.max(1, north.length)];
+      const spot = cp && ringHexes(cp.hex, 6).filter(h => world.country(...h) === 'C' && passable({ civ: 'barb' }, ...h)).sort((a, b) => world.distHex(a, cp.hex) - world.distHex(b, cp.hex))[0];
+      if (spot) { const u = addUnit('barb', 'canadian', spot); u.ttl = 5; if (cp.civ === state.player) notes.push(`Canadian Recruiters are crossing the border toward ${cp.name}.`); }
+    }
+  }
+
   // ----- fog of war -----
   function updateFog() {
     const civ = state.player, fog = state.fog;
     for (let r = 0; r < world.rows; r++) for (let c = 0; c < world.cols; c++) if (fog[r][c] === 2) fog[r][c] = 1;
     const see = (hex, rad) => ringHexes(hex, rad).forEach(([c, r]) => { fog[r][c] = 2; });
     state.campuses.filter(c => c.civ === civ).forEach(cp => see(cp.hex, campusRadius(cp)));
-    state.units.filter(u => u.civ === civ).forEach(u => see(u.hex, UNITS[u.type].vision));
+    state.units.filter(u => u.civ === civ).forEach(u => see(u.hex, unitDef(u.type).vision));
   }
 
   // ----- turn cycle -----
+  let distressed = [];
   function processCampus(cp, notes, econ) {
     const pc = econ.perCampus.find(p => p.cp === cp);
     const y = pc.y, mine = cp.civ === state.player;
@@ -423,8 +529,12 @@ export function createGame(world, opts = {}) {
       }
     } else if (cp.growth < 0) {
       if (cp.size > 1) { cp.size--; cp.growth = growthNeed(cp.size) - 1; if (mine) notes.push(`Enrollment falls at ${cp.name}.`); }
-      else cp.growth = 0;
+      else {
+        cp.growth = 0;
+        if (!cp.distress && topDrainer(cp)) { cp.distress = 3; cp._new = true; }
+      }
     }
+    if (cp.integrate > 0) cp.integrate--;
     cp.store += y.g;
     const [kind, id] = cp.build.split(':');
     const info = buildInfo(cp);
@@ -453,27 +563,55 @@ export function createGame(world, opts = {}) {
 
   function endTurn() {
     const notes = [], events = [];
+    distressed = [];
+    Object.keys(state.civs).forEach(id => { if (state.civs[id].ai && civAlive(id)) runAI(api, id, notes); });
+    barbarians(notes);
     const prevEra = eraOf(state.year).name;
     const prevStage = stageOf('directional', state.year, state.civs.directional.techs);
     Object.keys(state.civs).forEach(id => {
       const c = state.civs[id], econ = civEconomy(id);
       c.treasury = Math.max(0, +(c.treasury + econ.income).toFixed(2));
       c.prestige = Math.max(0, +(c.prestige + econ.prestige).toFixed(2));
-      if (!c.ai) {
+      {
         c.rp += econ.rp;
         if (c.research) {
           const t = techById(c.research);
-          if (c.rp >= t.cost) { c.rp -= t.cost; learn(id, t.id, notes); c.research = null; }
+          if (t && c.rp >= t.cost) { c.rp -= t.cost; learn(id, t.id, notes); c.research = null; }
         }
       }
       state.campuses.filter(cp => cp.civ === id).forEach(cp => processCampus(cp, notes, econ));
     });
+    state.campuses.forEach(cp => { Object.keys(cp.drained || {}).forEach(k => { cp.drained[k] = Math.floor(cp.drained[k] * 0.8); if (!cp.drained[k]) delete cp.drained[k]; }); });
+    // Distressed campuses: the civ that drained it most decides. The player gets a choice; AI civs decide on their own.
+    state.campuses.forEach(cp => { if (cp._new) { distressed.push(cp); delete cp._new; } });
+    state.campuses.slice().forEach(cp => {
+      if (!cp.distress) return;
+      if (!distressed.includes(cp)) {
+        if (cp.growth > 4 || cp.size > 1) { cp.distress = 0; if (cp.civ === state.player) notes.push(`${cp.name} has recovered and is no longer Distressed.`); return; }
+        cp.distress--;
+      }
+      const top = topDrainer(cp);
+      if (!top) { cp.distress = 0; return; }
+      if (top === state.player && distressed.includes(cp)) { events.push({ distress: cp.id }); return; }
+      if (top !== state.player) {
+        const c = state.civs[top];
+        const choice = c.treasury >= mergerCost(cp) ? 'merge' : c.treasury >= teachOutCost(cp) ? 'teachout' : 'die';
+        const was = cp.civ;
+        const res = resolveDistress(cp, top, choice);
+        if (res.ok && (was === state.player || top === state.player || state.fog[cp.hex[1]][cp.hex[0]])) events.push({ title: was === state.player ? 'You lost a campus' : 'Consolidation', text: `<p>${res.text}</p>` });
+      } else if (cp.distress <= 0) {
+        const res = resolveDistress(cp, top, 'die');
+        events.push({ title: 'A campus closes', text: `<p>You never decided, so ${res.text}</p>` });
+      }
+      if (cp.civ === state.player && distressed.includes(cp)) events.push({ title: `${cp.name} is Distressed`, text: `<p>Rival recruiters have drained ${cp.name} down to almost nothing. Grow it back, station Adjuncts there, or buy improvements, or it will be absorbed.</p>` });
+    });
+    Object.keys(state.civs).forEach(id => { const c = state.civs[id]; if (!c.dead && !civAlive(id)) { c.dead = true; state.units = state.units.filter(u => u.civ !== id); if (id !== state.player) events.push({ title: `${CIVS[id].name} is gone`, text: `<p>The last ${CIVS[id].name} campus has closed or been absorbed.</p>` }); } });
     state.units.forEach(u => {
       if (u.task === 'road') { u.taskLeft--; if (u.taskLeft <= 0) { addRoad(...u.hex); u.task = null; if (u.civ === state.player) notes.push('Groundskeepers finish a Feeder Road.'); } }
     });
     state.year += 2; state.turn += 1;
     world.computeDevelopment(state.year);
-    state.units.forEach(u => { u.moves = u.task ? 0 : UNITS[u.type].moves * 3; });
+    state.units.forEach(u => { u.moves = u.task ? 0 : unitDef(u.type).moves * 3; });
     state.units.filter(u => u.civ === state.player && u.path).forEach(u => events.push(...advance(u)));
     renameAll();
     updateFog();
@@ -493,6 +631,25 @@ export function createGame(world, opts = {}) {
       state.seenEvents.push('bayhdole');
       events.push({ title: 'The Bayh-Dole Act', text: '<p>Universities can now own patents from federally funded research. If you know Federal Research Contracts, campuses can build a <b>Tech Transfer Office</b>.</p>' });
     }
+    const once = (id, year, fn) => { if (state.year >= year && !state.seenEvents.includes(id)) { state.seenEvents.push(id); const e = fn(); if (e) events.push(e); } };
+    once('loans', 1982, () => { state.flags.loans = true; return { title: 'Federal Student Loans', text: '<p>Washington guarantees student loans, and tuition can rise without anyone noticing yet. <b>Tuition revenue +30%</b> for everyone, for the rest of the game.</p>' }; });
+    once('intl', 2000, () => { state.flags.intl = true; return { title: 'The international student boom', text: '<p>Full-pay students arrive from abroad. Coastal campuses and those with an International Student Center get <b>+1 Students</b>. Canadian Recruiters start working the border.</p>' }; });
+    once('recession', 2008, () => { Object.values(state.civs).forEach(c => { c.treasury = +(c.treasury * 0.85).toFixed(2); }); state.campuses.filter(c => c.civ === 'cc').forEach(c => { c.growth += 10; }); return { title: 'The 2008 Recession', text: '<p>Endowments crash and states cut budgets: every treasury loses <b>15%</b>. Laid-off workers flood Community Colleges.</p>' }; });
+    once('varsityblues', 2019, () => { state.civs.ivy.prestige = Math.max(0, state.civs.ivy.prestige - 6); return { title: 'Varsity Blues', text: '<p>An admissions bribery scandal breaks. Rich parents faked athletic records to buy their kids in. The <b>Ivy League loses 6 Prestige</b>.</p>' }; });
+    once('covid', 2020, () => { let hit = 0; state.campuses.forEach(c => { if (!c.buildings.includes('zoom') && !c.buildings.includes('online') && c.size > 3) { c.size--; hit++; } }); return { title: 'COVID-19', text: `<p>Campuses close overnight. Every campus above size 3 without an Online Division or Zoom Studio <b>loses 1 size</b> (${hit} campuses hit).</p>` }; });
+    once('relief', 2022, () => { Object.values(state.civs).forEach(c => { c.treasury += 1; }); return { title: 'Federal Relief Funds', text: '<p>Washington sends emergency money: <b>+$1.0M</b> to everyone.</p>' }; });
+    once('aicred', 2026, () => { let n = 0; state.campuses.filter(c => c.buildings.includes('online') && c.size >= 10).forEach(c => { state.civs[c.civ].prestige = Math.max(0, state.civs[c.civ].prestige - 3); n++; }); return { title: 'The AI Credibility Crisis', text: `<p>Employers start assuming online coursework was written by AI. Every big campus leaning on an Online Division costs its civ <b>3 Prestige</b> (${n} hit). Physical campuses look better than ever.</p>` }; });
+    once('cliff', 2026, () => { state.flags.cliff = true; return { title: 'The Enrollment Cliff', text: '<p>Fewer babies were born after 2008, and now there are fewer high school graduates. Suburbs and cities in the <b>Northeast and Midwest give 1 fewer Student</b> from now on. Mergers are cheaper than ever.</p>' }; });
+    // victory and defeat (the player)
+    const P = state.player, total = state.campuses.reduce((a, c) => a + c.size, 0), mineSize = state.campuses.filter(c => c.civ === P).reduce((a, c) => a + c.size, 0);
+    const winOnce = (id, title, text) => { if (!state.won.includes(id)) { state.won.push(id); events.push({ title, text, victory: true }); } };
+    if (!civAlive(P)) state.over = { title: 'Your system has closed', text: '<p>Your last campus is gone. Higher education moves on without you.</p>' };
+    else {
+      if (Object.keys(CIVS).every(id => id === P || !civAlive(id))) winOnce('conquest', 'Conquest Victory', '<p>Every rival campus has been absorbed or closed. You are the only higher education left in North America.</p>');
+      if (state.year >= 1966 && mineSize > total / 2) winOnce('enrollment', 'Enrollment Victory', '<p>More than half of all students on the continent are now enrolled with you.</p>');
+      if (state.civs[P].treasury >= 150) winOnce('endowment', 'Endowment Victory', '<p>Your treasury tops $150M. You are now a hedge fund with a university attached.</p>');
+      if (state.year >= END_YEAR) state.over = { title: 'The Fiscal Year Report', text: '' , report: true };
+    }
     return { notes, events };
   }
 
@@ -506,12 +663,22 @@ export function createGame(world, opts = {}) {
     }[era] || '';
   }
 
+  function fiscalReport() {
+    return Object.keys(CIVS).map(id => {
+      const cps = state.campuses.filter(c => c.civ === id), c = state.civs[id];
+      const enrollment = cps.reduce((a, x) => a + x.size * 250, 0);
+      const score = Math.round(enrollment / 250 + c.prestige + c.treasury * 2 + cps.length * 5);
+      return { id, name: CIVS[id].name, campuses: cps.length, enrollment, prestige: Math.floor(c.prestige), treasury: c.treasury, score };
+    }).sort((a, b) => b.score - a.score);
+  }
+
   const startTurnUnits = () => state.units.filter(u => u.civ === state.player && u.moves > 0 && !u.task && !u.sentry && !u.path);
 
   updateFog();
-  return {
-    state, world, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
+  const api = {
+    state, world, siteOk, ring: ringHexes, adjacentRivals, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
     campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, findPath, advance, passable, canFound, found, startRoad,
     endTurn, startTurnUnits, updateFog, moveCost, buildOptions, buildInfo, buyPrice, sellBuilding, availableTechs, setResearch, knows, ownsWonder
   };
+  return api;
 }

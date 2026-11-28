@@ -98,3 +98,7 @@ select { width: 100%; font: inherit; padding: 3px; border: 2px solid; border-col
 .build-name { font-weight: 600; font-size: 14px; }
 .cs select { margin: 2px 0 4px; }
 @media (max-width: 1100px) { .cs-grid { grid-template-columns: 1fr 1fr; grid-template-rows: auto; } .cs-view { grid-column: 1 / -1; order: -1; min-height: 360px; } }
+
+.warn { color: #9b1c1c; font-weight: 700; margin: 4px 0; }
+.dialog tr.me td { background: #e8e1c8; font-weight: 600; }
+.dialog .dbtns { flex-wrap: wrap; }

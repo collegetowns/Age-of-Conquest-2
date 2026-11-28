@@ -2,7 +2,7 @@
 import { createWorld, TILE_INFO, PHYS_NAMES } from './world.js';
 import { loadSprites } from './sprites.js';
 import { createRenderer } from './render.js';
-import { createGame, CIVS, UNITS, eraOf, growthNeed, techById } from './game.js';
+import { createGame, CIVS, UNITS, eraOf, growthNeed, techById, END_YEAR } from './game.js';
 import { TECHS, BUILDINGS, WONDERS } from './rules.js';
 import { openCampusScreen } from './campusview.js';
 
@@ -77,11 +77,14 @@ async function start() {
         <div class="orders">
           ${u.type === 'committee' ? `<button class="btn" data-ord="found" ${found.ok ? '' : `title="${esc(found.why)}"`}>Found campus <kbd>B</kbd></button>` : ''}
           ${u.type === 'groundskeepers' ? '<button class="btn" data-ord="road">Build road <kbd>R</kbd></button>' : ''}
+          ${u.type === 'recruiter' && game.adjacentRivals(u).length ? `<button class="btn" data-ord="poach">Poach students <kbd>P</kbd></button>` : ''}
           <button class="btn" data-ord="skip">Skip <kbd>Space</kbd></button>
           <button class="btn" data-ord="sentry">Sentry <kbd>S</kbd></button>
           <button class="btn" data-ord="next">Next unit <kbd>N</kbd></button>
         </div>
         ${found && !found.ok ? `<div class="muted small">${esc(found.why)}</div>` : ''}
+        ${u.type === 'recruiter' ? `<div class="muted small">${game.adjacentRivals(u).length ? `Next to ${esc(game.adjacentRivals(u)[0].name)}: poaching takes about ${game.poachAmount(u, game.adjacentRivals(u)[0])} of its students' growth.` : 'Move next to a rival campus to poach its students.'}</div>` : ''}
+        ${u.type === 'adjuncts' ? '<div class="muted small">Adjuncts stationed on a campus make it harder to poach (up to two count).</div>' : ''}
         <div class="muted small">Click a hex or use the arrow keys to move. Shift + arrows scrolls the map.</div>`;
       const sc = $('sel-sprite').getContext('2d'); sc.imageSmoothingEnabled = false;
       sc.fillStyle = '#ece7d6'; sc.fillRect(0, 0, 32, 32); sc.drawImage(sprites.get(t.sprite, CIVS[u.civ].color), 0, 0, 32, 32);
@@ -92,7 +95,16 @@ async function start() {
       const cp = ui.campus, y = game.campusYield(cp), need = growthNeed(cp.size);
       const mine = cp.civ === game.state.player;
       title.textContent = cp.name;
-      if (!mine) { box.innerHTML = `<div>${esc(CIVS[cp.civ].name)} · size ${cp.size}</div><div class="muted">${game.campusType(cp)}</div>`; return; }
+      if (!mine) {
+        const drained = (cp.drained || {})[game.state.player] || 0, top = game.topDrainer(cp);
+        box.innerHTML = `<div>${esc(CIVS[cp.civ].name)} · size ${cp.size} · ${game.campusType(cp)}</div>
+          ${cp.distress ? `<div class="warn">Distressed (${cp.distress} turns left)</div>` : ''}
+          <div class="small">Your recent poaching: <b>${drained}</b>${top && top !== game.state.player ? ` · ${esc(CIVS[top].name)} is draining it more` : ''}</div>
+          <div class="small muted">Merger would cost about $${game.mergerCost(cp).toFixed(2)}M right now (cheaper in later eras). Drain it to size 1 with Admissions Recruiters to make it Distressed.</div>
+          ${cp.distress && top === game.state.player ? '<div class="orders"><button class="btn" id="decide">Decide its fate</button></div>' : ''}`;
+        $('decide')?.addEventListener('click', () => showEvents([distressEvent(cp)]));
+        return;
+      }
       const info = game.buildInfo(cp), left = Math.max(0, info.cost - cp.store);
       const turns = y.g > 0 ? Math.ceil(left / y.g) : '—';
       const surplus = y.s - cp.size * 2;
@@ -146,6 +158,16 @@ async function start() {
     } else if (kind === 'road') {
       const res = game.startRoad(u); if (!res.ok) { setStatus(res.why); return; }
       ui.active = null; afterAction();
+    } else if (kind === 'poach') {
+      if (u.type !== 'recruiter') { setStatus('Only Admissions Recruiters poach students.'); return; }
+      const t = game.adjacentRivals(u)[0];
+      if (!t) { setStatus('Move next to a rival campus first.'); return; }
+      const res = game.poach(u, t);
+      if (!res.ok) { setStatus(res.why); return; }
+      setStatus(`Your recruiters poach ${res.amt} students' worth of growth from ${t.name}${res.home ? `; ${res.home.name} gains ${Math.ceil(res.amt / 2)}` : ''}. Keep it up and it will become Distressed.`);
+      ui.active = null;
+      if (res.distressed) { delete t._new; showEvents([distressEvent(t)], () => afterAction()); return; }
+      afterAction();
     } else if (kind === 'skip') { u.moves = 0; ui.active = null; afterAction(); }
     else if (kind === 'sentry') { u.sentry = true; ui.active = null; afterAction(); }
     else if (kind === 'next') { u._skipOnce = true; nextUnit(u); }
@@ -191,6 +213,7 @@ async function start() {
   // ----- end turn -----
   function endTurn() {
     if (ui.queue.length) return;
+    if (game.state.over) { endScreen(); return; }
     const { notes, events } = game.endTurn();
     ui.campus = null;
     refreshStatus(); save();
@@ -200,8 +223,40 @@ async function start() {
     const report = text.length ? [{ title: `${game.state.year}: campus report`, text: '<ul>' + text.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>' }] : [];
     const found = techs.map(t => ({ title: 'Your Provost reports a breakthrough', text: `<p>Your faculty have mastered <b>${esc(t.name)}</b>.</p><p>${esc(t.text)}</p>` }));
     const after = () => { if (!game.state.civs[game.state.player].research && game.availableTechs(game.state.player).length) researchDialog(() => nextUnit()); else nextUnit(); };
-    const all = [...found, ...events, ...report];
+    const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e).filter(Boolean);
+    const all = [...found, ...evs, ...report];
+    if (game.state.over) { showEvents(all, () => endScreen()); if (!all.length) endScreen(); return; }
     if (all.length) showEvents(all, after); else after();
+  }
+
+  // ----- conquest choices -----
+  function distressEvent(cp) {
+    const civ = game.state.civs[game.state.player], m = game.mergerCost(cp), t = game.teachOutCost(cp);
+    const act = choice => () => {
+      const res = game.resolveDistress(cp, game.state.player, choice);
+      if (!res.ok) { setStatus(res.why); showEvents([distressEvent(cp)]); return; }
+      showEvents([{ title: choice === 'merge' ? 'Merger complete' : choice === 'teachout' ? 'Teach-Out complete' : 'A campus closes', text: `<p>${res.text}</p>` }]);
+      game.updateFog(); refreshStatus(); save(); ui.campus = null; renderSelection(); R.draw();
+    };
+    return { title: `${cp.name} is Distressed`, wide: true, text: `
+      <p>Your recruiters have drained <b>${esc(cp.name)}</b> (${esc(CIVS[cp.civ].name)}) down to almost nothing. You drained it most, so you decide what happens. You have <b>$${civ.treasury.toFixed(2)}M</b>.</p>
+      <table>
+        <tr><th>Merger</th><td>$${m.toFixed(2)}M</td><td>Take it over: its buildings, land and faculty. A few turns of integration at half Grants.</td></tr>
+        <tr><th>Teach-Out</th><td>$${t.toFixed(2)}M</td><td>Its students transfer to your nearest campus; the buildings and debt are left behind.</td></tr>
+        <tr><th>Let it die</th><td>Free</td><td>It closes. Students scatter to nearby campuses, yours most. −1 Prestige for the headlines.</td></tr>
+        <tr><th>Wait</th><td>—</td><td>Decide later from its panel. If it stays Distressed for ${cp.distress} more turns, it closes anyway.</td></tr>
+      </table>`,
+      buttons: [{ label: `Merge ($${m.toFixed(2)}M)`, act: act('merge') }, { label: `Teach-Out ($${t.toFixed(2)}M)`, act: act('teachout') }, { label: 'Let it die', act: act('die') }, { label: 'Wait' }] };
+  }
+  function reportTable() {
+    const rows = game.fiscalReport();
+    return `<table><tr><th>Civ</th><th>Campuses</th><th>Students</th><th>Prestige</th><th>Treasury</th><th>Score</th></tr>${rows.map(r => `<tr${r.id === game.state.player ? ' class="me"' : ''}><td>${esc(r.name)}</td><td>${r.campuses}</td><td>${r.enrollment.toLocaleString()}</td><td>${r.prestige}</td><td>$${r.treasury.toFixed(1)}M</td><td><b>${r.score}</b></td></tr>`).join('')}</table>`;
+  }
+  function endScreen() {
+    const o = game.state.over; if (!o) return;
+    const rows = game.fiscalReport(), rank = rows.findIndex(r => r.id === game.state.player) + 1;
+    const text = o.report ? `<p>It's ${game.state.year}. The board has seen the numbers. You finish <b>#${rank} of ${rows.length}</b>${game.state.won.length ? `, with ${game.state.won.length} victor${game.state.won.length > 1 ? 'ies' : 'y'} along the way` : ''}.</p>${reportTable()}<p class="small muted">Score = students ÷ 250 + Prestige + 2 × treasury ($M) + 5 per campus.</p>` : o.text + reportTable();
+    showEvents([{ title: o.title, text, wide: true, buttons: [{ label: 'New game', act: () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} boot(null); } }, { label: 'Keep looking at the map' }] }]);
   }
 
   // ----- research -----
@@ -358,6 +413,7 @@ async function start() {
     else if (e.key === ' ') { e.preventDefault(); order('skip'); }
     else if (['q', 'w', 'e', 'a', 'd', 'z', 'x'].includes(k)) moveDir(k === 'q' ? 'a' : k);
     else if (k === 'b') order('found');
+    else if (k === 'p') order('poach');
     else if (k === 'r') order('road');
     else if (k === 's') order('sentry');
     else if (k === 'n') nextUnit(ui.active);
@@ -388,7 +444,7 @@ async function start() {
     },
     new: () => dialog('New game', '<p>Start over in 1946? Your current game will be lost.</p>', [{ label: 'Start over', act: () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} boot(null); } }, { label: 'Cancel' }]),
     endturn: () => endTurn(),
-    research: () => researchDialog(), budget: () => budgetDialog(), wonders: () => wondersDialog(),
+    research: () => researchDialog(), report: () => dialog('Fiscal Year Report', reportTable() + `<p class="small muted">The game ends in ${END_YEAR}. Score = students ÷ 250 + Prestige + 2 × treasury ($M) + 5 per campus.</p>`), budget: () => budgetDialog(), wonders: () => wondersDialog(),
     'pedia-buildings': () => dialog('Collegiopedia: improvements', `<table>${Object.values(BUILDINGS).map(b => `<tr><th>${esc(b.name)}</th><td class="small">${b.cost} Grants · ${money(b.upkeep)}/turn. ${esc(b.about)}</td></tr>`).join('')}</table>`),
     'pedia-techs': () => dialog('Collegiopedia: techs', `<table>${TECHS.map(t => `<tr><th>${esc(t.name)}</th><td class="small">${t.year} · ${t.cost} points. ${esc(t.text)}</td></tr>`).join('')}</table>`),
     found: () => order('found'), road: () => order('road'),
@@ -399,6 +455,7 @@ async function start() {
       <tr><th>Turn</th><td><kbd>Enter</kbd> ends the turn (two years pass).</td></tr>
       <tr><th>Map</th><td>Drag or arrow keys to scroll, wheel or <kbd>+</kbd>/<kbd>−</kbd> to zoom, <kbd>C</kbd> to center.</td></tr>
       <tr><th>Campuses</th><td>Each works its center plus one Recruitment Area tile per size. Every size uses 2 Students a turn; the rest grows it. Grants build. Double-click a campus (or select it and press Enter) for the campus screen.</td></tr>
+      <tr><th>Conquest</th><td>Move an Admissions Recruiter next to a rival campus and press <kbd>P</kbd> to poach its students. Drain it to size 1 and it becomes Distressed; then choose a Merger, a Teach-Out, or let it die. Adjuncts stationed on a campus defend it.</td></tr>
       <tr><th>Research</th><td>Advisors → Provost picks what to research. Administration → Budget splits revenue between Tuition, Financial Aid and Research.</td></tr></table>`),
     credits: () => dialog('About and credits', `
       <p><b>Higher Ed: Age of Conquest II</b>, a Civ II–inspired strategy game about American higher education, from <a href="https://www.collegetowns.org" target="_blank" rel="noopener">College Towns</a>.</p>

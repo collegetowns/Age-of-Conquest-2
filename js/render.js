@@ -1,6 +1,6 @@
 // Draws the hex map, minimap and markers onto canvases.
 import { SQ } from './world.js';
-import { CIVS } from './game.js';
+import { CIVS, civColor } from './game.js';
 
 const BASE = {
   W: '#2a5d91', coast: '#3b78ad', lake: '#3876b0',
@@ -8,7 +8,7 @@ const BASE = {
   Nwoods: '#5f7f4c', Nscrub: '#8a9a64', Ndesert: '#d6c28f', Nswamp: '#6f8f66', Nmount: '#8d8a7c'
 };
 const FOG_STALE = 'rgba(0,0,0,0.5)';
-const UNIT_SPRITE = { committee: 'committee', recruiter: 'recruiter', groundskeepers: 'groundskeepers', adjuncts: 'adjuncts' };
+const UNIT_SPRITE = { committee: 'committee', recruiter: 'recruiter', groundskeepers: 'groundskeepers', adjuncts: 'adjuncts', vocational: 'vocational', canadian: 'canadian' };
 
 export function tileColor(world, c, r) {
   const d = world.devAt(c, r), p = world.phys(c, r);
@@ -165,6 +165,10 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       const [cx, cy] = toScreen(...world.uv(...h));
       spriteAt(t === 'G' ? 'grants' : 'donations', cx + hw * 0.26, cy + hw * 0.2, iconScale === 2 ? 1 : 1);
     });
+    (state.ruins || []).forEach(h => {
+      if (fog[h[1]][h[0]] === 0) return;
+      const [cx, cy] = toScreen(...world.uv(...h)); spriteAt('ruins', cx, cy, sprScale);
+    });
     state.huts.forEach(h => {
       if (fog[h[1]][h[0]] === 0) return;
       const [cx, cy] = toScreen(...world.uv(...h)); spriteAt('hut', cx, cy, sprScale);
@@ -188,6 +192,12 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(bs * 0.75)}px Tahoma, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(cp.size), Math.round(cx - hw * 0.5 + bs / 2), Math.round(cy - hw * 0.5 + bs / 2 + 1));
       if (hw >= 30) label(cp.name, cx, cy + hw * 0.42, hw >= 44 ? 14 : 12);
+      if (cp.distress) {
+        const s2 = Math.max(14, Math.round(hw * 0.34));
+        ctx.fillStyle = '#c8102e'; ctx.beginPath(); ctx.arc(cx + hw * 0.36, cy - hw * 0.36, s2 / 2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(s2 * 0.8)}px Tahoma, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', cx + hw * 0.36, cy - hw * 0.36 + 1);
+      }
     });
     // 4b. selected campus: Recruitment Area and worked tiles
     if (ui.campus) {
@@ -218,17 +228,17 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       const [cx0, cy0] = toScreen(...world.uv(c, r));
       const onCampus = !!game.campusAt(c, r);
       const sc = hw >= 56 ? 3 : hw >= 30 ? 2 : 1;
-      const img = sprites.outlined(UNIT_SPRITE[top.type], CIVS[top.civ].color);
+      const img = sprites.outlined(UNIT_SPRITE[top.type], civColor(top.civ));
       const w = img.width * sc, h = img.height * sc;
       const fx = onCampus ? cx0 + hw * 0.24 : cx0, fy = onCampus ? cy0 + hw * 0.36 : cy0 + hw * 0.3; // feet position
       ctx.fillStyle = 'rgba(0,0,0,.35)';
       ctx.beginPath(); ctx.ellipse(fx, fy - sc, w * 0.32, Math.max(2, sc * 1.6), 0, 0, Math.PI * 2); ctx.fill();
-      if (list.length > 1) { const g2 = sprites.outlined(UNIT_SPRITE[list.find(u => u !== top).type], CIVS[top.civ].color); ctx.globalAlpha = 0.85; ctx.drawImage(g2, Math.round(fx - w / 2 + 4 * sc), Math.round(fy - h + 1 * sc - 3 * sc), w, h); ctx.globalAlpha = 1; }
+      if (list.length > 1) { const g2 = sprites.outlined(UNIT_SPRITE[list.find(u => u !== top).type], civColor(top.civ)); ctx.globalAlpha = 0.85; ctx.drawImage(g2, Math.round(fx - w / 2 + 4 * sc), Math.round(fy - h + 1 * sc - 3 * sc), w, h); ctx.globalAlpha = 1; }
       ctx.drawImage(img, Math.round(fx - w / 2), Math.round(fy - h + 3 * sc), w, h);
       const tag = top.task === 'road' ? 'R' : top.sentry ? 'S' : list.length > 1 ? '+' + (list.length - 1) : '';
       if (tag) {
         const bx = Math.round(fx + w * 0.22), by = Math.round(fy - h * 0.72), bs = Math.max(11, sc * 6);
-        ctx.fillStyle = tag.startsWith('+') ? '#fff' : CIVS[top.civ].color; ctx.fillRect(bx, by, bs, bs); ctx.strokeStyle = tag.startsWith('+') ? '#000' : '#fff'; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, bs - 1, bs - 1);
+        ctx.fillStyle = tag.startsWith('+') ? '#fff' : civColor(top.civ); ctx.fillRect(bx, by, bs, bs); ctx.strokeStyle = tag.startsWith('+') ? '#000' : '#fff'; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, bs - 1, bs - 1);
         ctx.fillStyle = tag.startsWith('+') ? '#000' : '#fff'; ctx.font = `bold ${Math.round(bs * 0.7)}px Tahoma, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tag, bx + bs / 2, by + bs / 2 + 1);
       }
     });
@@ -263,7 +273,7 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       mctx.fillRect(Math.floor(u * k), Math.floor(v * k), Math.ceil(k) + 1, Math.ceil(k * SQ) + 1);
       if (fog[r][c] === 1) { mctx.fillStyle = FOG_STALE; mctx.fillRect(Math.floor(u * k), Math.floor(v * k), Math.ceil(k) + 1, Math.ceil(k * SQ) + 1); }
     }
-    state.campuses.forEach(cp => { const [c, r] = cp.hex; if (fog[r][c] === 0) return; const [u, v] = world.uv(c, r); mctx.fillStyle = '#fff'; mctx.fillRect(u * k - 2, v * k - 2, 5, 5); mctx.fillStyle = CIVS[cp.civ].color; mctx.fillRect(u * k - 1, v * k - 1, 3, 3); });
+    state.campuses.forEach(cp => { const [c, r] = cp.hex; if (fog[r][c] === 0) return; const [u, v] = world.uv(c, r); mctx.fillStyle = '#fff'; mctx.fillRect(u * k - 2, v * k - 2, 5, 5); mctx.fillStyle = civColor(cp.civ); mctx.fillRect(u * k - 1, v * k - 1, 3, 3); });
     mctx.strokeStyle = '#fff'; mctx.lineWidth = 1;
     mctx.strokeRect(view.camX / view.hw * k + 0.5, view.camY / view.hw * k + 0.5, view.w / view.hw * k, view.h / view.hw * k);
   }
