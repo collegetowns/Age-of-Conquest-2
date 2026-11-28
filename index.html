@@ -16,6 +16,7 @@
     <div class="menu" data-menu="game"><button>Game</button>
       <div class="dropdown">
         <button data-act="new">New game</button>
+        <button data-act="help">How to play</button>
         <button data-act="credits">About and credits</button>
       </div>
     </div>
@@ -32,7 +33,7 @@
       </div>
     </div>
     <div class="menu" data-menu="orders"><button>Orders</button>
-      <div class="dropdown"><button data-act="soon" data-part="2">Found campus</button><button data-act="soon" data-part="2">Build feeder road</button></div>
+      <div class="dropdown"><button data-act="found">Found campus <kbd>B</kbd></button><button data-act="road">Build feeder road <kbd>R</kbd></button><button data-act="endturn">End turn <kbd>Enter</kbd></button></div>
     </div>
     <div class="menu" data-menu="advisors"><button>Advisors</button>
       <div class="dropdown"><button data-act="soon" data-part="3">Provost</button><button data-act="soon" data-part="2">Dean of Admissions</button><button data-act="soon" data-part="3">VP of Advancement</button><button data-act="soon" data-part="4">Athletic Director</button><button data-act="soon" data-part="4">General Counsel</button></div>
@@ -41,7 +42,7 @@
       <div class="dropdown"><button data-act="soon" data-part="5">Rankings</button><button data-act="soon" data-part="3">Wonders of the world</button></div>
     </div>
     <div class="menu" data-menu="pedia"><button>Collegiopedia</button>
-      <div class="dropdown"><button data-act="pedia-tiles">Tile types</button></div>
+      <div class="dropdown"><button data-act="pedia-tiles">Tile types</button><button data-act="pedia-units">Units</button></div>
     </div>
   </nav>
   <main class="body">
@@ -67,13 +68,17 @@
         </div>
       </div>
       <div class="panel grow">
+        <div class="wtitle" id="sel-title">Selection</div>
+        <div id="sel-body" class="tile-info"></div>
+      </div>
+      <div class="panel">
         <div class="wtitle">Tile</div>
         <div id="tile-info" class="tile-info">Hover over the map to inspect a tile.</div>
       </div>
-      <button class="btn end-turn" data-act="soon" data-part="2">End turn</button>
+      <button class="btn end-turn" data-act="endturn">End turn</button>
     </aside>
   </main>
-  <footer class="statusbar" id="statusbar">Drag or use the arrow keys to scroll. Click the minimap to jump.</footer>
+  <footer class="statusbar" id="statusbar">Loading…</footer>
 </div>
 <div id="dialog-layer"></div>
 <script type="module" src="js/main.js"></script>

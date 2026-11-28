@@ -1,5 +1,6 @@
 // Draws the hex map, minimap and markers onto canvases.
 import { SQ } from './world.js';
+import { CIVS } from './game.js';
 
 const BASE = {
   W: '#2a5d91', coast: '#3b78ad', lake: '#3876b0',
@@ -7,6 +8,7 @@ const BASE = {
   Nwoods: '#5f7f4c', Nscrub: '#8a9a64', Ndesert: '#d6c28f', Nswamp: '#6f8f66', Nmount: '#8d8a7c'
 };
 const FOG_STALE = 'rgba(0,0,0,0.5)';
+const UNIT_SPRITE = { committee: 'committee', recruiter: 'recruiter', groundskeepers: 'groundskeepers', adjuncts: 'adjuncts' };
 
 export function tileColor(world, c, r) {
   const d = world.devAt(c, r), p = world.phys(c, r);
@@ -27,7 +29,8 @@ function devSprite(world, c, r) {
   return null;
 }
 
-export function createRenderer({ canvas, minimap, world, sprites, state }) {
+export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
+  const state = game.state;
   const ctx = canvas.getContext('2d');
   const mctx = minimap.getContext('2d');
   const view = { hw: 44, camX: 0, camY: 0, w: 0, h: 0, dpr: 1, grid: false };
@@ -140,6 +143,21 @@ export function createRenderer({ canvas, minimap, world, sprites, state }) {
       ctx.moveTo(...corner(dir)); ctx.lineTo(...corner(dir + 1));
     });
     ctx.stroke(); ctx.setLineDash([]);
+    // 2b. feeder roads
+    ctx.strokeStyle = '#7a5530'; ctx.lineWidth = Math.max(1.5, hw / 16); ctx.lineCap = 'round';
+    ctx.beginPath();
+    state.roads.forEach(([c, r]) => {
+      if (r < r0 - 1 || r > r1 + 1 || c < c0 - 1 || c > c1 + 1 || fog[r][c] === 0) return;
+      const [cx, cy] = toScreen(...world.uv(c, r));
+      let linked = false;
+      world.neighbors(c, r).forEach(([a, b]) => {
+        if (game.roadSet.has(a + ',' + b) || game.campusAt(a, b) || game.interstateSet.has(a + ',' + b) && state.year >= 1956) {
+          const [nx, ny] = toScreen(...world.uv(a, b)); ctx.moveTo(cx, cy); ctx.lineTo((cx + nx) / 2, (cy + ny) / 2); linked = true;
+        }
+      });
+      if (!linked) { ctx.moveTo(cx - hw * 0.15, cy); ctx.lineTo(cx + hw * 0.15, cy); }
+    });
+    ctx.stroke();
     // 3. specials, huts, Ivy Plus
     const iconScale = hw >= 44 ? 2 : 1;
     if (hw >= 30) world.map.specials.forEach(([t, , u, v]) => {
@@ -159,6 +177,7 @@ export function createRenderer({ canvas, minimap, world, sprites, state }) {
     // 4. campuses
     state.campuses.forEach(cp => {
       const [c, r] = cp.hex; if (fog[r][c] === 0) return;
+      cp.color = CIVS[cp.civ].color;
       const [cx, cy] = toScreen(...world.uv(c, r));
       hexPath(cx, cy, hw * 0.92); ctx.fillStyle = cp.color; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
       ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, hw / 20); ctx.stroke();
@@ -170,6 +189,57 @@ export function createRenderer({ canvas, minimap, world, sprites, state }) {
       ctx.fillText(String(cp.size), Math.round(cx - hw * 0.5 + bs / 2), Math.round(cy - hw * 0.5 + bs / 2 + 1));
       if (hw >= 30) label(cp.name, cx, cy + hw * 0.42, hw >= 44 ? 14 : 12);
     });
+    // 4b. selected campus: Recruitment Area and worked tiles
+    if (ui.campus) {
+      const cp = ui.campus; const worked = new Set((cp._worked || []).map(h => h.join(',')));
+      game.area(cp).forEach(([c, r]) => {
+        const [cx, cy] = toScreen(...world.uv(c, r));
+        hexPath(cx, cy, hw * 0.94);
+        if (worked.has(c + ',' + r)) { ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fill(); }
+        ctx.strokeStyle = worked.has(c + ',' + r) ? '#fff' : 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+        if (hw >= 40 && worked.has(c + ',' + r)) {
+          const y = game.tileYield(c, r); const t = `${y.s}·${y.g}·${y.d}`;
+          ctx.font = 'bold 11px Tahoma, sans-serif'; const w = ctx.measureText(t).width;
+          ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillRect(cx - w / 2 - 3, cy + hw * 0.18, w + 6, 14);
+          ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(t, cx, cy + hw * 0.18 + 1);
+        }
+      });
+    }
+    // 4c. units (top unit per hex drawn on a civ-colored shield)
+    const stacks = new Map();
+    state.units.forEach(u => { const k = u.hex.join(','); if (!stacks.has(k)) stacks.set(k, []); stacks.get(k).push(u); });
+    stacks.forEach(list => {
+      const [c, r] = list[0].hex;
+      const mine = list[0].civ === state.player;
+      if (!mine && fog[r][c] !== 2) return;
+      if (r < r0 - 1 || r > r1 + 1 || c < c0 - 1 || c > c1 + 1) return;
+      const top = list.find(u => ui.active && u.id === ui.active.id) || list[list.length - 1];
+      if (ui.active && top.id === ui.active.id && ui.blink) return;
+      const [cx0, cy0] = toScreen(...world.uv(c, r));
+      const onCampus = !!game.campusAt(c, r);
+      const sw = Math.round(hw * (onCampus ? 0.5 : 0.62)), sh = Math.round(sw * 1.15);
+      const cx = onCampus ? cx0 + hw * 0.22 : cx0, cy = onCampus ? cy0 + hw * 0.18 : cy0;
+      const col = CIVS[top.civ].color;
+      for (let i = Math.min(list.length - 1, 2); i >= 0; i--) {
+        const x = Math.round(cx - sw / 2 + i * 3), y = Math.round(cy - sh / 2 - i * 3);
+        ctx.fillStyle = '#000'; ctx.fillRect(x - 1, y - 1, sw + 2, sh + 2);
+        ctx.fillStyle = i ? '#d8d2c0' : '#ece7d6'; ctx.fillRect(x, y, sw, sh);
+        if (i === 0) {
+          ctx.fillStyle = col; ctx.fillRect(x, y, sw, Math.max(3, Math.round(sh * 0.16)));
+          const img = sprites.get(UNIT_SPRITE[top.type], col);
+          const sc = sw >= 30 ? 2 : 1, iw = 16 * sc;
+          ctx.drawImage(img, Math.round(cx - iw / 2), Math.round(y + sh - iw - 1), iw, iw);
+          if (top.task === 'road') { ctx.fillStyle = '#000'; ctx.font = 'bold 10px Tahoma'; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText('R', x + sw - 2, y + 4); }
+          if (top.sentry) { ctx.fillStyle = '#000'; ctx.font = 'bold 10px Tahoma'; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText('S', x + sw - 2, y + 4); }
+        }
+      }
+    });
+    // goto path for the active unit
+    if (ui.active && ui.active.path) {
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath();
+      [ui.active.hex, ...ui.active.path].forEach((h, i) => { const [x, y] = toScreen(...world.uv(...h)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.stroke(); ctx.setLineDash([]);
+    }
     // 5. fog: stale overlay, then unknown stays black
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
       if (fog[r][c] === 2) continue;
@@ -177,8 +247,8 @@ export function createRenderer({ canvas, minimap, world, sprites, state }) {
       hexPath(cx, cy, fog[r][c] === 0 ? hw * 1.03 : hw); ctx.fillStyle = fog[r][c] === 0 ? '#0b0b0b' : FOG_STALE; ctx.fill();
     }
     // 6. selection
-    if (state.selected) {
-      const [cx, cy] = toScreen(...world.uv(...state.selected));
+    if (ui.tile) {
+      const [cx, cy] = toScreen(...world.uv(...ui.tile));
       hexPath(cx, cy, hw * 0.96); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
     }
     drawMinimap();
@@ -195,7 +265,7 @@ export function createRenderer({ canvas, minimap, world, sprites, state }) {
       mctx.fillRect(Math.floor(u * k), Math.floor(v * k), Math.ceil(k) + 1, Math.ceil(k * SQ) + 1);
       if (fog[r][c] === 1) { mctx.fillStyle = FOG_STALE; mctx.fillRect(Math.floor(u * k), Math.floor(v * k), Math.ceil(k) + 1, Math.ceil(k * SQ) + 1); }
     }
-    state.campuses.forEach(cp => { const [c, r] = cp.hex; if (fog[r][c] === 0) return; const [u, v] = world.uv(c, r); mctx.fillStyle = '#fff'; mctx.fillRect(u * k - 2, v * k - 2, 5, 5); mctx.fillStyle = cp.color; mctx.fillRect(u * k - 1, v * k - 1, 3, 3); });
+    state.campuses.forEach(cp => { const [c, r] = cp.hex; if (fog[r][c] === 0) return; const [u, v] = world.uv(c, r); mctx.fillStyle = '#fff'; mctx.fillRect(u * k - 2, v * k - 2, 5, 5); mctx.fillStyle = CIVS[cp.civ].color; mctx.fillRect(u * k - 1, v * k - 1, 3, 3); });
     mctx.strokeStyle = '#fff'; mctx.lineWidth = 1;
     mctx.strokeRect(view.camX / view.hw * k + 0.5, view.camY / view.hw * k + 0.5, view.w / view.hw * k, view.h / view.hw * k);
   }
@@ -207,5 +277,6 @@ export function createRenderer({ canvas, minimap, world, sprites, state }) {
 
   function pan(dx, dy) { view.camX += dx; view.camY += dy; clamp(); draw(); }
 
-  return { view, resize, draw, pan, zoom, centerOn, screenToHex, minimapJump };
+  const isOnScreen = (c, r) => { const [x, y] = toScreen(...world.uv(c, r)); return x > view.hw && y > view.hw && x < view.w - view.hw && y < view.h - view.hw; };
+  return { view, resize, draw, pan, zoom, centerOn, screenToHex, minimapJump, isOnScreen };
 }
