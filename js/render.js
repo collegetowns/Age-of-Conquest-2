@@ -8,7 +8,30 @@ const BASE = {
   Nwoods: '#5f7f4c', Nscrub: '#8a9a64', Ndesert: '#d6c28f', Nswamp: '#6f8f66', Nmount: '#8d8a7c'
 };
 const FOG_STALE = 'rgba(0,0,0,0.5)';
-const UNIT_SPRITE = { committee: 'committee', recruiter: 'recruiter', groundskeepers: 'groundskeepers', adjuncts: 'adjuncts', vocational: 'vocational', canadian: 'canadian', faculty: 'faculty', mtf: 'mtf', pe: 'pe', transfer: 'transfer' };
+const UNIT_SPRITE = { committee: 'committee', recruiter: 'recruiter', groundskeepers: 'groundskeepers', adjuncts: 'adjuncts', vocational: 'diplomamill', bootcamp: 'bootcamp', canadian: 'canadian', faculty: 'faculty', mtf: 'mtf', pe: 'pe', transfer: 'transfer' };
+
+// Each university system has a texture as well as a color, so systems with similar colors (and colorblind players) can tell them apart.
+export const TEXTURES = { directional: 'diagonal', ivy: 'dots', cc: 'horizontal', ff: 'checks', uc: 'vertical', landgrant: 'crosshatch', catholic: 'waves', hbcu: 'diamonds', ivyplus: 'stars' };
+const textureCache = {};
+export function textureTile(civ, color, size = 10) {
+  const key = civ + color + size; if (textureCache[key]) return textureCache[key];
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
+  g.fillStyle = color; g.fillRect(0, 0, size, size);
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.fillStyle = 'rgba(255,255,255,.55)'; g.lineWidth = Math.max(1, size / 7);
+  const n = size, h = n / 2, line = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+  switch (TEXTURES[civ]) {
+    case 'diagonal': line(-1, n + 1, n + 1, -1); line(-1, 1, 1, -1); line(n - 1, n + 1, n + 1, n - 1); break;
+    case 'dots': g.beginPath(); g.arc(h, h, n / 6, 0, Math.PI * 2); g.fill(); break;
+    case 'horizontal': line(0, h, n, h); break;
+    case 'vertical': line(h, 0, h, n); break;
+    case 'checks': g.fillRect(0, 0, h, h); g.fillRect(h, h, h, h); break;
+    case 'crosshatch': line(-1, n + 1, n + 1, -1); line(-1, -1, n + 1, n + 1); break;
+    case 'waves': g.beginPath(); g.moveTo(0, h); g.quadraticCurveTo(n / 4, h - n / 3, h, h); g.quadraticCurveTo(n * 3 / 4, h + n / 3, n, h); g.stroke(); break;
+    case 'diamonds': g.beginPath(); g.moveTo(h, 1); g.lineTo(n - 1, h); g.lineTo(h, n - 1); g.lineTo(1, h); g.closePath(); g.stroke(); break;
+    case 'stars': g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? n / 9 : n / 4; g.lineTo(h + Math.cos(a) * rr, h + Math.sin(a) * rr); } g.closePath(); g.fill(); break;
+  }
+  return (textureCache[key] = c);
+}
 
 export function tileColor(world, c, r) {
   const d = world.devAt(c, r), p = world.phys(c, r);
@@ -179,11 +202,13 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       const [c, r] = cp.hex; if (fog[r][c] === 0) return;
       cp.color = CIVS[cp.civ].color;
       const [cx, cy] = toScreen(...world.uv(c, r));
-      hexPath(cx, cy, hw * 0.92); ctx.fillStyle = cp.color; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+      hexPath(cx, cy, hw * 0.92);
+      const tex = ctx.createPattern(textureTile(cp.civ, cp.color, Math.max(8, Math.round(hw / 4))), 'repeat');
+      ctx.fillStyle = tex || cp.color; ctx.globalAlpha = 0.88; ctx.fill(); ctx.globalAlpha = 1;
       ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, hw / 20); ctx.stroke();
       spriteAt('campus', cx, cy - hw * 0.05, sprScale, cp.color);
       const bs = Math.max(12, Math.round(hw * 0.32));
-      ctx.fillStyle = cp.color; ctx.fillRect(Math.round(cx - hw * 0.5), Math.round(cy - hw * 0.5), bs, bs);
+      ctx.fillStyle = cp.color; ctx.fillRect(Math.round(cx - hw * 0.5), Math.round(cy - hw * 0.5), bs, bs); // the size badge stays solid so the number reads
       ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(Math.round(cx - hw * 0.5) + 0.5, Math.round(cy - hw * 0.5) + 0.5, bs, bs);
       ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(bs * 0.75)}px Tahoma, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(cp.size), Math.round(cx - hw * 0.5 + bs / 2), Math.round(cy - hw * 0.5 + bs / 2 + 1));

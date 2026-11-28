@@ -1,6 +1,6 @@
 import { LEVELS } from './game.js';
 // Rival civ AI: research, what each campus builds, where Founding Committees go, and recruiter raids.
-// Personalities: Ivy League stays small and builds Prestige; Community Colleges go wide; Football Factory goes for Donations.
+// Personalities: Ivy League stays small and builds Prestige; Community Colleges go wide; Football Factory goes for Philanthropy.
 
 const DEFENDERS = ['adjuncts', 'faculty'];
 const ATTACKERS = ['mtf', 'pe', 'transfer', 'recruiter', 'adjuncts'];

@@ -4,7 +4,7 @@ import { runAI } from './ai.js';
 
 export const ERAS = [
   { name: 'Postwar Boom', from: 1946 }, { name: 'Access Era', from: 1966 }, { name: 'Loan Era', from: 1982 },
-  { name: 'Mature Era', from: 2000 }, { name: 'COVID Era', from: 2020 }, { name: 'The Cliff', from: 2026 }
+  { name: 'Arms Race Era', from: 2000 }, { name: 'COVID Era', from: 2020 }, { name: 'The Cliff', from: 2026 }
 ];
 export const eraOf = y => [...ERAS].reverse().find(e => y >= e.from);
 export const techById = id => TECHS.find(t => t.id === id);
@@ -24,7 +24,7 @@ export const CIVS = {
     intro: 'You run <b>{home}</b> and two sister junior colleges. Open doors, low tuition, everywhere at once.' },
   ff: { name: 'Football Factory', color: '#c2410c',
     campusNames: ['The Fighting Tide', 'The Crimson Buckeyes', 'The Sooner Ducks', 'The Thundering Gators', 'The Golden Wolverines', 'The Mighty Hurricanes', 'The Fighting Longhorns', 'The Rolling Badgers'],
-    pitch: 'A state college in the Deep South that is really a football team. Donations and aggression.',
+    pitch: 'A state college in the Deep South that is really a football team. Philanthropy and aggression.',
     intro: 'You run <b>{home}</b>, a sleepy state college with a very loud football coach.' },
   uc: { name: 'California Colleges and Universities', color: '#2563eb',
     campusNames: ['Barstow', 'Needles', 'Weed', 'Lodi', 'Blythe', 'Truckee', 'Eureka', 'Yreka', 'Coalinga'],
@@ -118,7 +118,9 @@ export const UNITS = {
 
 export const BARB = { name: 'Barbarians', color: '#5f5e5a' };
 export const BARB_UNITS = {
-  vocational: { name: 'Vocational School', moves: 1, vision: 1, attack: 2, defense: 1, sprite: 'vocational', about: 'Trade schools luring students away from college. They leave after a few turns.' },
+  // (the id stays 'vocational' so older saved games still load)
+  vocational: { name: 'Diploma Mill', moves: 1, vision: 1, attack: 2, defense: 1, sprite: 'diplomamill', about: 'Degrees for a fee, no classes required. They lure students away, then vanish after a few turns.' },
+  bootcamp: { name: 'Coding Bootcamp', moves: 2, vision: 1, attack: 3, defense: 1, sprite: 'bootcamp', about: 'Twelve weeks to a tech job, supposedly. From 2012 they raid campuses near cities, then fizzle out.' },
   canadian: { name: 'Canadian Recruiters', moves: 2, vision: 1, attack: 3, defense: 1, sprite: 'canadian', about: 'Cheap tuition from across the border. They leave after a few turns.' }
 };
 export const unitDef = t => UNITS[t] || BARB_UNITS[t];
@@ -130,7 +132,7 @@ export const GOVS = {
   founder: { name: 'Founder-for-Life', civ2: 'Despotism', tuitionMax: 60, research: 0.9, donations: 1, upkeep: 1, prestige: 0, senate: false,
     about: 'One visionary runs everything. Tuition capped at 60%, research a little slow.' },
   board: { name: 'Board of Trustees', civ2: 'Monarchy', tuitionMax: 70, research: 1, donations: 1.25, upkeep: 1, prestige: 0, senate: false,
-    about: 'Wealthy trustees bring their friends. Donations +25%, tuition up to 70%.' },
+    about: 'Wealthy trustees bring their friends. Philanthropy +25%, tuition up to 70%.' },
   shared: { name: 'Shared Governance', civ2: 'Republic', tuitionMax: 70, research: 1.3, donations: 1, upkeep: 1, prestige: 0.5, senate: true, content: 1,
     about: 'Faculty and administration decide together. Research +30%, happier students, +0.5 Prestige a turn. The Faculty Senate may veto takeovers, mergers and building sales.' },
   pe: { name: 'Private Equity', civ2: 'Communism', year: 1982, tuitionMax: 90, research: 0.8, donations: 1, upkeep: 0.5, prestige: -1, senate: false,
@@ -694,7 +696,7 @@ export function createGame(world, opts = {}) {
   const defenders = cp => Math.min(2, state.units.filter(x => x.civ === cp.civ && x.type === 'adjuncts' && x.hex[0] === cp.hex[0] && x.hex[1] === cp.hex[1]).length);
   function poachAmount(u, cp) {
     const att = state.civs[u.civ], def = state.civs[cp.civ];
-    let amt = u.type === 'vocational' ? 3 : u.type === 'canadian' ? 4 : 5 + Math.floor((att ? att.prestige : 0) / 12);
+    let amt = u.type === 'vocational' ? 3 : u.type === 'bootcamp' ? 4 : u.type === 'canadian' ? 4 : 5 + Math.floor((att ? att.prestige : 0) / 12);
     if (att) amt += fx(u.civ, 'poachPlus');
     amt -= Math.floor((def ? def.prestige : 0) / 20) + defenders(cp) * 3;
     return Math.max(1, amt);
@@ -741,7 +743,7 @@ export function createGame(world, opts = {}) {
     }
     if (choice === 'teachout') {
       const cost = teachOutCost(cp);
-      if (civ.treasury < cost) return { ok: false, why: 'Not enough Donations for the Teach-Out paperwork.' };
+      if (civ.treasury < cost) return { ok: false, why: 'Not enough in the endowment for the Teach-Out paperwork.' };
       civ.treasury = +(civ.treasury - cost).toFixed(2);
       if (nearest) nearest.growth += 15 + cp.size * 5;
       removeCampus(cp, true);
@@ -799,8 +801,8 @@ export function createGame(world, opts = {}) {
       enemyUnitsAt(u.civ, ...target).forEach(d => { d.shaken = (d.shaken || 0) + 1; });
       const bName = unitDef(best.type).name, bWho = best.civ === 'barb' ? 'Barbarians' : CIVS[best.civ].name;
       const text = won
-        ? `Your odds were ${Math.round(p * 100)}%. ${who}'s ${att.name} defeats ${bWho}'s ${bName}${cp ? ` at ${cp.name}` : ''}.${foes.length > 1 ? ` ${foes.length - 1} Shaken defender${foes.length > 2 ? 's' : ''} still hold${foes.length > 2 ? '' : 's'} the hex.` : cp ? ` ${cp.name} is now undefended.` : ''}`
-        : `Your odds were ${Math.round(p * 100)}%. ${bWho}'s ${bName} holds${cp ? ` ${cp.name}` : ''}, but the garrison is now Shaken (−${best.shaken} defense this turn). ${who}'s ${att.name} is lost.`;
+        ? `${u.civ === state.player ? 'Your odds were' : 'The attackers\' odds were'} ${Math.round(p * 100)}%. ${who}'s ${att.name} defeats ${bWho}'s ${bName}${cp ? ` at ${cp.name}` : ''}.${foes.length > 1 ? ` ${foes.length - 1} Shaken defender${foes.length > 2 ? 's' : ''} still hold${foes.length > 2 ? '' : 's'} the hex.` : cp ? ` ${cp.name} is now undefended.` : ''}`
+        : `${u.civ === state.player ? 'Your odds were' : 'The attackers\' odds were'} ${Math.round(p * 100)}%. ${bWho}'s ${bName} holds${cp ? ` ${cp.name}` : ''}, but the garrison is now Shaken (−${best.shaken} defense this turn). ${who}'s ${att.name} is lost.`;
       updateFog();
       return { ok: true, won, text, title: won ? 'Victory' : 'Defeat' };
     }
@@ -828,7 +830,7 @@ export function createGame(world, opts = {}) {
     return { title: 'Hostile takeover', text: `${CIVS[civId].name} takes over ${oldName}${cp.name !== oldName ? ` (now ${cp.name})` : ''} from ${CIVS[loserId].name}. ${shrank ? 'It loses 1 size in the turmoil' : 'Its few remaining students stay on'}${destroyed ? ` and its ${BUILDINGS[destroyed].name} is shut down` : ''}. Endowment transfer: $${plunder.toFixed(2)}M moves from ${CIVS[loserId].name} to you.${prize ? ` Landing an Ivy Plus campus: +${prize} Prestige.` : ''}` };
   }
 
-  // ----- barbarians: vocational schools and Canadian recruiters -----
+  // ----- raiders: Diploma Mills (from 1966), Coding Bootcamps (from 2012) and Canadian Recruiters -----
   function barbarians(notes) {
     state.units.filter(u => u.civ === 'barb').forEach(u => {
       u.ttl--;
@@ -849,7 +851,10 @@ export function createGame(world, opts = {}) {
     if (state.year >= 1966 && rnd < Math.min(0.6, 0.2 + (state.year - 1966) / 150) * L().barb && state.units.filter(u => u.civ === 'barb').length < Math.max(1, Math.round(6 * L().barb))) {
       const cps = state.campuses; const cp = cps[(state.turn * 7) % cps.length];
       const spot = ringHexes(cp.hex, 4).filter(h => world.distHex(h, cp.hex) >= 3 && passable({ civ: 'barb' }, ...h) && !unitsAt(...h).length)[(state.turn * 13) % 20];
-      if (spot) { const u = addUnit('barb', 'vocational', spot); u.ttl = 5; if (cp.civ === state.player) notes.push(`A Vocational School is recruiting near ${cp.name}. Station Adjuncts there to resist poaching.`); }
+      // from 2012, about half the raiders near cities and suburbs are Coding Bootcamps
+      const urban = ['C', 'S'].includes(world.devAt(...cp.hex));
+      const type = state.year >= 2012 && (urban ? rnd < 0.45 : rnd < 0.15) ? 'bootcamp' : 'vocational';
+      if (spot) { const u = addUnit('barb', type, spot); u.ttl = type === 'bootcamp' ? 4 : 5; if (cp.civ === state.player) notes.push(type === 'bootcamp' ? `A Coding Bootcamp has opened near ${cp.name}, promising six-figure jobs in twelve weeks. Station defenders there.` : `A Diploma Mill is selling degrees near ${cp.name}. Station Adjuncts there to resist poaching.`); }
     }
     if (state.flags.intl && rnd > 0.55) {
       const north = state.campuses.filter(c => ringHexes(c.hex, 6).some(h => world.country(...h) === 'C' && !world.isWater(...h)));
@@ -1136,7 +1141,7 @@ export function createGame(world, opts = {}) {
     return {
       'Access Era': 'Pell Grants, Title IX and open admissions widen the student pool.',
       'Loan Era': 'Federal loans let tuition rise, and the American Bulletin & National Report Ranking starts the Prestige race.',
-      'Mature Era': 'Growth slows. From here on, students are won by taking them from someone else.',
+      'Arms Race Era': 'Growth slows. From here on, students are won by taking them from someone else.',
       'COVID Era': 'Campuses close overnight. Online is suddenly everywhere.',
       'The Cliff': 'The number of high school graduates starts to fall.'
     }[era] || '';

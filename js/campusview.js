@@ -191,7 +191,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
       </header>
       <div class="cs-grid">
         <section class="panel cs-area"><div class="wtitle">Recruitment Area</div><canvas id="cs-area" width="300" height="250"></canvas>
-          <div class="small muted pad">Bright outlines are worked tiles (Students·Grants·Donations). Radius ${game.campusRadius(cp)}.</div></section>
+          <div class="small muted pad">Bright outlines are worked tiles (Students·Grants·Philanthropy). Radius ${game.campusRadius(cp)}.</div></section>
         <section class="panel cs-view"><canvas id="cs-iso" width="660" height="440" aria-label="Isometric view of the campus"></canvas>
           <div class="cs-students"><b>Students</b> ${(cp.size * 250).toLocaleString()} <span class="sw" style="background:#2f6db3"></span>Residential ${100 - comShare}% <span class="sw" style="background:#d18a2c"></span>Commuters ${comShare}%
             <span class="sw" style="background:#c8102e"></span>Unhappy ${mood.unhappy} of ${cp.size} (content up to ${mood.content})
@@ -201,8 +201,8 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
           <div class="bar"><i style="width:${Math.min(100, Math.max(0, cp.growth) / need * 100)}%;background:#4f8a3c"></i></div>
           <div class="small muted">${cp.size >= cap ? (cap >= 16 ? 'Full. A Parking Structure lifts the cap.' : game.campusType(cp) === 'College Town' ? 'College Towns stop at size 12.' : "Full. Build a Bursar's Office, then a Recruitment Office.") : `Grows in ${surplus > 0 ? Math.ceil((need - Math.max(0, cp.growth)) / surplus) : '—'} turns`}</div>
           <div class="kv"><span>Grants</span><b>${y.g}</b></div>
-          <div class="kv"><span>Donations</span><b>${y.d}</b></div>
-          <div class="kv"><span>Revenue (Donations + size)</span><b>${pc.rev}</b></div>
+          <div class="kv"><span>Philanthropy</span><b>${y.d}</b></div>
+          <div class="kv"><span>Revenue (Philanthropy + size)</span><b>${pc.rev}</b></div>
           <div class="kv"><span>Research</span><b>${y.research ? '+' + y.research : '0'}</b></div>
           <div class="kv"><span>Prestige</span><b>${y.prestige ? (y.prestige > 0 ? '+' : '') + y.prestige : '0'}</b></div>
         </div></section>
