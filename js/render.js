@@ -173,11 +173,6 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       if (fog[h[1]][h[0]] === 0) return;
       const [cx, cy] = toScreen(...world.uv(...h)); spriteAt('hut', cx, cy, sprScale);
     });
-    world.map.ivyPlus.forEach(([name, u, v]) => {
-      const h = world.hexOf(u, v); if (!h || fog[h[1]][h[0]] === 0) return;
-      const [cx, cy] = toScreen(...world.uv(...h)); spriteAt('ivyplus', cx, cy, sprScale);
-      if (hw >= 30) label(name, cx, cy + hw * 0.32, hw >= 44 ? 13 : 11);
-    });
     // 4. campuses
     state.campuses.forEach(cp => {
       const [c, r] = cp.hex; if (fog[r][c] === 0) return;

@@ -15,6 +15,7 @@ const CONCEPTS = `<table>
   <tr><th>City, Suburbs, Rural, No Man's Land</th><td>The development layer. It sprawls each era, as metros grew after the war, and the Enrollment Cliff thins it in the Northeast and Midwest.</td></tr>
   <tr><th>Campus types</th><td>Urban Campus (lots of students, no room for parking), College Town (room but capped at size 12, +Prestige), Suburban Campus (the balanced middle).</td></tr>
   <tr><th>Conquest</th><td>Attack like Civ II, or poach students until a campus is Distressed, then choose a Merger, a Teach-Out or letting it close. American higher ed has been consolidating this way since the 2010s.</td></tr>
+  <tr><th>Ivy Plus</th><td>Elite independents that appear one per era: Midway University (1966), Leland Junior University (1982), Tobacco Road University (2000) and Hedge Hall University (2020). Each opens big, well built and guarded by Tenured Faculty. Take one over for +6 Prestige, before the Ivy League does.</td></tr>
   <tr><th>Governance</th><td>Founder-for-Life, Board of Trustees, Shared Governance (with a Faculty Senate that can veto) and, from 1982, Private Equity. Switching brings an Interim President.</td></tr>
   <tr><th>Unrest and Homecoming</th><td>Civ II's happiness. Campuses bigger than their "content" level protest and stop working. Financial Aid, Rec Centers, Cultural Centers and Prestige keep students content; generous aid at a happy campus brings Homecoming Week.</td></tr>
   <tr><th>Rankings</th><td>The American Bulletin & National Report Ranking (from 1984) and the Opportune British World University Rankings (from 2006). Report honestly, fudge the data, or boycott.</td></tr>
@@ -149,11 +150,9 @@ async function start() {
     const feature = d === 'W' ? (p === '~' ? 'Lake' : 'Ocean') : PHYS_NAMES[p];
     const y = game.tileYield(c, r), sp = game.specialAt(c, r);
     const cp = game.campusAt(c, r);
-    const ivy = map.ivyPlus.find(([, u, v]) => { const h = world.hexOf(u, v); return h && h[0] === c && h[1] === r; });
     const roadTxt = game.hasRoad(c, r) && !cp ? (game.interstateSet.has(c + ',' + r) && game.state.year >= 1956 ? ' · Interstate' : ' · Feeder Road') : '';
     box.innerHTML = `
       ${cp ? `<b>${esc(cp.name)}</b> <span class="muted">(${esc(CIVS[cp.civ].name)}, size ${cp.size})</span><br>${cp.civ !== game.state.player && fog[r][c] === 2 ? `<span class="small">${game.enemyUnitsAt(game.state.player, c, r).length ? `Defended by ${game.enemyUnitsAt(game.state.player, c, r).length} unit(s)` : '<b>Undefended</b>'}</span><br>` : ''}` : ''}
-      ${ivy ? `<b>${esc(ivy[0])}</b> <span class="muted">(Ivy Plus)</span><br>` : ''}
       ${game.hutAt(c, r) >= 0 ? '<b>Independent College</b> <span class="muted">(move a unit here)</span><br>' : ''}
       <b>${info.name}</b>${feature && d !== 'W' ? ` · ${feature}` : ''}${roadTxt}
       <div class="yields"><span>Students <b>${y.s}</b></span><span>Grants <b>${y.g}</b></span><span>Donations <b>${y.d}</b></span></div>

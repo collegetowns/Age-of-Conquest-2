@@ -17,8 +17,13 @@ export const CIVS = {
   cc: { name: 'Community Colleges', color: '#0f766e',
     campusNames: ['Tri-County', 'Gateway', 'Lakeland', 'Valley View', 'Prairie Ridge', 'Riverbend', 'Twin Oaks', 'Mid-State'] },
   ff: { name: 'Football Factory', color: '#c2410c',
-    campusNames: ['The Fighting Tide', 'The Crimson Buckeyes', 'The Sooner Ducks', 'The Thundering Gators', 'The Golden Wolverines', 'The Mighty Hurricanes'] }
+    campusNames: ['The Fighting Tide', 'The Crimson Buckeyes', 'The Sooner Ducks', 'The Thundering Gators', 'The Golden Wolverines', 'The Mighty Hurricanes'] },
+  // Independent elite campuses that appear one per era. Nobody plays them; anyone can take them.
+  ivyplus: { name: 'Ivy Plus', color: '#5b2a86', campusNames: [] }
 };
+
+// When each Ivy Plus campus appears (the start of its era). Unknown names default to the Access Era.
+export const IVY_PLUS_YEAR = { 'Midway University': 1966, 'Leland Junior University': 1982, 'Tobacco Road University': 2000, 'Hedge Hall University': 2020 };
 
 // Name stages by civ: [year it starts, stage word]. Directional's last stage needs the "Become a University" tech.
 const STAGES = {
@@ -89,11 +94,13 @@ export function createGame(world, opts = {}) {
     v: 1, year: 1946, turn: 1, nextId: 1, player: 'directional',
     civs: {}, campuses: [], units: [], roads: [], huts: [], fog: [], log: [], seenEvents: [], wonders: {}, ruins: [], flags: {}, over: null, won: [], debt: 0, debtCrisis: 0, rankings: { national: [], global: [] }
   };
-  Object.keys(CIVS).forEach(id => {
+  const newCiv = id => {
     state.civs[id] = { id, ai: id !== state.player, treasury: id === 'ivy' ? 2.0 : 0.3, prestige: id === 'ivy' ? 8 : 1, named: 0,
       techs: [], research: null, rp: 0, budget: { tuition: 50, aid: 10, research: 40 },
       gov: id === 'ivy' || id === 'ff' ? 'board' : 'founder', interim: 0, rankPolicy: id === 'ff' ? 'fudge' : 'honest', rankBan: 0, rankStreak: 0 };
-  });
+  };
+  // Ivy Plus is created when its first campus appears, so it doesn't count as dead before then.
+  Object.keys(CIVS).filter(id => id !== 'ivyplus').forEach(newCiv);
 
   // Directional Us campuses are named for their compass direction from the first campus.
   function directionalBase(hex) {
@@ -590,8 +597,9 @@ export function createGame(world, opts = {}) {
     if (lost.length) { destroyed = lost[Math.floor((cp.id * 7 + state.turn) % lost.length)]; cp.buildings = cp.buildings.filter(b => b !== destroyed); }
     cp.civ = civId; cp.distress = 0; cp.drained = {}; cp.growth = 0; cp.integrate = 3; cp.store = 0; cp.build = 'u:adjuncts';
     if (cp.base && (civId === 'directional' || civId === 'cc')) cp.name = fullName(cp);
+    const prize = loserId === 'ivyplus' ? 6 : 0; winner.prestige += prize;
     u.hex = [...cp.hex]; updateFog();
-    return { title: 'Hostile takeover', text: `${CIVS[civId].name} takes over ${oldName}${cp.name !== oldName ? ` (now ${cp.name})` : ''} from ${CIVS[loserId].name}. ${shrank ? 'It loses 1 size in the turmoil' : 'Its few remaining students stay on'}${destroyed ? ` and its ${BUILDINGS[destroyed].name} is shut down` : ''}. Plunder: $${plunder.toFixed(2)}M.` };
+    return { title: 'Hostile takeover', text: `${CIVS[civId].name} takes over ${oldName}${cp.name !== oldName ? ` (now ${cp.name})` : ''} from ${CIVS[loserId].name}. ${shrank ? 'It loses 1 size in the turmoil' : 'Its few remaining students stay on'}${destroyed ? ` and its ${BUILDINGS[destroyed].name} is shut down` : ''}. Plunder: $${plunder.toFixed(2)}M.${prize ? ` Landing an Ivy Plus campus: +${prize} Prestige.` : ''}` };
   }
 
   // ----- barbarians: vocational schools and Canadian recruiters -----
@@ -752,7 +760,9 @@ export function createGame(world, opts = {}) {
       if (ut.costsSize && cp.size <= 1) { if (mine && !cp._sizeNote) { cp._sizeNote = true; notes.push(`${cp.name} needs size 2 to send out a Founding Committee.`); } return; }
       cp.store -= info.cost; cp._sizeNote = false;
       if (ut.costsSize) cp.size--;
-      if (!state.civs[cp.civ].ai || state.units.filter(u => u.civ === cp.civ).length < state.campuses.filter(c => c.civ === cp.civ).length * 2 + 3) addUnit(cp.civ, id, cp.hex);
+      const ivyFull = cp.civ === 'ivyplus' && state.units.filter(u => u.civ === 'ivyplus' && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1]).length >= 4;
+      if (ivyFull) { /* Ivy Plus only replaces lost guards */ }
+      else if (!state.civs[cp.civ].ai || state.units.filter(u => u.civ === cp.civ).length < state.campuses.filter(c => c.civ === cp.civ).length * 2 + 3) addUnit(cp.civ, id, cp.hex);
       if (mine) notes.push(`${cp.name} trains ${ut.name}.`);
     } else {
       cp.store -= info.cost;
@@ -829,6 +839,7 @@ export function createGame(world, opts = {}) {
     });
     const era = eraOf(state.year).name;
     if (era !== prevEra) events.push({ title: `A new era: ${era}`, text: `<p>The year is ${state.year}. ${eraBlurb(era)}</p>` });
+    spawnIvyPlus(events);
     const stage = stageOf('directional', state.year, state.civs.directional.techs);
     if (stage !== prevStage && state.player === 'directional') events.push({ title: 'Now known as…', text: `<p>Your campuses are now <b>${stage}s</b>. Teachers colleges across the country are quietly dropping "Normal" from their names.</p>` });
     if (state.year >= 1956 && !state.seenEvents.includes('interstates')) {
@@ -881,8 +892,36 @@ export function createGame(world, opts = {}) {
     }[era] || '';
   }
 
+  // ----- Ivy Plus: a new elite campus appears at the start of each era -----
+  function spawnIvyPlus(events) {
+    (map.ivyPlus || []).forEach(([name, u0, v0]) => {
+      const key = 'ivyplus:' + name, year = IVY_PLUS_YEAR[name] ?? 1966;
+      if (state.year < year || state.seenEvents.includes(key)) return;
+      state.seenEvents.push(key);
+      const site = world.hexOf(u0, v0); if (!site) return;
+      // nearest land hex with no units and no campus too close (relax the gap if a rival already sits on the spot)
+      const free = (h, gap) => world.inside(...h) && !world.isWater(...h) && !state.units.some(x => x.hex[0] === h[0] && x.hex[1] === h[1])
+        && state.campuses.every(c => world.distHex(c.hex, h) >= gap);
+      const near = [];
+      for (let r = site[1] - 4; r <= site[1] + 4; r++) for (let c = site[0] - 4; c <= site[0] + 4; c++) if (world.inside(c, r) && world.distHex(site, [c, r]) <= 4) near.push([c, r]);
+      near.sort((a, b) => world.distHex(a, site) - world.distHex(b, site));
+      const hex = near.find(h => free(h, MIN_CAMPUS_GAP)) || near.find(h => free(h, 2));
+      if (!hex) return;
+      if (!state.civs.ivyplus) { newCiv('ivyplus'); Object.assign(state.civs.ivyplus, { treasury: 1.5, prestige: 10, gov: 'board' }); }
+      state.civs.ivyplus.dead = false;
+      const late = state.year >= 2000;
+      const cp = addCampus('ivyplus', hex, late ? 8 : 6, name);
+      cp.buildings = ['library', 'alumnihall', 'science', 'bursar', 'recruitoffice', ...(late ? ['intlcenter'] : [])];
+      cp.build = 'u:faculty';
+      const guards = late ? 4 : 3;
+      for (let i = 0; i < guards; i++) addUnit('ivyplus', 'faculty', [...hex]).sentry = true;
+      if (state.fog[hex[1]][hex[0]] === 0) state.fog[hex[1]][hex[0]] = 1;
+      events.push({ title: `${name} opens`, text: `<p>A new elite rival appears: <b>${name}</b>, an <b>Ivy Plus</b> campus. It starts at size ${cp.size} with a Library, Alumni Hall and Science Building, guarded by ${guards} Tenured Faculty.</p><p>It belongs to no one. Take it over and your civ gains <b>+6 Prestige</b>. The Ivy League will be trying too.</p>` });
+    });
+  }
+
   function fiscalReport() {
-    return Object.keys(CIVS).map(id => {
+    return Object.keys(CIVS).filter(id => state.civs[id]).map(id => {
       const cps = state.campuses.filter(c => c.civ === id), c = state.civs[id];
       const enrollment = cps.reduce((a, x) => a + x.size * 250, 0);
       const score = Math.round(enrollment / 250 + c.prestige + c.treasury * 2 + cps.length * 5);

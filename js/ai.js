@@ -129,10 +129,11 @@ function attackOrMove(api, civId, u, pers, notes) {
   };
   if (u.moves > 0 && tryAdjacent()) return;
   if (u.type === 'recruiter') { const adj = api.adjacentRivals(u); if (adj.length && u.moves > 0) { api.poach(u, adj[0], notes); return; } }
-  // pick a target: rival campuses within reach, weakest defense first
+  // pick a target: rival campuses within reach, weakest defense first (the Ivies covet Ivy Plus campuses)
+  const score = t => t.def * 3 + world.distHex(t.c.hex, u.hex) - (civId === 'ivy' && t.c.civ === 'ivyplus' ? 10 : 0);
   const targets = state.campuses.filter(c => c.civ !== civId && world.distHex(c.hex, u.hex) < 14)
     .map(c => ({ c, def: api.enemyUnitsAt(civId, ...c.hex).reduce((a, d) => a + api.defenseOf(d), 0) }))
-    .sort((a, b) => (a.def * 3 + world.distHex(a.c.hex, u.hex)) - (b.def * 3 + world.distHex(b.c.hex, u.hex)));
+    .sort((a, b) => score(a) - score(b));
   const t = targets[0];
   if (!t) return;
   const spot = world.neighbors(...t.c.hex).filter(h => api.passable(u, ...h)).sort((a, b) => world.distHex(a, u.hex) - world.distHex(b, u.hex))[0];
