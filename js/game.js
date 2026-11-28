@@ -123,6 +123,8 @@ export const BARB_UNITS = {
   bootcamp: { name: 'Coding Bootcamp', moves: 2, vision: 1, attack: 3, defense: 1, sprite: 'bootcamp', about: 'Twelve weeks to a tech job, supposedly. From 2012 they raid campuses near cities, then fizzle out.' },
   canadian: { name: 'Canadian Recruiters', moves: 2, vision: 1, attack: 3, defense: 1, sprite: 'canadian', about: 'Cheap tuition from across the border. They leave after a few turns.' }
 };
+// possessive that handles names ending in s: "HBCUs'", "Ivy League's"
+export const poss = n => /s$/.test(n) ? n + "'" : n + "'s";
 export const unitDef = t => UNITS[t] || BARB_UNITS[t];
 export const civColor = id => (CIVS[id] || BARB).color;
 export const END_YEAR = 2040;
@@ -801,8 +803,8 @@ export function createGame(world, opts = {}) {
       enemyUnitsAt(u.civ, ...target).forEach(d => { d.shaken = (d.shaken || 0) + 1; });
       const bName = unitDef(best.type).name, bWho = best.civ === 'barb' ? 'Barbarians' : CIVS[best.civ].name;
       const text = won
-        ? `${u.civ === state.player ? 'Your odds were' : 'The attackers\' odds were'} ${Math.round(p * 100)}%. ${who}'s ${att.name} defeats ${bWho}'s ${bName}${cp ? ` at ${cp.name}` : ''}.${foes.length > 1 ? ` ${foes.length - 1} Shaken defender${foes.length > 2 ? 's' : ''} still hold${foes.length > 2 ? '' : 's'} the hex.` : cp ? ` ${cp.name} is now undefended.` : ''}`
-        : `${u.civ === state.player ? 'Your odds were' : 'The attackers\' odds were'} ${Math.round(p * 100)}%. ${bWho}'s ${bName} holds${cp ? ` ${cp.name}` : ''}, but the garrison is now Shaken (−${best.shaken} defense this turn). ${who}'s ${att.name} is lost.`;
+        ? `${u.civ === state.player ? 'Your odds were' : 'The attackers\' odds were'} ${Math.round(p * 100)}%. ${poss(who)} ${att.name} defeats ${poss(bWho)} ${bName}${cp ? ` at ${cp.name}` : ''}.${foes.length > 1 ? ` ${foes.length - 1} Shaken defender${foes.length > 2 ? 's' : ''} still hold${foes.length > 2 ? '' : 's'} the hex.` : cp ? ` ${cp.name} is now undefended.` : ''}`
+        : `${u.civ === state.player ? 'Your odds were' : 'The attackers\' odds were'} ${Math.round(p * 100)}%. ${poss(bWho)} ${bName} holds${cp ? ` ${cp.name}` : ''}, but the garrison is now Shaken (−${best.shaken} defense this turn). ${poss(who)} ${att.name} is lost.`;
       updateFog();
       return { ok: true, won, text, title: won ? 'Victory' : 'Defeat' };
     }

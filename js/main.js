@@ -859,11 +859,12 @@ async function start() {
   // A combat result stays in the status bar for a few seconds; later messages are added after it instead of replacing it.
   function setStatus(t) {
     const h = ui.statusHold;
-    $('statusbar').textContent = h && h.until > Date.now() && t !== h.text ? `${h.text}   ·   ${t}` : t;
+    const full = h && h.until > Date.now() && t !== h.text ? `${h.text}   ·   ${t}` : t;
+    $('statusbar').textContent = full; $('statusbar').title = full;
   }
   function flashStatus(t, good) {
     ui.statusHold = { text: t, until: Date.now() + 6000 };
-    const el = $('statusbar'); el.textContent = t;
+    const el = $('statusbar'); el.textContent = t; el.title = t;
     el.classList.remove('flash-good', 'flash-bad'); void el.offsetWidth; el.classList.add(good ? 'flash-good' : 'flash-bad');
   }
 

@@ -212,3 +212,18 @@ table.battle td, table.battle th { padding: 3px 6px; border-bottom: 1px solid #c
 .debt-bar { display: inline-block; width: 64px; height: 8px; border: 1px solid #777; background: #e8e8e8; position: relative; }
 .debt-bar > i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #d9a400, #c8102e); }
 .debt-bar.crisis > i { background: #c8102e; }
+
+/* keep the side panel inside the window on short screens: End turn always visible, the middle panels shrink and scroll */
+.side { overflow: hidden; }
+.side > .panel { flex: 0 0 auto; }
+.side > .panel.grow { flex: 1 1 auto; min-height: 70px; overflow: auto; }
+.side > .panel:has(#tile-info) { flex: 0 1 auto; min-height: 0; overflow: auto; }
+.side > .end-turn { flex: none; margin-top: auto; }
+/* one-line status bar; the full message is in its tooltip */
+.statusbar { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 22px; line-height: 16px; }
+@media (max-height: 800px) {
+  #minimap { margin: 4px; }
+  .stats { padding: 5px 10px; gap: 3px 10px; }
+  .tile-info { padding: 6px 10px; line-height: 1.4; }
+  .end-turn { padding: 8px; }
+}
