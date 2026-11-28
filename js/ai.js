@@ -4,7 +4,7 @@ import { LEVELS } from './game.js';
 
 const DEFENDERS = ['adjuncts', 'faculty'];
 const ATTACKERS = ['mtf', 'pe', 'transfer', 'recruiter', 'adjuncts'];
-const PERSONALITY = {
+export const PERSONALITY = {
   ivy: { aggression: 0.5, attackUnit: 'pe', maxCampuses: 4, foundAt: 4, recruiters: 1, priority: ['library', 'alumnihall', 'science', 'bursar', 'recruitoffice', 'culture', 'brandoffice', 'w:gothicquad', 'w:starchitect', 'investment', 'w:bigendowment', 'intlcenter', 'parking'], research: ['legacy', 'greatbooks', 'alumni', 'earlydecision', 'fedresearch', 'endowment', 'branding', 'testoptional'] },
   cc: { aggression: 0.6, attackUnit: 'mtf', maxCampuses: 9, foundAt: 2, recruiters: 1, priority: ['bursar', 'quonset', 'finaid', 'recruitoffice', 'tower', 'library', 'online', 'w:commonapp', 'parking', 'zoom'], research: ['gibill', 'bridges', 'workforce', 'openadmissions', 'coeducation', 'dualenroll', 'opm', 'adultlearners'] },
   ff: { aggression: 1, attackUnit: 'mtf', maxCampuses: 5, foundAt: 3, recruiters: 2, priority: ['bursar', 'stadium', 'alumnihall', 'recruitoffice', 'quonset', 'recwall', 'w:lazyriver', 'parking', 'library', 'brandoffice'], research: ['alumni', 'gibill', 'tvcontracts', 'realignment', 'enrollmgmt', 'stadiumbubble', 'branding'] },
@@ -124,7 +124,7 @@ function bestSite(api, civId, from) {
 function attackOrMove(api, civId, u, pers, notes) {
   const { state, world } = api;
   if (state.year < 1960) {
-    if (u.type === 'recruiter') { const adj = api.adjacentRivals(u).filter(c => !(c.civ === state.player && state.year < pers.lv.safeUntil)); if (adj.length) { api.poach(u, adj[0], notes); return; } }
+    if (u.type === 'recruiter') { const adj = api.adjacentRivals(u).filter(c => api.atWar(civId, c.civ) && !(c.civ === state.player && state.year < pers.lv.safeUntil)); if (adj.length) { api.poach(u, adj[0], notes); return; } }
   }
   const tryAdjacent = () => {
     for (const h of world.neighbors(...u.hex)) {
@@ -132,6 +132,7 @@ function attackOrMove(api, civId, u, pers, notes) {
       if (!foes.length && !(cp && cp.civ !== civId)) continue;
       if (foes.length && foes.every(f => f.civ === 'barb') && !cp) { if (api.attackOdds(u, h) > 0.4) { api.attack(u, h); return true; } continue; }
       if (state.year < 1960) continue;
+      if (!api.atWar(civId, cp && cp.civ !== civId ? cp.civ : foes[0].civ)) continue; // no treaty-breaking: the AI declares Competition first
       const hitsPlayer = (cp && cp.civ === state.player) || foes.some(f => f.civ === state.player);
       if (hitsPlayer && state.year < pers.lv.safeUntil) continue; // easy levels: leave the player alone early
       const odds = api.attackOdds(u, h);
@@ -148,10 +149,10 @@ function attackOrMove(api, civId, u, pers, notes) {
     return false;
   };
   if (u.moves > 0 && tryAdjacent()) return;
-  if (u.type === 'recruiter') { const adj = api.adjacentRivals(u).filter(c => !(c.civ === state.player && state.year < pers.lv.safeUntil)); if (adj.length && u.moves > 0) { api.poach(u, adj[0], notes); return; } }
+  if (u.type === 'recruiter') { const adj = api.adjacentRivals(u).filter(c => api.atWar(civId, c.civ) && !(c.civ === state.player && state.year < pers.lv.safeUntil)); if (adj.length && u.moves > 0) { api.poach(u, adj[0], notes); return; } }
   // pick a target: rival campuses within reach, weakest defense first (the Ivies covet Ivy Plus campuses)
   const score = t => t.def * 3 + world.distHex(t.c.hex, u.hex) - (civId === 'ivy' && t.c.civ === 'ivyplus' ? 10 : 0);
-  const targets = state.campuses.filter(c => c.civ !== civId && world.distHex(c.hex, u.hex) < 14 && !(c.civ === state.player && state.year < pers.lv.safeUntil))
+  const targets = state.campuses.filter(c => c.civ !== civId && api.atWar(civId, c.civ) && world.distHex(c.hex, u.hex) < 14 && !(c.civ === state.player && state.year < pers.lv.safeUntil))
     .map(c => ({ c, def: api.enemyUnitsAt(civId, ...c.hex).reduce((a, d) => a + api.defenseOf(d), 0) }))
     .sort((a, b) => score(a) - score(b));
   const t = targets[0];

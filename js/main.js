@@ -8,17 +8,20 @@ import { openCampusScreen } from './campusview.js';
 import { createAudio, TUNES } from './audio.js';
 import { showTitle, readingLinks, FOOTER_HTML, diplomaHTML, paintDiplomaSeals, hallHTML, paintHallSeals, recordVictory, recordGameEnd } from './screens.js';
 import { tileColor, textureTile } from './render.js';
+import { drawSeal } from './seals.js';
 
 const SAVE_KEY = 'aoc2-save-v1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const CONCEPTS = `<table>
-  <tr><th>Students, Grants, Philanthropy, Prestige</th><td>Civ II's food, shields, trade and culture. Students grow campuses, Grants build things, Philanthropy pay the bills, Prestige multiplies everything and wins rankings.</td></tr>
+  <tr><th>Students, Funding, Philanthropy, Prestige</th><td>Civ II's food, shields, trade and culture. Students grow campuses, Funding builds things, Philanthropy pay the bills, Prestige multiplies everything and wins rankings.</td></tr>
   <tr><th>Recruitment Area</th><td>The hexes a campus draws from (Civ II's city radius). It works one extra hex per size. The Recruitment Office and Parking Structure enlarge it.</td></tr>
   <tr><th>City, Suburbs, Rural, No Man's Land</th><td>The development layer. It sprawls each era, as metros grew after the war, and the Enrollment Cliff thins it in the Northeast and Midwest.</td></tr>
   <tr><th>Campus types</th><td>Urban Campus (lots of students, no room for parking), College Town (room but capped at size 12, +Prestige), Suburban Campus (the balanced middle).</td></tr>
   <tr><th>Conquest</th><td>Attack like Civ II, or poach students until a campus is Distressed, then choose a Merger, a Teach-Out or letting it close. American higher ed has been consolidating this way since the 2010s.</td></tr>
   <tr><th>Ivy Plus</th><td>Elite independents that appear one per era: Midway University (1966), Leland Junior University (1982), Tobacco Road University (2000) and Hedge Hall University (2020). Each opens big, well built and guarded by Tenured Faculty. Take one over for +6 Prestige, before the Ivy League does.</td></tr>
+  <tr><th>Diplomacy</th><td>Like Civ II. You meet a rival system when your units or campuses come near theirs. With each one you have No treaty, Competition, a Ceasefire (4 turns) or a Peace Accord. You can only attack or poach a system you're in Competition with; doing it otherwise means declaring Competition first, and breaking a Ceasefire or Peace Accord costs reputation with every president. Rival presidents may offer treaties, demand "consulting fees" or declare Competition on you. Press <kbd>3</kbd> (World → Diplomacy) to propose treaties, send gifts, exchange research or make demands. Rivals still compete with each other.</td></tr>
+  <tr><th>Funding</th><td>What a campus produces to build things (Civ II's shields): from Recruitment Area tiles, Funding sources on the map, and the endowment payout.</td></tr>
   <tr><th>Summer Melt</th><td>From 2014, admitted students who never show up in the fall. Every campus of size 5 or more loses a little growth each turn (more at bigger campuses). A Retention Specialist (from 1990) on a campus stops it there and halves what rival recruiters poach.</td></tr>
   <tr><th>Consultant Advice</th><td>Like Civ II's Instant Advice: a short tip pops up when a choice looks risky (an undefended campus, long odds, no research, high tuition). Turn it off from the tip or the View menu.</td></tr>
   <tr><th>Battle</th><td>Odds are attack ÷ (attack + defense). Campuses give defenders +50%, standing guard +25%, hills +25%. Every fight leaves the whole garrison Shaken: −1 defense each for the rest of the turn, so attack in waves. Attackers: Transfer Recruiting Team (1960), Merger Task Force (1982), Private Equity Firm (2000).</td></tr>
@@ -26,7 +29,7 @@ const CONCEPTS = `<table>
   <tr><th>The articles</th><td>The game is a companion to Ryan M. Allen's "US Higher Ed is in the Age of Conquest" (College Towns, 2025) and "Welcome to Academe's Age of Cutthroat Competition" (The Chronicle of Higher Education, 2026). Links are on the title screen and in Game → About and credits.</td></tr>
   <tr><th>University systems</th><td>Thirteen playable types of college, each with two exclusive techs and its own naming arc. Every game has 8: yours, the Ivy League, the Community Colleges and five drawn at random. Directional Us (Become a "University", Regional Consolidation), Ivy League (Legacy Admissions, Early Decision), Community Colleges (Workforce Contracts, Dual Enrollment), Football Factory (Conference Realignment, Stadium Bubble), UC System (Unified System, Transfer Guarantee), Land-Grant Flagships (Flagship Designation, Extension Offices), Catholic Colleges (Jesuit Network, Sister School Merger), HBCUs (Title III Funding, Mega-Donor Wave), Protestant Colleges (Denominational Funding, Online Ministry Megacampus), Tech Institutes (Defense Lab Contracts, Startup Incubator), Online Mega U (Super Bowl Ad, Pandemic Windfall), For-Profit U (Lead Generation, The 90/10 Loophole) and Dark Academia Liberal Arts (Ivy-Covered Aesthetic, Alumni Rescue Campaign). UC, Land-Grant and Tech share National Lab; UC and Land-Grant share Out-of-State Raiding. Catholic and Protestant colleges can Establish a Football Program (no more size cap) or Quietly Drop the Denomination. Dark Academia never grows past size 16 and never becomes a "University," but earns extra Prestige every turn. Online Mega U has no size cap from 2000. For-Profit U is hit by the 2016 Federal Crackdown.</td></tr>
   <tr><th>Starting eras</th><td>Start in 1946 for the full game, or in a later era for a shorter one. History plays out to your start year with the AI running your system, so you inherit a grown system, and the map is already known.</td></tr>
-  <tr><th>Endowment</th><td>Your system's invested money. Each turn it earns a market return (bonds and savings until you learn the Endowment Model, then stocks; an Investment Office adds private equity for bigger swings). Real crashes and booms hit by era: 1973–74, the dot-com crash, 2008, the 2021 boom. A payout of 0–8% (Administration → Budget) turns part of it into Grants for your campuses. From 2018 rich private systems pay a federal endowment tax on their returns (1.4%), raised in 2026 to tiers of 1.4%, 4% and 8%; public systems never pay. Reach $250M for an Endowment Victory.</td></tr>
+  <tr><th>Endowment</th><td>Your system's invested money. Each turn it earns a market return (bonds and savings until you learn the Endowment Model, then stocks; an Investment Office adds private equity for bigger swings). Real crashes and booms hit by era: 1973–74, the dot-com crash, 2008, the 2021 boom. A payout of 0–8% (Administration → Budget) turns part of it into Funding for your campuses. From 2018 rich private systems pay a federal endowment tax on their returns (1.4%), raised in 2026 to tiers of 1.4%, 4% and 8%; public systems never pay. Reach $250M for an Endowment Victory.</td></tr>
   <tr><th>Difficulty</th><td>Six levels on the faculty ladder, like Civ II's Chieftain to Deity: ${LEVEL_ORDER.map(id => LEVELS[id].name).join(', ')}. Easier levels make the AI build and research slower, hold off its attacks, give you a bigger start and happier students, and soften ranking and debt penalties.</td></tr>
   <tr><th>Fictional colleges</th><td>Some Independent Colleges are famous fakes from movies, TV and books: ${MEDIA_COLLEGES.map(m => m[0] + (m[1] ? ` (${m[1]})` : '')).join('; ')}.</td></tr>
   <tr><th>Governance</th><td>Founder-for-Life, Board of Trustees, Shared Governance (with a Faculty Senate that can veto) and, from 1982, Private Equity. Switching brings an Interim President.</td></tr>
@@ -228,11 +231,11 @@ async function start() {
         <div><b>${game.campusType(cp)}</b> · size ${cp.size} · ${(cp.size * 250).toLocaleString()} students</div>
         <div class="bar-label"><span>Growth</span><span>${surplus >= 0 ? '+' : ''}${surplus} / turn · ${Math.max(0, cp.growth)} of ${need}</span></div>
         <div class="bar"><i style="width:${Math.min(100, Math.max(0, cp.growth) / need * 100)}%;background:#4f8a3c"></i></div>
-        <div class="yields"><span>Students <b>${y.s}</b></span><span>Grants <b>${y.g}</b></span><span>Philanthropy <b>${y.d}</b></span></div>
+        <div class="yields"><span>Students <b>${y.s}</b></span><span>Funding <b>${y.g}</b></span><span>Philanthropy <b>${y.d}</b></span></div>
         <div class="bar-label"><span>Building <b>${esc(info.name)}</b></span><span>${turns === 1 ? '1 turn' : turns + ' turns'}</span></div>
         <div class="bar"><i style="width:${Math.min(100, cp.store / info.cost * 100)}%;background:#14286e"></i></div>
         <div class="orders"><button class="btn" id="open-cs">Open campus screen <kbd>Enter</kbd></button></div>
-        <div class="muted small">Dotted hexes are its Recruitment Area; bright ones are worked (Students·Grants·Philanthropy). Double-click a campus to open it.</div>`;
+        <div class="muted small">Dotted hexes are its Recruitment Area; bright ones are worked (Students·Funding·Philanthropy). Double-click a campus to open it.</div>`;
       $('open-cs').addEventListener('click', () => openCampus(cp));
       return;
     }
@@ -257,8 +260,8 @@ async function start() {
       ${cp ? `<b>${esc(cp.name)}</b> <span class="muted">(${esc(CIVS[cp.civ].name)}, size ${cp.size})</span><br>${cp.civ !== game.state.player && fog[r][c] === 2 ? `<span class="small">${game.enemyUnitsAt(game.state.player, c, r).length ? `Defended by ${game.enemyUnitsAt(game.state.player, c, r).length} unit(s)` : '<b>Undefended</b>'}</span><br>` : ''}` : ''}
       ${(() => { const i = game.hutAt(c, r); if (i < 0) return ''; const h = game.state.huts[i]; return `<b>${esc(h[2] || 'Independent College')}</b> <span class="muted">(${h[2] ? 'Independent College, ' : ''}move a unit here)</span>${h[3] ? `<div class="small muted">From ${esc(h[3])}</div>` : ''}<br>`; })()}
       <b>${info.name}</b>${feature && d !== 'W' ? ` · ${feature}` : ''}${roadTxt}
-      <div class="yields"><span>Students <b>${y.s}</b></span><span>Grants <b>${y.g}</b></span><span>Philanthropy <b>${y.d}</b></span></div>
-      ${sp ? `<div>${sp.t === 'G' ? 'Grants' : 'Philanthropy'}: ${esc(sp.n)}</div>` : ''}
+      <div class="yields"><span>Students <b>${y.s}</b></span><span>Funding <b>${y.g}</b></span><span>Philanthropy <b>${y.d}</b></span></div>
+      ${sp ? `<div>${sp.t === 'G' ? 'Funding source' : 'Philanthropy'}: ${esc(sp.n)}</div>` : ''}
       <div class="muted small">${info.text}</div>`;
   }
 
@@ -279,6 +282,7 @@ async function start() {
       const t = game.adjacentRivals(u)[0];
       if (!t) { setStatus('Move next to a rival campus first.'); return; }
       const res = game.poach(u, t);
+      if (!res.ok && res.needsWar) { askDeclare(res.needsWar, () => order('poach')); return; }
       if (!res.ok) { setStatus(res.why); return; }
       setStatus(`Your recruiters poach ${res.amt} students' worth of growth from ${t.name}${res.home ? `; ${res.home.name} gains ${Math.ceil(res.amt / 2)}` : ''}. Keep it up and it will become Distressed.`);
       ui.active = null;
@@ -303,6 +307,51 @@ async function start() {
         })) }]);
     }
   }
+  // ----- diplomacy -----
+  const DIPLO_SEAL = civ => `<canvas class="dip-seal" data-seal="${civ}" width="56" height="56"></canvas>`;
+  const paintSeals = el => el.querySelectorAll('canvas[data-seal]').forEach(c => drawSeal(c, c.dataset.seal, { size: 56 }));
+  function talkEvent(e) {
+    const t = e.talk, base = { ...e, sound: t.kind === 'war' ? 'takeover' : 'event', text: `<div class="dip-talk">${DIPLO_SEAL(t.civ)}<div>${e.text}</div></div>`, onOpen: paintSeals };
+    if (t.kind === 'meet' || t.kind === 'war') return { ...base, buttons: [{ label: 'OK' }, { label: 'Diplomacy…', act: () => setTimeout(diplomacyDialog, 0) }] };
+    const labels = { ceasefire: ['Accept the Ceasefire', 'Keep competing'], peace: ['Sign the Peace Accord', 'Not now'], tribute: [`Pay $${(t.amount || 0).toFixed(2)}M`, 'Refuse'] }[t.kind];
+    const reply = yes => { const msg = game.answer(t, yes); setStatus(msg); refreshStatus(); save(); };
+    return { ...base, buttons: [{ label: labels[0], act: () => reply(true) }, { label: labels[1], act: () => reply(false) }] };
+  }
+  // Attacking or poaching a system you aren't competing with: declare first (Civ II's "Are you sure you want to declare war?").
+  function askDeclare(civ, then) {
+    const r = game.relOf(civ), name = sysLabel(civ);
+    const treaty = r.status === 'peace' ? 'Peace Accord' : r.status === 'ceasefire' ? 'Ceasefire' : null;
+    showEvents([{ title: 'Declare Competition?', sound: 'chime', text: `<div class="dip-talk">${DIPLO_SEAL(civ)}<div>
+      <p>You have ${treaty ? `a <b>${treaty}</b>` : 'no treaty'} with <b>${esc(name)}</b>. Attacking or poaching means declaring <b>Competition</b>: their recruiters and task forces can then come after you too.</p>
+      ${treaty ? `<p class="warn">Breaking a ${treaty} costs reputation (${r.status === 'peace' ? 30 : 15} points), and every other president will trust you less.</p>` : ''}</div></div>`,
+      onOpen: paintSeals,
+      buttons: [{ label: 'Declare Competition', act: () => { const d = game.declare(civ); setStatus(`You are now in Competition with ${name}.${d.broke ? ' Your reputation suffers.' : ''}`); refreshStatus(); save(); setTimeout(then, 0); } }, { label: 'Cancel' }] }]);
+  }
+  function diplomacyDialog() {
+    const st = game.state, P = st.player;
+    const rows = st.systems.filter(id => id !== P).map(id => ({ id, r: game.relOf(id), alive: st.campuses.some(c => c.civ === id) })).filter(x => x.alive);
+    const met = rows.filter(x => x.r.met), unmet = rows.filter(x => !x.r.met);
+    const LABEL = { ceasefire: 'Propose Ceasefire', peace: 'Propose Peace Accord', gift: `Send a gift ($${game.giftAmount().toFixed(2)}M)`, techswap: 'Exchange research', demand: 'Demand money', declare: 'Declare Competition' };
+    const html = `<p class="small">Your reputation: <b>${game.repWord()}</b>${(st.reputation ?? 100) < 85 ? ' (breaking treaties hurts it; it recovers slowly)' : ''}. Rivals compete with each other no matter what you sign.</p>
+      <div id="dip-msg" class="small"></div>
+      ${met.length ? met.map(({ id, r }) => `<div class="dip-row">${DIPLO_SEAL(id)}<div class="dip-info"><b>${esc(sysLabel(id))}</b>
+        <div class="small"><span class="dip-status ${r.status}">${game.STATUS[r.status]}</span>${r.status === 'ceasefire' ? ` (${r.ceaseLeft} turn${r.ceaseLeft === 1 ? '' : 's'} left)` : ''} · Attitude: <b>${game.attitudeWord(r.attitude)}</b> · Strength ${Math.round(game.strengthOf(id))} vs your ${Math.round(game.strengthOf(P))}</div>
+        <div class="dip-btns">${game.proposals(id).map(k => `<button class="btn small${k === 'declare' ? ' warnbtn' : ''}" data-dip="${id}:${k}">${LABEL[k]}</button>`).join('')}</div></div></div>`).join('')
+        : '<p class="muted">You haven\'t met any rival systems yet. Explore with an Admissions Recruiter.</p>'}
+      ${unmet.length ? `<p class="small muted">Not met yet: ${unmet.map(x => esc(sysLabel(x.id))).join(', ')}.</p>` : ''}
+`;
+    showEvents([{ title: 'Diplomacy', wide: true, text: html, buttons: [{ label: 'Done' }], onOpen: el => {
+      paintSeals(el);
+      el.querySelectorAll('[data-dip]').forEach(b => b.addEventListener('click', () => {
+        const [civ, kind] = b.dataset.dip.split(':');
+        if (kind === 'declare') { ui.queue.shift(); layer.innerHTML = ''; askDeclare(civ, () => {}); return; }
+        const res = game.propose(civ, kind);
+        refreshStatus(); save();
+        ui.queue.shift(); layer.innerHTML = ''; diplomacyDialog();
+        const m = layer.querySelector('#dip-msg'); if (m) m.innerHTML = `<div class="${res.ok ? 'ok' : 'warn'}">${res.text}</div>`;
+      }));
+    } }]);
+  }
   function endGotoMode() { ui.gotoMode = false; ui.gotoPreview = null; canvas.classList.remove('goto'); }
   function doGoto(hex) {
     const u = ui.active; endGotoMode(); if (!u || !hex) return;
@@ -326,6 +375,7 @@ async function start() {
     if ((rival && rival.civ !== u.civ) || foes.length) {
       if (world.distHex(u.hex, target) <= 1.05) {
         const chk = game.canAttack(u, target);
+        if (!chk.ok && chk.needsWar) { askDeclare(chk.needsWar, () => moveActive(target)); return; }
         if (!chk.ok) { setStatus(chk.why); return; }
         if (ui.busy) return;
         const pre = battleInfo(u, target);
@@ -486,7 +536,7 @@ async function start() {
     const report = text.length ? [{ title: `${game.state.year}: campus report`, text: '<ul>' + text.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>' }] : [];
     const found = techs.map(t => ({ title: 'Your Provost reports a breakthrough', text: `<p>Your faculty have mastered <b>${esc(t.name)}</b>.</p><p>${esc(t.text)}</p>` }));
     const after = () => { if (!game.state.civs[game.state.player].research && game.availableTechs(game.state.player).length) researchDialog(() => nextUnit()); else nextUnit(); };
-    const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e.ranking ? rankingEvent(e) : e.victory ? victoryEvent(e) : e).filter(Boolean);
+    const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e.ranking ? rankingEvent(e) : e.victory ? victoryEvent(e) : e.talk ? talkEvent(e) : e).filter(Boolean);
     const all = [...found, ...evs, ...report];
     const show = () => {
       if (game.state.over) { showEvents(all, () => endScreen()); if (!all.length) endScreen(); return; }
@@ -548,7 +598,7 @@ async function start() {
     return { title: `${cp.name} is Distressed`, wide: true, text: `
       <p>Your recruiters have drained <b>${esc(cp.name)}</b> (${esc(CIVS[cp.civ].name)}) down to almost nothing. You drained it most, so you decide what happens. You have <b>$${civ.treasury.toFixed(2)}M</b>.</p>
       <table>
-        <tr><th>Merger</th><td>$${m.toFixed(2)}M</td><td>Take it over: its buildings, land and faculty. A few turns of integration at half Grants.</td></tr>
+        <tr><th>Merger</th><td>$${m.toFixed(2)}M</td><td>Take it over: its buildings, land and faculty. A few turns of integration at half Funding.</td></tr>
         <tr><th>Teach-Out</th><td>$${t.toFixed(2)}M</td><td>Its students transfer to your nearest campus; the buildings and debt are left behind.</td></tr>
         <tr><th>Let it die</th><td>Free</td><td>It closes. Students scatter to nearby campuses, yours most. −1 Prestige for the headlines.</td></tr>
         <tr><th>Wait</th><td>—</td><td>Decide later from its panel. If it stays Distressed for ${cp.distress} more turns, it closes anyway.</td></tr>
@@ -586,7 +636,7 @@ async function start() {
     const mine = e.top.findIndex(r => r.civ === game.state.player);
     const intro = e.ranking === 'national'
       ? 'The new issue is out. The formula rewards spending per student, selectivity (being full), alumni giving and existing Prestige.'
-      : 'The global league table is out. It rewards research, Grants, Tenured Faculty and international students. Top 10 campuses get a wave of international applicants (+3 growth).';
+      : 'The global league table is out. It rewards research, Funding, Tenured Faculty and international students. Top 10 campuses get a wave of international applicants (+3 growth).';
     const sc = e.scandals.map(id => `<p class="warn">Scandal! ${esc(CIVS[id].name)} was caught fudging its data: −8 Prestige and banned from the next issue.</p>`).join('');
     return { title: `${RANK_NAMES[e.ranking]}, ${game.state.year}`, wide: true, text: `<p>${intro}</p>${sc}${rankTable(e.top)}<p class="small">${mine >= 0 ? `Your best campus is <b>#${mine + 1}</b>: +${mine === 0 ? 6 : mine < 3 ? 4 : 2} Prestige.` : game.state.civs[game.state.player].rankPolicy === 'boycott' ? 'You are boycotting the rankings.' : 'None of your campuses made the top 10.'} Payouts: #1 +6, #2–3 +4, #4–10 +2 Prestige; dropping out costs 1.${e.ranking === 'national' ? ' Hold #1 for three issues running for a Rankings Victory.' : ''}</p>` };
   }
@@ -626,7 +676,7 @@ async function start() {
     const eras = ['Postwar Boom', 'Access Era', 'Loan Era', 'Arms Race Era', 'COVID Era', 'The Cliff'];
     const upcoming = TECHS.filter(t => !civ.techs.includes(t.id) && !avail.includes(t) && (!t.civ || t.civ === game.state.player));
     const turnsFor = t => Math.max(1, Math.ceil(Math.max(0, t.cost - civ.rp) / Math.max(0.1, s.rp)));
-    const html = `<p class="small muted">Research comes from the Research share of your budget, plus Grants and Libraries: <b>${s.rp.toFixed(1)}</b> points a turn. Pick what your faculty work on next.</p>
+    const html = `<p class="small muted">Research comes from the Research share of your budget, plus Funding and Libraries: <b>${s.rp.toFixed(1)}</b> points a turn. Pick what your faculty work on next.</p>
       <div class="tech-list">${avail.map(t => `<button class="tech ${civ.research === t.id ? 'on' : ''}" data-tech="${t.id}"><b>${esc(t.name)}</b><span class="small">${t.cost} points · ${turnsFor(t)} turn${turnsFor(t) > 1 ? 's' : ''}${t.civ ? ' · Directional Us only' : ''}</span><span class="small muted">${esc(t.text)}</span></button>`).join('') || '<p>Nothing new to research until the next era.</p>'}</div>
       <details><summary>Known (${known.length}) and later techs</summary>
       <p class="small"><b>Known:</b> ${known.map(t => esc(t.name)).join(', ') || 'none yet'}</p>
@@ -643,7 +693,7 @@ async function start() {
     const html = `<p class="small muted">${esc(GOVS[civ.gov].name)} caps tuition at ${GOVS[civ.gov].tuitionMax}%. Split each turn's revenue (Philanthropy + enrollment) three ways. Tuition fills the endowment, Financial Aid speeds enrollment growth, Research pays for new techs.</p>
       ${['tuition', 'aid', 'research'].map(k => `<div class="slider-row"><label for="bud-${k}">${{ tuition: 'Tuition', aid: 'Financial Aid', research: 'Research' }[k]}</label><input type="range" id="bud-${k}" min="0" max="100" step="10" value="${b[k]}"><b id="bud-${k}-v">${b[k]}%</b></div>`).join('')}
       <h4 style="margin:10px 0 2px">Endowment payout (spending rule)</h4>
-      <p class="small muted">Each turn, pay out a share of the endowment to your campuses as Grants (split by size). Pay out more to build faster now; less to let the endowment compound. Real universities pay out around 4–5% a year.</p>
+      <p class="small muted">Each turn, pay out a share of the endowment to your campuses as Funding (split by size). Pay out more to build faster now; less to let the endowment compound. Real universities pay out around 4–5% a year.</p>
       <div class="slider-row"><label for="bud-payout">Payout</label><input type="range" id="bud-payout" min="0" max="8" step="1" value="${b.payout ?? 4}"><b id="bud-payout-v">${b.payout ?? 4}%</b></div>
       <div id="bud-endow" class="small"></div>
       <div id="bud-proj" class="small"></div>`;
@@ -656,7 +706,7 @@ async function start() {
         const e = s.endowment;
         el.querySelector('#bud-payout').value = b.payout ?? 4; el.querySelector('#bud-payout-v').textContent = (b.payout ?? 4) + '%';
         const money = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(2) + 'M';
-        el.querySelector('#bud-endow').innerHTML = `This turn: market <b>${pct(e.market)}</b>, your returns <b>${pct(e.rate)}</b> (${game.knows(game.state.player, 'endowment') ? 'invested in stocks' + (e.rate !== e.market ? ' with an Investment Office' : '') : 'mostly bonds and savings until the Endowment Model'}) = <b>${money(e.returns)}</b>${e.tax > 0 ? ` · endowment tax ${(e.taxRate * 100).toFixed(1)}% = −${money(e.tax)}` : ''} · payout −${money(e.payout)} → <b>+${Math.round(e.payoutGrants)} Grants</b> across your campuses.`;
+        el.querySelector('#bud-endow').innerHTML = `This turn: market <b>${pct(e.market)}</b>, your returns <b>${pct(e.rate)}</b> (${game.knows(game.state.player, 'endowment') ? 'invested in stocks' + (e.rate !== e.market ? ' with an Investment Office' : '') : 'mostly bonds and savings until the Endowment Model'}) = <b>${money(e.returns)}</b>${e.tax > 0 ? ` · endowment tax ${(e.taxRate * 100).toFixed(1)}% = −${money(e.tax)}` : ''} · payout −${money(e.payout)} → <b>+${Math.round(e.payoutGrants)} Funding</b> across your campuses.`;
         el.querySelector('#bud-proj').innerHTML = `Revenue <b>${s.rev}</b> a turn → endowment <b>${s.income >= 0 ? '+' : ''}${s.income.toFixed(2)}M</b> after upkeep ${money(s.upkeep)} and payroll ${money(s.payroll)} · research <b>${s.rp.toFixed(1)}</b> points.`;
         refreshStatus();
       };
@@ -899,7 +949,7 @@ async function start() {
     else if (e.key === ' ') { e.preventDefault(); order('skip'); }
     else if (e.key === 'Tab') { e.preventDefault(); if (ui.active) order('next'); else nextUnit(); }
     else if (e.key === '?' || e.key === 'F1') { e.preventDefault(); actions.keys(); }
-    else if (/^[1-9]$/.test(e.key)) { const a = { 1: 'campuses', 2: 'report', 3: 'rankings', 5: 'budget', 6: 'research', 7: 'wonders', 8: 'rankings', 9: 'report' }[e.key]; if (a) actions[a](); }
+    else if (/^[1-9]$/.test(e.key)) { const a = { 1: 'campuses', 2: 'report', 3: 'diplomacy', 5: 'budget', 6: 'research', 7: 'wonders', 8: 'rankings', 9: 'report' }[e.key]; if (a) actions[a](); }
     else if (e.key === 'D' && e.shiftKey) order('disband');
     else if (e.key === 'C' && e.shiftKey) actions.campuses();
     else if (e.key === 'G' && e.shiftKey) { R.view.grid = !R.view.grid; R.draw(); }
@@ -929,6 +979,7 @@ async function start() {
   document.addEventListener('click', () => closeMenus());
 
   const actions = {
+    diplomacy: () => diplomacyDialog(),
     keys: () => dialog('Keyboard shortcuts', `<table class="keys">
       <tr><th colspan="2">Units</th></tr>
       <tr><td><kbd>W</kbd> <kbd>E</kbd> <kbd>A</kbd>/<kbd>Q</kbd> <kbd>D</kbd> <kbd>Z</kbd> <kbd>X</kbd>, arrows, numpad</td><td>Move (six hex directions)</td></tr>
@@ -942,7 +993,8 @@ async function start() {
       <tr><th colspan="2">Advisors and reports</th></tr>
       <tr><td><kbd>1</kbd></td><td>Dean of Admissions (campus list)</td></tr>
       <tr><td><kbd>2</kbd> · <kbd>9</kbd></td><td>Fiscal Year Report</td></tr>
-      <tr><td><kbd>3</kbd> · <kbd>8</kbd></td><td>Rankings</td></tr>
+      <tr><td><kbd>3</kbd></td><td>Diplomacy (treaties, gifts, research exchange)</td></tr>
+      <tr><td><kbd>8</kbd></td><td>Rankings</td></tr>
       <tr><td><kbd>5</kbd></td><td>VP of Advancement (budget)</td></tr>
       <tr><td><kbd>6</kbd></td><td>Provost (research)</td></tr>
       <tr><td><kbd>7</kbd></td><td>Wonders of the world</td></tr>
@@ -980,7 +1032,7 @@ async function start() {
     },
     research: () => researchDialog(), rankings: () => rankingsDialog(), governance: () => governanceDialog(),
     'pedia-concepts': () => dialog('Collegiopedia: how higher ed works here', CONCEPTS), report: () => dialog('Fiscal Year Report', reportTable() + `<p class="small muted">The game ends in ${END_YEAR}. Score = students ÷ 250 + Prestige + 2 × endowment ($M) + 5 per campus.</p>`), budget: () => budgetDialog(), wonders: () => wondersDialog(),
-    'pedia-buildings': () => dialog('Collegiopedia: improvements', `<table>${Object.values(BUILDINGS).map(b => `<tr><th>${esc(b.name)}</th><td class="small">${b.cost} Grants · ${money(b.upkeep)}/turn. ${esc(b.about)}</td></tr>`).join('')}</table>`),
+    'pedia-buildings': () => dialog('Collegiopedia: improvements', `<table>${Object.values(BUILDINGS).map(b => `<tr><th>${esc(b.name)}</th><td class="small">${b.cost} Funding · ${money(b.upkeep)}/turn. ${esc(b.about)}</td></tr>`).join('')}</table>`),
     'pedia-techs': () => dialog('Collegiopedia: techs', `<table>${TECHS.map(t => `<tr><th>${esc(t.name)}</th><td class="small">${t.year} · ${t.cost} points. ${esc(t.text)}</td></tr>`).join('')}</table>`),
     found: () => order('found'), road: () => order('road'), goto: () => order('goto'), gotocampus: () => order('gotocampus'), nextunit: () => { if (ui.active) order('next'); else nextUnit(); }, officehours: () => order('sentry'), activate: () => activateHere(), disband: () => order('disband'),
     help: () => dialog('How to play', `<table>
@@ -991,7 +1043,7 @@ async function start() {
       <tr><th>Orders</th><td><kbd>B</kbd> found campus, <kbd>R</kbd> build road, <kbd>Space</kbd> done for this turn, <kbd>F</kbd> office hours (stay and defend), <kbd>N</kbd> or <kbd>Tab</kbd> next unit, <kbd>A</kbd> activate units on a campus. Press <kbd>?</kbd> for every key.</td></tr>
       <tr><th>Turn</th><td><kbd>Enter</kbd> ends the turn (two years pass).</td></tr>
       <tr><th>Map</th><td>Drag or arrow keys to scroll, wheel or <kbd>+</kbd>/<kbd>−</kbd> to zoom, <kbd>C</kbd> to center.</td></tr>
-      <tr><th>Campuses</th><td>Each works its center plus one Recruitment Area tile per size. Every size uses 2 Students a turn; the rest grows it. Grants build. Double-click a campus (or select it and press Enter) for the campus screen.</td></tr>
+      <tr><th>Campuses</th><td>Each works its center plus one Recruitment Area tile per size. Every size uses 2 Students a turn; the rest grows it. Funding builds. Double-click a campus (or select it and press Enter) for the campus screen.</td></tr>
       <tr><th>Conquest</th><td><b>Attack</b> like Civ: move a unit into a rival unit or campus. Odds are Attack ÷ (Attack + Defense); defenders on a campus get +50%. Beat the last defender, or walk into an undefended campus, and you take it over. Merger Task Forces (1982) and Private Equity Firms (2000) are the strong attackers; Tenured Faculty defend best. <b>Or poach</b>: move an Admissions Recruiter next to a rival campus and press <kbd>P</kbd>. Drain it to size 1 and it becomes Distressed; then choose a Merger, a Teach-Out, or let it die. Adjuncts stationed on a campus defend it.</td></tr>
       <tr><th>Research</th><td>Advisors → Provost picks what to research. Administration → Budget splits revenue between Tuition, Financial Aid and Research.</td></tr></table>`),
     credits: () => dialog('About and credits', `
@@ -1002,7 +1054,7 @@ async function start() {
       <p><b>Music</b> (♪ in the menu bar), played by the game's own chip synth from public-domain melodies: ${Object.values(TUNES).map(t => `<i>${esc(t.title)}</i> (${esc(t.credit)})`).join('; ')}. Melody transcriptions via abcnotation.com and folktunefinder.com.</p>
       <p class="small">${FOOTER_HTML}</p>`),
     'pedia-tiles': () => dialog('Collegiopedia: tile types', `<table>${['C', 'S', 'R', 'N'].map(k => `<tr><th>${TILE_INFO[k].name}</th><td>${TILE_INFO[k].text}</td></tr>`).join('')}</table>`),
-    'pedia-units': () => dialog('Collegiopedia: units', `<table>${Object.values(UNITS).map(u => `<tr><th>${u.name}</th><td>${u.cost} Grants · ${u.moves} move${u.moves > 1 ? 's' : ''}. ${u.about}</td></tr>`).join('')}</table>`),
+    'pedia-units': () => dialog('Collegiopedia: units', `<table>${Object.values(UNITS).map(u => `<tr><th>${u.name}</th><td>${u.cost} Funding · ${u.moves} move${u.moves > 1 ? 's' : ''}. ${u.about}</td></tr>`).join('')}</table>`),
     soon: btn => dialog('Coming soon', `<p>This arrives in Part ${btn.dataset.part} of the build.</p>`)
   };
   document.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); closeMenus(); actions[b.dataset.act]?.(b); }));

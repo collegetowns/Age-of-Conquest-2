@@ -193,7 +193,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
       </header>
       <div class="cs-grid">
         <section class="panel cs-area"><div class="wtitle">Recruitment Area</div><canvas id="cs-area" width="300" height="250"></canvas>
-          <div class="small muted pad">Bright outlines are worked tiles (Students·Grants·Philanthropy). Radius ${game.campusRadius(cp)}.</div></section>
+          <div class="small muted pad">Bright outlines are worked tiles (Students·Funding·Philanthropy). Radius ${game.campusRadius(cp)}.</div></section>
         <section class="panel cs-view"><canvas id="cs-iso" width="660" height="440" aria-label="Isometric view of the campus"></canvas>
           <div class="cs-students"><b>Students</b> ${(cp.size * 250).toLocaleString()} <span class="sw" style="background:#2f6db3"></span>Residential ${100 - comShare}% <span class="sw" style="background:#d18a2c"></span>Commuters ${comShare}%
             <span class="sw" style="background:#c8102e"></span>Unhappy ${mood.unhappy} of ${cp.size} (content up to ${mood.content})
@@ -202,7 +202,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
           <div class="bar-label"><span>Students</span><span>${y.s} − ${cp.size * 2} upkeep${aid ? ` + ${aid} aid` : ''}${melt ? ` − ${melt} summer melt` : ''} = <b>${surplus >= 0 ? '+' : ''}${surplus}</b></span></div>
           <div class="bar"><i style="width:${Math.min(100, Math.max(0, cp.growth) / need * 100)}%;background:#4f8a3c"></i></div>
           <div class="small muted">${cp.size >= cap ? (cap >= 16 ? 'Full. A Parking Structure lifts the cap.' : game.campusType(cp) === 'College Town' ? 'College Towns stop at size 12.' : "Full. Build a Bursar's Office, then a Recruitment Office.") : `Grows in ${surplus > 0 ? Math.ceil((need - Math.max(0, cp.growth)) / surplus) : '—'} turns`}</div>
-          <div class="kv"><span>Grants</span><b>${y.g}</b></div>
+          <div class="kv"><span>Funding</span><b>${y.g}</b></div>
           <div class="kv"><span>Philanthropy</span><b>${y.d}</b></div>
           <div class="kv"><span>Revenue (Philanthropy + size)</span><b>${pc.rev}</b></div>
           <div class="kv"><span>Research</span><b>${y.research ? '+' + y.research : '0'}</b></div>
@@ -214,7 +214,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
         </div></section>
         <section class="panel"><div class="wtitle">Now building</div><div class="pad">
           <div class="build-name">${esc(info.name)} <span class="muted small">(${info.kind})</span></div>
-          <div class="bar-label"><span>${cp.store} of ${info.cost} Grants</span><span>${turns === 1 ? '1 turn' : turns + ' turns'}</span></div>
+          <div class="bar-label"><span>${cp.store} of ${info.cost} Funding</span><span>${turns === 1 ? '1 turn' : turns + ' turns'}</span></div>
           <div class="bar"><i style="width:${Math.min(100, cp.store / info.cost * 100)}%;background:${CIVS[cp.civ].color}"></i></div>
           <div class="small muted" id="cs-about">${esc((opts.find(o => o.key === cp.build) || {}).about || '')}</div>
           <div class="orders"><button class="btn" id="cs-change">Change production…</button></div>
@@ -232,7 +232,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
         ${Object.entries(groups).map(([k, label]) => { const os = opts.filter(o => o.kind === k); return os.length ? `<h4>${label}</h4>${os.map(o => { const t = k === 'unit' ? UNITS[o.key.slice(2)] : null; const turnsTo = y.g > 0 ? Math.ceil(o.cost / y.g) : '—';
           return `<button class="cs-opt${o.key === cp.build ? ' on' : ''}" data-pick="${o.key}">
             ${t ? `<canvas class="cs-ico" data-ico="${t.sprite}" width="28" height="28"></canvas>` : `<span class="cs-glyph ${k}">${k === 'wonder' ? '★' : esc(o.name[0])}</span>`}
-            <span class="cs-otext"><b>${esc(o.name)}</b> <span class="muted small">${o.cost} Grants · ${turnsTo} turn${turnsTo === 1 ? '' : 's'}${o.upkeep ? ` · ${money(o.upkeep)}/turn upkeep` : ''}</span><span class="small">${esc(o.about || '')}</span></span></button>`; }).join('')}` : ''; }).join('')}
+            <span class="cs-otext"><b>${esc(o.name)}</b> <span class="muted small">${o.cost} Funding · ${turnsTo} turn${turnsTo === 1 ? '' : 's'}${o.upkeep ? ` · ${money(o.upkeep)}/turn upkeep` : ''}</span><span class="small">${esc(o.about || '')}</span></span></button>`; }).join('')}` : ''; }).join('')}
         </div><div class="dbtns"><button class="btn" id="cs-pick-cancel">Cancel</button></div></div>` : ''}
     </div>`;
     host.querySelectorAll('canvas[data-ico]').forEach(c => { const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#ece7d6'; g.fillRect(0, 0, 28, 28); g.drawImage(sprites.get(c.dataset.ico, CIVS[cp.civ].color), 0, 0, 28, 28); });

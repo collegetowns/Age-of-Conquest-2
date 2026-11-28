@@ -1,6 +1,6 @@
 // Game rules: civs, campuses, units, yields, growth, production, research, budget, movement and the turn cycle.
 import { TECHS, BUILDINGS, WONDERS } from './rules.js';
-import { runAI } from './ai.js';
+import { runAI, PERSONALITY } from './ai.js';
 
 export const ERAS = [
   { name: 'Postwar Boom', from: 1946 }, { name: 'Access Era', from: 1966 }, { name: 'Loan Era', from: 1982 },
@@ -322,6 +322,7 @@ export function createGame(world, opts = {}) {
   if (opts.saved) {
     Object.assign(state, opts.saved);
     if (!LEVELS[state.level]) state.level = 'assistant'; // games saved before levels existed
+    if (!state.diplo) { state.diplo = {}; Object.keys(state.civs).forEach(id => { if (id !== state.player && !['barb', 'ivyplus'].includes(id)) state.diplo[id] = { met: true, status: 'competition', since: state.year, attitude: 0, lastTalk: state.year, ceaseLeft: 0, demanded: 0 }; }); } // games saved before diplomacy
     state.systems = state.systems || Object.keys(state.civs).filter(id => id !== 'ivyplus'); // games saved before random rivals
     state.stats = state.stats || { battles: 0, battlesWon: 0, takeovers: 0, trained: {}, bestRank: null, peakEndowment: 0, peakCampuses: 0 };
     state.wonders = state.wonders || {}; state.ruins = state.ruins || []; state.flags = state.flags || {}; state.won = state.won || [];
@@ -599,7 +600,7 @@ export function createGame(world, opts = {}) {
     let rp = (rev * b.research / 100 * 1.5 + grants * 0.25 + research) * g.research / (isAI(civ) ? L().aiCost : 1);
     if (c.interim > 0) { rp = 0; tuition *= 0.5; }
     const govDonations = perCampus.reduce((a, p) => a + p.y.d * 0.1 * (g.donations - 1), 0);
-    // the endowment: market returns (less any endowment tax), and the payout that funds campuses as Grants
+    // the endowment: market returns (less any endowment tax), and the payout that funds campuses as Funding
     const end = endowmentOf(civ, !!interest);
     const income = tuition + dFlat + govDonations + end.returns - end.tax - end.payout - upkeep - payroll;
     const totalSize = cps.reduce((a, x) => a + x.size, 0) || 1;
@@ -830,6 +831,7 @@ export function createGame(world, opts = {}) {
   function poach(u, cp, notes) {
     if (u.moves <= 0) return { ok: false, why: 'No moves left this turn.' };
     if (world.distHex(cp.hex, u.hex) > 1.05) return { ok: false, why: 'Move next to a rival campus first.' };
+    if (!atWar(u.civ, cp.civ)) return { ok: false, why: `You aren't in Competition with ${sysLabel(cp.civ)}.`, needsWar: cp.civ };
     const amt = poachAmount(u, cp);
     cp.growth -= amt;
     cp.drained[u.civ] = (cp.drained[u.civ] || 0) + amt;
@@ -865,7 +867,7 @@ export function createGame(world, opts = {}) {
       cp.civ = civId; cp.distress = 0; cp.drained = {}; cp.growth = 0; cp.integrate = 3; cp.build = 'u:adjuncts';
       state.units = state.units.filter(u => !(u.civ === oldCiv && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1]));
       rehome(cp, civId);
-      return { ok: true, text: `<b>${who}</b> absorbs <b>${cp.name}</b> from ${loser}. Expect a few turns of integration: alumni protests, a mascot fight and half the usual Grants.` };
+      return { ok: true, text: `<b>${who}</b> absorbs <b>${cp.name}</b> from ${loser}. Expect a few turns of integration: alumni protests, a mascot fight and half the usual Funding.` };
     }
     if (choice === 'teachout') {
       const cost = teachOutCost(cp);
@@ -901,6 +903,8 @@ export function createGame(world, opts = {}) {
     if (world.distHex(u.hex, target) > 1.05) return { ok: false, why: 'Move next to the target first.' };
     const cp = campusAt(...target), foes = enemyUnitsAt(u.civ, ...target);
     if (!foes.length && !(cp && cp.civ !== u.civ)) return { ok: false, why: 'Nothing to attack there.' };
+    const other = cp && cp.civ !== u.civ ? cp.civ : foes[0].civ;
+    if (!atWar(u.civ, other)) return { ok: false, why: `You aren't in Competition with ${sysLabel(other)}.`, needsWar: other };
     return { ok: true };
   }
   // Odds the attacker wins, for the UI.
@@ -1099,6 +1103,152 @@ export function createGame(world, opts = {}) {
     state.units.filter(u => u.civ === civ).forEach(u => see(u.hex, unitDef(u.type).vision));
   }
 
+
+  // ----- diplomacy (Civ II style, between you and each rival system) -----
+  // Status with each rival: unmet → neutral (no treaty) / competition (war) / ceasefire / peace.
+  // AI-to-AI rivalry is unchanged: rivals compete with each other as before.
+  const DIPLO_FREE = ['barb', 'ivyplus']; // raiders and Ivy Plus independents have no diplomats
+  const STATUS = { unmet: 'Not met', neutral: 'No treaty', competition: 'Competition', ceasefire: 'Ceasefire', peace: 'Peace Accord' };
+  function relOf(civ) {
+    state.diplo = state.diplo || {};
+    if (!state.diplo[civ]) {
+      const pers = PERSONALITY[civ] || { aggression: 0.5 };
+      state.diplo[civ] = { met: false, status: 'neutral', since: state.year, attitude: Math.round(20 - pers.aggression * 40), lastTalk: 0, ceaseLeft: 0, demanded: 0 };
+    }
+    return state.diplo[civ];
+  }
+  // May a unit of civ a attack or poach civ b?
+  function atWar(a, b) {
+    if (a === b) return false;
+    if (DIPLO_FREE.includes(a) || DIPLO_FREE.includes(b)) return true;
+    const P = state.player;
+    if (a !== P && b !== P) return true;
+    if (state.civs[P] && state.civs[P].ai) return true; // history being simulated before your start year
+    return relOf(a === P ? b : a).status === 'competition';
+  }
+  const repWord = () => { const r = state.reputation ?? 100; return r >= 85 ? 'Spotless' : r >= 60 ? 'Good' : r >= 35 ? 'Shaky' : 'Untrustworthy'; };
+  const attitudeWord = a => a >= 40 ? 'Friendly' : a >= 15 ? 'Cordial' : a > -15 ? 'Neutral' : a > -40 ? 'Wary' : 'Hostile';
+  function strengthOf(civ) {
+    return state.units.filter(u => u.civ === civ).reduce((a, u) => a + unitDef(u.type).attack + unitDef(u.type).defense * 0.5, 0) + state.campuses.filter(c => c.civ === civ).reduce((a, c) => a + 2 + c.size * 0.3, 0);
+  }
+  function setStatus(civ, status) { const r = relOf(civ); r.status = status; r.since = state.year; r.ceaseLeft = status === 'ceasefire' ? 4 : 0; }
+  // You declare Competition. Breaking a treaty costs reputation, and every rival hears about it.
+  function declare(civ) {
+    const r = relOf(civ), broke = r.status === 'peace' ? 30 : r.status === 'ceasefire' ? 15 : 0;
+    if (broke) {
+      state.reputation = Math.max(0, (state.reputation ?? 100) - broke);
+      Object.keys(state.diplo).forEach(k => { state.diplo[k].attitude -= k === civ ? 0 : Math.round(broke / 3); });
+    }
+    r.attitude -= 25 + broke; setStatus(civ, 'competition');
+    return { broke };
+  }
+  function checkContact() {
+    const P = state.player, mine = [...state.campuses.filter(c => c.civ === P).map(c => c.hex), ...state.units.filter(u => u.civ === P).map(u => u.hex)];
+    const met = [];
+    state.systems.forEach(id => {
+      if (id === P || !civAlive(id)) return;
+      const r = relOf(id); if (r.met) return;
+      const theirs = [...state.campuses.filter(c => c.civ === id).map(c => c.hex), ...state.units.filter(u => u.civ === id).map(u => u.hex)];
+      if (theirs.some(h => mine.some(m => world.distHex(h, m) <= 3)) || state.campuses.some(c => c.civ === id && state.fog[c.hex[1]][c.hex[0]] === 2)) { r.met = true; r.since = state.year; met.push(id); }
+    });
+    return met;
+  }
+  // Can the player make this proposal at all? (Used by the Diplomacy screen.)
+  function proposals(civ) {
+    const r = relOf(civ), out = [];
+    if (r.status === 'competition') out.push('ceasefire');
+    if (r.status === 'neutral' || r.status === 'ceasefire') out.push('peace');
+    out.push('gift', 'techswap', 'demand');
+    if (r.status !== 'competition') out.push('declare');
+    return out;
+  }
+  const techsOnlyIn = (a, b) => state.civs[a].techs.filter(t => !state.civs[b].techs.includes(t) && !(techById(t).civ) && !(techById(t).civs));
+  const giftAmount = () => +Math.min(1, Math.max(0.25, state.civs[state.player].treasury * 0.03)).toFixed(2);
+  // The player proposes something; the rival answers. Returns { ok, text }.
+  function propose(civ, kind) {
+    const P = state.player, r = relOf(civ), me = state.civs[P], them = state.civs[civ], name = sysLabel(civ);
+    const rep = state.reputation ?? 100, theirStr = strengthOf(civ), myStr = strengthOf(P);
+    r.lastTalk = state.year;
+    if (kind === 'declare') { const d = declare(civ); return { ok: true, text: `You declare Competition with ${name}.${d.broke ? ` Breaking the treaty costs you reputation: other presidents will remember.` : ''}` }; }
+    if (kind === 'ceasefire') {
+      const yes = r.attitude > -45 && (theirStr < myStr * 1.3 || state.year - r.since >= 8) && rep >= 20;
+      if (yes) { setStatus(civ, 'ceasefire'); r.attitude += 5; return { ok: true, text: `${name} agrees to a Ceasefire for 8 years (4 turns). Sign a Peace Accord before it runs out, or Competition resumes.` }; }
+      return { ok: false, text: `${name} refuses. "We like our chances."` };
+    }
+    if (kind === 'peace') {
+      const yes = r.attitude >= 10 && rep >= 40;
+      if (yes) { setStatus(civ, 'peace'); r.attitude += 10; return { ok: true, text: `${name} signs a Peace Accord. Neither of you will poach or attack the other, unless someone breaks the treaty.` }; }
+      return { ok: false, text: `${name} isn't ready for peace${rep < 40 ? ': your reputation for breaking treaties precedes you' : ' yet. Try a gift or a research exchange first'}.` };
+    }
+    if (kind === 'gift') {
+      const amt = giftAmount();
+      if (me.treasury < amt) return { ok: false, text: 'You can\'t spare a gift right now.' };
+      me.treasury = +(me.treasury - amt).toFixed(2); them.treasury = +(them.treasury + amt).toFixed(2);
+      r.attitude += 12;
+      return { ok: true, text: `You send ${name} $${amt.toFixed(2)}M. Their president is pleased.` };
+    }
+    if (kind === 'techswap') {
+      const give = techsOnlyIn(P, civ), get = techsOnlyIn(civ, P);
+      if (!give.length || !get.length) return { ok: false, text: !get.length ? `${name} knows nothing you don't.` : `You have no research ${name} wants.` };
+      if (r.attitude < -10) return { ok: false, text: `${name} won't share research with you.` };
+      const g = get[0], t = give[0];
+      learn(P, g, []); learn(civ, t, []); r.attitude += 5;
+      return { ok: true, text: `Research exchange: you get <b>${techById(g).name}</b>; ${name} gets <b>${techById(t).name}</b>.` };
+    }
+    if (kind === 'demand') {
+      const amt = +(Math.max(0.2, them.treasury * 0.15)).toFixed(2);
+      if (myStr > theirStr * 1.5 && them.treasury >= amt) { them.treasury = +(them.treasury - amt).toFixed(2); me.treasury = +(me.treasury + amt).toFixed(2); r.attitude -= 20; return { ok: true, text: `${name} pays $${amt.toFixed(2)}M to keep the peace, and won't forget it.` }; }
+      r.attitude -= 15;
+      if (r.attitude < -30 && r.status !== 'competition') { setStatus(civ, 'competition'); return { ok: false, text: `"How dare you." ${name} declares Competition.` }; }
+      return { ok: false, text: `${name} refuses to pay.` };
+    }
+    return { ok: false, text: '' };
+  }
+  // The rivals' side: drift, ceasefires running out, and at most one approach to you per turn.
+  function aiDiplomacy(events) {
+    const P = state.player; if (state.civs[P].ai) return;
+    if (state.reputation === undefined) state.reputation = 100;
+    if (state.reputation < 100) state.reputation = Math.min(100, state.reputation + 0.5); // slowly forgiven
+    checkContact().forEach(id => events.push({ talk: { civ: id, kind: 'meet' }, title: `First contact: ${sysLabel(id)}`, text: `<p>Your people have met <b>${sysLabel(id)}</b>. Their president sends greetings.</p><p>"We have no quarrel with you. Yet." There is no treaty between you: neither side should attack the other without declaring Competition first.</p>` }));
+    const lv = LEVELS[state.level] || LEVELS.assistant;
+    let talked = events.some(e => e.talk);
+    state.systems.forEach(id => {
+      if (id === P || !civAlive(id)) return;
+      const r = relOf(id); if (!r.met) return;
+      const pers = PERSONALITY[id] || { aggression: 0.5 };
+      const base = Math.round(20 - pers.aggression * 40);
+      r.attitude += Math.sign(base - r.attitude) + (r.status === 'peace' ? 1 : 0);
+      r.attitude = Math.max(-100, Math.min(100, r.attitude));
+      if (r.status === 'ceasefire' && --r.ceaseLeft <= 0) { setStatus(id, 'competition'); events.push({ title: `Ceasefire over: ${sysLabel(id)}`, text: `<p>The Ceasefire with <b>${sysLabel(id)}</b> has run out without a Peace Accord. You are back in Competition.</p>` }); return; }
+      if (talked || state.year - r.lastTalk < 8 || state.year < lv.safeUntil) return;
+      const theirStr = strengthOf(id), myStr = strengthOf(P), years = state.year - r.since;
+      const hungry = pers.aggression * lv.aggr;
+      let talk = null;
+      if (r.status === 'competition' && years >= 6 && (r.attitude > -30 || theirStr < myStr)) talk = { kind: 'ceasefire', text: `"This competition is costing us both. A Ceasefire?"` };
+      else if ((r.status === 'neutral' || r.status === 'ceasefire') && r.attitude >= 25 && (state.reputation ?? 100) >= 50) talk = { kind: 'peace', text: `"We'd like a Peace Accord: no poaching, no takeovers, between friends."` };
+      else if (r.status === 'neutral' && state.year >= 1960 && hungry > 0.45 && theirStr > myStr * 1.2 && state.civs[P].treasury > 1 && state.year - r.demanded >= 16 && Math.random() < 0.5) {
+        const amt = +(Math.max(0.3, state.civs[P].treasury * 0.15)).toFixed(2); r.demanded = state.year;
+        talk = { kind: 'tribute', amount: amt, text: `"Your campuses look... vulnerable. Pay us $${amt.toFixed(2)}M in consulting fees and we'll look elsewhere."` };
+      }
+      else if (r.status === 'neutral' && state.year >= 1960 && Math.random() < hungry * 0.3 * (r.attitude < 0 ? 2 : 0.6) + (lv.aggr >= 1.1 ? 0.15 : 0) && theirStr > myStr * 0.8) talk = { kind: 'war', text: `"Your students would be happier with us." ${sysLabel(id)} declares Competition!` };
+      if (!talk) return;
+      r.lastTalk = state.year; talked = true;
+      if (talk.kind === 'war') { setStatus(id, 'competition'); r.attitude -= 10; events.push({ talk: { civ: id, kind: 'war' }, title: `${sysLabel(id)} declares Competition`, text: `<p>${talk.text}</p><p>Their recruiters and task forces may now poach and attack your campuses. Garrison your campuses.</p>` }); return; }
+      events.push({ talk: { civ: id, kind: talk.kind, amount: talk.amount }, title: `A message from ${sysLabel(id)}`, text: `<p>The president of <b>${sysLabel(id)}</b> writes:</p><p><i>${talk.text}</i></p>` });
+    });
+  }
+  // Your answer to a rival's approach.
+  function answer(talk, yes) {
+    const r = relOf(talk.civ), name = sysLabel(talk.civ), me = state.civs[state.player];
+    if (talk.kind === 'ceasefire') { if (yes) { setStatus(talk.civ, 'ceasefire'); r.attitude += 5; return `Ceasefire with ${name} for 8 years.`; } r.attitude -= 5; return `You keep competing with ${name}.`; }
+    if (talk.kind === 'peace') { if (yes) { setStatus(talk.civ, 'peace'); r.attitude += 10; return `Peace Accord with ${name}.`; } r.attitude -= 10; return `You turn down ${poss(name)} offer.`; }
+    if (talk.kind === 'tribute') {
+      if (yes && me.treasury >= talk.amount) { me.treasury = +(me.treasury - talk.amount).toFixed(2); state.civs[talk.civ].treasury += talk.amount; r.attitude += 15; return `You pay ${name} $${talk.amount.toFixed(2)}M. They leave you alone, for now.`; }
+      setStatus(talk.civ, 'competition'); r.attitude -= 15; return `You refuse. ${name} declares Competition!`;
+    }
+    return '';
+  }
+
   // ----- turn cycle -----
   let distressed = [];
   // Summer Melt (from 2014): admitted students who never show up in the fall. Bigger campuses lose more;
@@ -1140,7 +1290,7 @@ export function createGame(world, opts = {}) {
     const info = buildInfo(cp);
     if (kind === 'w' && state.wonders[id]) {
       const owner = state.campuses.find(c => c.id === state.wonders[id]);
-      if (mine) notes.push(`${owner ? owner.name : 'Someone'} finished ${info.name} first. ${cp.name} switches to Adjuncts; its Grants carry over.`);
+      if (mine) notes.push(`${owner ? owner.name : 'Someone'} finished ${info.name} first. ${cp.name} switches to Adjuncts; its Funding carries over.`);
       cp.build = 'u:adjuncts'; return;
     }
     if (cp.store < info.cost) return;
@@ -1266,7 +1416,7 @@ export function createGame(world, opts = {}) {
     once('recession', 2008, () => { state.campuses.filter(c => c.civ === 'cc').forEach(c => { c.growth += 10; }); return { title: 'The 2008 Recession', text: '<p>Markets crash and states cut budgets. Invested endowments lose about <b>22%</b> this turn, and those with an Investment Office lose more. Laid-off workers flood Community Colleges.</p>' }; });
     once('bear7374', 1972, () => ({ title: 'The 1973–74 Bear Market', text: '<p>Oil shocks and inflation send stocks down. Endowments lose money this turn. Yours is mostly in bonds and savings unless you know the Endowment Model, so the hit is small.</p>' }));
     once('dotcom', 2000, () => ({ title: 'The Dot-Com Crash', text: '<p>Tech stocks collapse. Invested endowments lose money for two turns.</p>' }));
-    once('summermelt', 2014, () => ({ title: 'Summer Melt', sound: 'event', text: `<p>Researchers put a name to an old problem: <b>summer melt</b>, admitted students who say yes in the spring and never show up in the fall.</p><p>From now on, every campus of size 5 or more loses a little growth each turn to melt (more at bigger campuses). A <b>Retention Specialist</b> stationed on a campus stops it there.</p>` }));
+    once('summermelt', 2014, () => ({ title: 'Summer Melt', sound: 'chime', text: `<p>Researchers put a name to an old problem: <b>summer melt</b>, admitted students who say yes in the spring and never show up in the fall.</p><p>From now on, every campus of size 5 or more loses a little growth each turn to melt (more at bigger campuses). A <b>Retention Specialist</b> stationed on a campus stops it there.</p>` }));
     once('moocwave', 2012, () => {
       let n = 0;
       state.campuses.filter(c => c.civ !== 'ivyplus').forEach((cp, i) => {
@@ -1308,6 +1458,7 @@ export function createGame(world, opts = {}) {
       if (state.civs[P].treasury >= 250) winOnce('endowment', 'Endowment Victory', '<p>Your endowment tops $250M. You are now a hedge fund with a university attached.</p>');
       if (state.year >= END_YEAR) state.over = { title: 'The Fiscal Year Report', text: '' , report: true };
     }
+    aiDiplomacy(events);
     return { notes, events };
   }
 
@@ -1371,6 +1522,7 @@ export function createGame(world, opts = {}) {
     // the Hall of Fame only counts what you do yourself, and a head start can't hand you a Rankings Victory
     state.stats = { battles: 0, battlesWon: 0, takeovers: 0, trained: {}, bestRank: null, peakEndowment: state.civs[P].treasury, peakCampuses: state.campuses.filter(c => c.civ === P).length };
     state.civs[P].rankStreak = 0;
+    state.systems.forEach(id => { if (id !== P) { const r = relOf(id); r.met = true; r.status = 'neutral'; r.since = state.year; r.lastTalk = state.year; } });
     if (!state.campuses.some(c => c.civ === P)) { // should not happen, but never hand over an empty civ
       const spot = state.huts.length ? state.huts.shift() : null;
       if (spot) addCampus(P, [spot[0], spot[1]], 3);
@@ -1387,7 +1539,7 @@ export function createGame(world, opts = {}) {
   }
 
   updateFog();
-  const api = { summerMelt, hasRetention,
+  const api = { giftAmount, summerMelt, hasRetention, atWar, relOf, declare, propose, proposals, answer, checkContact, strengthOf, repWord, attitudeWord, STATUS,
     state, world, siteOk, ring: ringHexes, moodOf, setGov, senateVote, rankScores, adjacentRivals, attack, canAttack, attackOdds, enemyUnitsAt, defenseOf, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
     campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, interstateLinks, findPath, advance, setGoto, pathTurns, passable, canFound, found, startRoad,
     endTurn, startTurnUnits, updateFog, moveCost, buildOptions, buildInfo, buyPrice, sellBuilding, availableTechs, setResearch, knows, ownsWonder

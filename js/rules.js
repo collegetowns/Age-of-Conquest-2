@@ -1,5 +1,5 @@
 // Rules data: techs, campus improvements and Wonders. Edit numbers here to rebalance.
-// Research cost is in research points; building cost is in Grants; upkeep is $M per turn.
+// Research cost is in research points; building cost is in Funding; upkeep is $M per turn.
 
 export const TECHS = [
   // Postwar Boom
@@ -28,7 +28,7 @@ export const TECHS = [
   { id: 'testoptional', name: 'Test-Optional', year: 2000, cost: 45, req: [], text: 'More applicants, a lower acceptance rate. +2 Prestige every turn.' },
   // COVID Era
   { id: 'hyflex', name: 'HyFlex', year: 2020, cost: 70, req: ['opm'], text: 'Teach in person and online at once, badly. Unlocks the Zoom Studio.' },
-  { id: 'genai', name: 'Generative AI', year: 2020, cost: 80, req: [], text: 'Cuts teaching costs: buildings cost 15% fewer Grants. (The credibility crisis arrives later.)' },
+  { id: 'genai', name: 'Generative AI', year: 2020, cost: 80, req: [], text: 'Cuts teaching costs: buildings cost 15% less Funding. (The credibility crisis arrives later.)' },
   // The Cliff
   { id: 'adultlearners', name: 'Adult Learners and Microcredentials', year: 2026, cost: 90, req: [], text: 'A new student source: 35-year-olds. +2 Students at every campus.' },
   { id: 'progprior', name: 'Program Prioritization', year: 2026, cost: 85, req: [], text: 'Cut departments for cash: selling a building returns twice as much.' },
@@ -38,14 +38,14 @@ export const TECHS = [
   { id: 'regional', name: 'Regional Consolidation', year: 2000, cost: 45, req: [], civ: 'directional', fx: { mergerMult: 0.5, sAll: 1 }, text: 'Directional Us only. Fold the small campuses into one system. Mergers cost half, +1 Students at every campus.' },
   { id: 'legacy', name: 'Legacy Admissions', year: 1946, cost: 14, req: [], civ: 'ivy', fx: { prestige: 1, dAll: 1 }, text: 'Ivy League only. Alumni children get a thumb on the scale. +1 Philanthropy at every campus and +1 Prestige every turn.' },
   { id: 'earlydecision', name: 'Early Decision', year: 1966, cost: 24, req: ['legacy'], civ: 'ivy', fx: { sAll: 1, tuition: 1.15 }, text: 'Ivy League only. Lock in full-pay students early. +1 Students at every campus and 15% more tuition.' },
-  { id: 'workforce', name: 'Workforce Contracts', year: 1966, cost: 20, req: [], civ: 'cc', fx: { gAll: 1, dAll: 1 }, text: 'Community Colleges only. Local employers pay for training. +1 Grants and +1 Philanthropy at every campus.' },
+  { id: 'workforce', name: 'Workforce Contracts', year: 1966, cost: 20, req: [], civ: 'cc', fx: { gAll: 1, dAll: 1 }, text: 'Community Colleges only. Local employers pay for training. +1 Funding and +1 Philanthropy at every campus.' },
   { id: 'dualenroll', name: 'Dual Enrollment', year: 1982, cost: 30, req: [], civ: 'cc', fx: { sAll: 2 }, text: 'Community Colleges only. High schoolers take your classes. +2 Students at every campus.' },
   { id: 'realignment', name: 'Conference Realignment', year: 1982, cost: 34, req: ['tvcontracts'], civ: 'ff', fx: { dFlat: 0.5, prestigeOnce: 2 }, text: 'Football Factory only. Join a richer conference two time zones away. +$0.5M every turn and +2 Prestige.' },
   { id: 'stadiumbubble', name: 'Stadium Bubble', year: 2000, cost: 45, req: ['tvcontracts'], civ: 'ff', fx: { stadiumD: 3 }, text: 'Football Factory only. Luxury suites everywhere. Each Football Stadium gives +3 more Philanthropy.' },
   { id: 'unified', name: 'Unified System', year: 1950, cost: 16, req: [], civ: 'uc', fx: { foundSize: 2, sAll: 1 }, text: 'UC System only. One system, many campuses. New campuses start at size 2, and +1 Students at every campus.' },
   { id: 'transferguarantee', name: 'Transfer Guarantee', year: 1966, cost: 24, req: ['unified'], civ: 'uc', fx: { sAll: 2 }, text: 'UC System only. Community college students are promised a seat. +2 Students at every campus.' },
   { id: 'flagship', name: 'Flagship Designation', year: 1966, cost: 24, req: [], civ: 'landgrant', fx: { prestige: 2, rename: true }, text: 'Land-Grant only. Your first campus becomes The Flagship. +2 Prestige every turn.' },
-  { id: 'extension', name: 'Extension Offices', year: 1946, cost: 12, req: [], civ: 'landgrant', fx: { sAll: 1, gAll: 1 }, text: 'Land-Grant only. A county agent in every county. +1 Students and +1 Grants at every campus.' },
+  { id: 'extension', name: 'Extension Offices', year: 1946, cost: 12, req: [], civ: 'landgrant', fx: { sAll: 1, gAll: 1 }, text: 'Land-Grant only. A county agent in every county. +1 Students and +1 Funding at every campus.' },
   { id: 'jesuit', name: 'Jesuit Network', year: 1946, cost: 14, req: [], civ: 'catholic', lockedBy: 'dropdenom', fx: { prestige: 1, researchAll: 1 }, text: 'Catholic only. A network of sister schools trading faculty. +1 research at every campus and +1 Prestige every turn.' },
   { id: 'sistermerger', name: 'Sister School Merger', year: 1966, cost: 22, req: [], civ: 'catholic', lockedBy: 'dropdenom', fx: { mergerMult: 0.4 }, text: 'Catholic only. The women\'s college down the road joins you. Mergers cost 60% less.' },
   { id: 'nationallab', name: 'National Lab', year: 1950, cost: 20, req: ['fedresearch'], civs: ['uc', 'landgrant', 'tech'], fx: { researchAll: 2, prestige: 1 }, text: 'UC System, Land-Grant and Tech Institutes only. Run a federal weapons or energy lab. +2 research at every campus and +1 Prestige every turn.' },
@@ -54,7 +54,7 @@ export const TECHS = [
   { id: 'dropdenom', name: 'Quietly Drop the Denomination', year: 1982, cost: 30, req: [], civs: ['catholic', 'protestant'], fx: { prestigeOnce: 3, sAll: 1 }, text: 'Catholic and Protestant only. Become just a "private university." +3 Prestige and +1 Students at every campus, but no more religious techs.' },
   { id: 'denomfunding', name: 'Denominational Funding', year: 1946, cost: 12, req: [], civ: 'protestant', lockedBy: 'dropdenom', fx: { dFlat: 0.3, prestige: 0.5 }, text: 'Protestant only. The church sends a check every year. +$0.3M every turn and a little Prestige.' },
   { id: 'onlineministry', name: 'Online Ministry Megacampus', year: 2000, cost: 40, req: [], civ: 'protestant', lockedBy: 'dropdenom', fx: { sAll: 3 }, text: 'Protestant only. Faith-based online degrees for working adults. +3 Students at every campus.' },
-  { id: 'defenselab', name: 'Defense Lab Contracts', year: 1950, cost: 18, req: [], civ: 'tech', fx: { gAll: 2, researchAll: 1 }, text: 'Tech Institutes only. The Pentagon funds your labs. +2 Grants and +1 research at every campus.' },
+  { id: 'defenselab', name: 'Defense Lab Contracts', year: 1950, cost: 18, req: [], civ: 'tech', fx: { gAll: 2, researchAll: 1 }, text: 'Tech Institutes only. The Pentagon funds your labs. +2 Funding and +1 research at every campus.' },
   { id: 'incubator', name: 'Startup Incubator', year: 2000, cost: 45, req: [], civ: 'tech', fx: { dAll: 2, prestige: 1 }, text: 'Tech Institutes only. Alumni founders give back. +2 Philanthropy at every campus and +1 Prestige every turn.' },
   { id: 'superbowl', name: 'Super Bowl Ad', year: 2000, cost: 40, req: [], civ: 'online', fx: { sAll: 2, prestigeOnce: 3 }, text: 'Online Mega U only. Thirty seconds of national airtime. +2 Students at every campus and +3 Prestige.' },
   { id: 'windfall', name: 'Pandemic Windfall', year: 2020, cost: 45, req: [], civ: 'online', fx: { sAll: 3, cashOnce: 3 }, text: 'Online Mega U only. Everyone is online now, and you were first. +3 Students at every campus and +$3.0M.' },
@@ -62,7 +62,7 @@ export const TECHS = [
   { id: 'ninetyten', name: 'The 90/10 Loophole', year: 1982, cost: 30, req: [], civ: 'forprofit', fx: { tuition: 1.3 }, text: 'For-Profit U only. Count veterans\' benefits as private money: 30% more tuition. (The 2016 crackdown hits harder.)' },
   { id: 'ivycovered', name: 'Ivy-Covered Aesthetic', year: 1946, cost: 12, req: [], civ: 'darkacademia', fx: { prestige: 1.5 }, text: 'Dark Academia only. Fog, stone and tweed. +1.5 Prestige every turn.' },
   { id: 'alumnirescue', name: 'Alumni Rescue Campaign', year: 2020, cost: 40, req: [], civ: 'darkacademia', fx: { cashOnce: 3, prestigeOnce: 2 }, text: 'Dark Academia only. The board votes to close; the alumni raise the money to stop it. +$3.0M and +2 Prestige.' },
-  { id: 'title3', name: 'Title III Funding', year: 1966, cost: 20, req: [], civ: 'hbcu', fx: { gAll: 1, dFlat: 0.3 }, text: 'HBCUs only. Federal funds for historically Black colleges (Higher Education Act, 1965). +1 Grants at every campus and +$0.3M every turn.' },
+  { id: 'title3', name: 'Title III Funding', year: 1966, cost: 20, req: [], civ: 'hbcu', fx: { gAll: 1, dFlat: 0.3 }, text: 'HBCUs only. Federal funds for historically Black colleges (Higher Education Act, 1965). +1 Funding at every campus and +$0.3M every turn.' },
   { id: 'megadonor', name: 'Mega-Donor Wave', year: 2020, cost: 50, req: [], civ: 'hbcu', fx: { cashOnce: 3, prestigeOnce: 3, dAll: 1 }, text: 'HBCUs only. Billionaire gifts arrive in 2020. +$3.0M and +3 Prestige at once, and +1 Philanthropy at every campus.' }
 ];
 
@@ -73,14 +73,14 @@ export const BUILDINGS = {
   recruitoffice: { name: 'Recruitment Office', cost: 60, upkeep: 0.05, needs: ['bursar'], effects: { cap: 16, radius: 3 }, about: 'Size cap 16, and the Recruitment Area grows one ring. (Civ II\'s Aqueduct.)' },
   parking: { name: 'Parking Structure', cost: 90, upkeep: 0.08, needs: ['recruitoffice'], year: 1956, notUrban: true, effects: { cap: 99, radius: 4, prestigeOnce: -1 }, about: 'No size cap, and commuters come from much farther away. Ugly: −1 Prestige. (Civ II\'s Sewer.)' },
   quonset: { name: 'Quonset Hut Dorms', cost: 20, upkeep: 0.01, tech: 'gibill', effects: { s: 2 }, about: 'Cheap, fast housing for veterans. +2 Students.' },
-  science: { name: 'Science Building', cost: 50, upkeep: 0.04, tech: 'fedresearch', effects: { g: 2, research: 2 }, about: '+2 Grants and +2 research.' },
+  science: { name: 'Science Building', cost: 50, upkeep: 0.04, tech: 'fedresearch', effects: { g: 2, research: 2 }, about: '+2 Funding and +2 research.' },
   alumnihall: { name: 'Alumni Hall', cost: 40, upkeep: 0.02, tech: 'alumni', effects: { d: 2 }, about: '+2 Philanthropy.' },
   tower: { name: 'Brutalist Concrete Tower', cost: 50, upkeep: 0.03, tech: 'openadmissions', effects: { s: 3, prestigeOnce: -2 }, about: 'Cheap space for lots of students. +3 Students, but −2 Prestige. Nobody likes it.' },
   finaid: { name: 'Financial Aid Office', cost: 40, upkeep: 0.04, year: 1972, effects: { s: 2 }, about: 'Pell Grants arrive in 1972. +2 Students.' },
   culture: { name: 'Cultural Centers', cost: 40, upkeep: 0.03, tech: 'newdepts', effects: { s: 1, prestige: 1 }, about: '+1 Students and +1 Prestige every turn.' },
   techtransfer: { name: 'Tech Transfer Office', cost: 60, upkeep: 0.03, tech: 'fedresearch', year: 1980, effects: { d: 3, research: 1 }, about: 'The Bayh-Dole Act (1980) turns patents into money. +3 Philanthropy.' },
   recwall: { name: 'Climbing Wall Rec Center', cost: 60, upkeep: 0.05, tech: 'enrollmgmt', effects: { s: 3 }, about: 'Amenities win students. +3 Students.' },
-  adjunctpool: { name: 'Adjunct Pool', cost: 30, upkeep: 0, tech: 'adjunctification', effects: { g: 2, prestige: -0.5 }, about: 'Nearly free teaching. +2 Grants, but Prestige slowly drains.' },
+  adjunctpool: { name: 'Adjunct Pool', cost: 30, upkeep: 0, tech: 'adjunctification', effects: { g: 2, prestige: -0.5 }, about: 'Nearly free teaching. +2 Funding, but Prestige slowly drains.' },
   stadium: { name: 'Football Stadium', cost: 80, upkeep: 0.1, tech: 'tvcontracts', effects: { d: 3, prestige: 0.5 }, about: 'Big gifts from boosters; bigger upkeep. +3 Philanthropy.' },
   brandoffice: { name: 'Branding Office', cost: 40, upkeep: 0.05, tech: 'branding', effects: { prestige: 1 }, about: '+1 Prestige every turn.' },
   intlcenter: { name: 'International Student Center', cost: 70, upkeep: 0.04, tech: 'intlagents', effects: { s: 2, d: 2 }, about: 'Full-pay students from abroad. +2 Students and +2 Philanthropy.' },

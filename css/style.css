@@ -288,3 +288,14 @@ html.small-note, html.small-note body { overflow: auto; }
 .adv-head canvas { image-rendering: pixelated; border: 1px solid #14286e; background: #ece7d6; }
 .adv-btns { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
 .advice[hidden] { display: none; }
+
+/* diplomacy */
+.dip-talk { display: flex; gap: 12px; align-items: flex-start; }
+.dip-seal { width: 56px; height: 56px; flex: none; }
+.dip-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px dotted #999; }
+.dip-info { flex: 1; }
+.dip-btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.dip-status { font-weight: 700; padding: 0 4px; border: 1px solid #555; }
+.dip-status.competition { background: #f3c7c7; } .dip-status.peace { background: #cfe9c8; } .dip-status.ceasefire { background: #f6e6b5; } .dip-status.neutral { background: #e4e4e4; }
+.warnbtn { color: #8b1e1e; }
+#dip-msg .ok { color: #1d6b2a; font-weight: 600; } #dip-msg .warn { font-weight: 600; }
