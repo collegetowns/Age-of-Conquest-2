@@ -69,3 +69,32 @@ select { width: 100%; font: inherit; padding: 3px; border: 2px solid; border-col
 .tile-info ul { margin: 0; padding-left: 18px; }
 .dialog ul { margin: 0; padding-left: 18px; }
 #tile-info { font-size: 12px; }
+
+.pad { padding: 6px 12px 10px; }
+.research { padding-top: 0; }
+.btn.tiny { padding: 1px 6px; font-size: 11px; }
+.btn.small { padding: 2px 8px; font-size: 12px; }
+.dialog.wide { width: min(680px, 94vw); }
+.dialog .dbody { max-height: 70vh; overflow: auto; }
+.tech-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; margin: 8px 0; }
+.tech { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px; background: #d6d6d6; border: 2px solid; border-color: #fff #555 #555 #fff; cursor: pointer; }
+.tech:hover { background: #e4e4e4; }
+.tech.on { outline: 2px solid #14286e; }
+.slider-row { display: grid; grid-template-columns: 110px 1fr 44px; gap: 10px; align-items: center; margin: 8px 0; }
+.slider-row input { width: 100%; }
+#campus-layer { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+#campus-layer .cs { pointer-events: auto; position: absolute; inset: 0; display: flex; flex-direction: column; background: #c3c3c3; border: 2px solid #000; }
+.cs .titlebar { gap: 16px; }
+.cs-nav { display: flex; gap: 6px; }
+.cs-grid { flex: 1; min-height: 0; display: grid; gap: 6px; padding: 6px; grid-template-columns: 300px minmax(0, 1fr) 280px; grid-template-rows: minmax(0, 1fr) 230px; overflow: auto; }
+.cs-area canvas { display: block; margin: 6px auto 0; background: #0b0b0b; }
+.cs-view { display: flex; flex-direction: column; background: #4f6b3a; min-height: 0; }
+.cs-view canvas { flex: 1; min-height: 0; width: 100%; object-fit: contain; display: block; }
+.cs-students { background: #d6d6d6; padding: 6px 10px; font-size: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1px solid #6b6b6b; }
+.sw { display: inline-block; width: 10px; height: 10px; }
+.kv { display: flex; justify-content: space-between; border-bottom: 1px dotted #888; padding: 3px 0; font-size: 12px; }
+.list .row { display: flex; gap: 8px; justify-content: space-between; align-items: center; border-bottom: 1px dotted #888; padding: 3px 0; font-size: 12px; }
+.list .row span:first-child { flex: 1; }
+.build-name { font-weight: 600; font-size: 14px; }
+.cs select { margin: 2px 0 4px; }
+@media (max-width: 1100px) { .cs-grid { grid-template-columns: 1fr 1fr; grid-template-rows: auto; } .cs-view { grid-column: 1 / -1; order: -1; min-height: 360px; } }

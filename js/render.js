@@ -217,21 +217,19 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       if (ui.active && top.id === ui.active.id && ui.blink) return;
       const [cx0, cy0] = toScreen(...world.uv(c, r));
       const onCampus = !!game.campusAt(c, r);
-      const sw = Math.round(hw * (onCampus ? 0.5 : 0.62)), sh = Math.round(sw * 1.15);
-      const cx = onCampus ? cx0 + hw * 0.22 : cx0, cy = onCampus ? cy0 + hw * 0.18 : cy0;
-      const col = CIVS[top.civ].color;
-      for (let i = Math.min(list.length - 1, 2); i >= 0; i--) {
-        const x = Math.round(cx - sw / 2 + i * 3), y = Math.round(cy - sh / 2 - i * 3);
-        ctx.fillStyle = '#000'; ctx.fillRect(x - 1, y - 1, sw + 2, sh + 2);
-        ctx.fillStyle = i ? '#d8d2c0' : '#ece7d6'; ctx.fillRect(x, y, sw, sh);
-        if (i === 0) {
-          ctx.fillStyle = col; ctx.fillRect(x, y, sw, Math.max(3, Math.round(sh * 0.16)));
-          const img = sprites.get(UNIT_SPRITE[top.type], col);
-          const sc = sw >= 30 ? 2 : 1, iw = 16 * sc;
-          ctx.drawImage(img, Math.round(cx - iw / 2), Math.round(y + sh - iw - 1), iw, iw);
-          if (top.task === 'road') { ctx.fillStyle = '#000'; ctx.font = 'bold 10px Tahoma'; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText('R', x + sw - 2, y + 4); }
-          if (top.sentry) { ctx.fillStyle = '#000'; ctx.font = 'bold 10px Tahoma'; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText('S', x + sw - 2, y + 4); }
-        }
+      const sc = hw >= 56 ? 3 : hw >= 30 ? 2 : 1;
+      const img = sprites.outlined(UNIT_SPRITE[top.type], CIVS[top.civ].color);
+      const w = img.width * sc, h = img.height * sc;
+      const fx = onCampus ? cx0 + hw * 0.24 : cx0, fy = onCampus ? cy0 + hw * 0.36 : cy0 + hw * 0.3; // feet position
+      ctx.fillStyle = 'rgba(0,0,0,.35)';
+      ctx.beginPath(); ctx.ellipse(fx, fy - sc, w * 0.32, Math.max(2, sc * 1.6), 0, 0, Math.PI * 2); ctx.fill();
+      if (list.length > 1) { const g2 = sprites.outlined(UNIT_SPRITE[list.find(u => u !== top).type], CIVS[top.civ].color); ctx.globalAlpha = 0.85; ctx.drawImage(g2, Math.round(fx - w / 2 + 4 * sc), Math.round(fy - h + 1 * sc - 3 * sc), w, h); ctx.globalAlpha = 1; }
+      ctx.drawImage(img, Math.round(fx - w / 2), Math.round(fy - h + 3 * sc), w, h);
+      const tag = top.task === 'road' ? 'R' : top.sentry ? 'S' : list.length > 1 ? '+' + (list.length - 1) : '';
+      if (tag) {
+        const bx = Math.round(fx + w * 0.22), by = Math.round(fy - h * 0.72), bs = Math.max(11, sc * 6);
+        ctx.fillStyle = tag.startsWith('+') ? '#fff' : CIVS[top.civ].color; ctx.fillRect(bx, by, bs, bs); ctx.strokeStyle = tag.startsWith('+') ? '#000' : '#fff'; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, bs - 1, bs - 1);
+        ctx.fillStyle = tag.startsWith('+') ? '#000' : '#fff'; ctx.font = `bold ${Math.round(bs * 0.7)}px Tahoma, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tag, bx + bs / 2, by + bs / 2 + 1);
       }
     });
     // goto path for the active unit

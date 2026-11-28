@@ -2,7 +2,9 @@
 import { createWorld, TILE_INFO, PHYS_NAMES } from './world.js';
 import { loadSprites } from './sprites.js';
 import { createRenderer } from './render.js';
-import { createGame, CIVS, UNITS, eraOf, growthNeed, SIZE_CAP } from './game.js';
+import { createGame, CIVS, UNITS, eraOf, growthNeed, techById } from './game.js';
+import { TECHS, BUILDINGS, WONDERS } from './rules.js';
+import { openCampusScreen } from './campusview.js';
 
 const SAVE_KEY = 'aoc2-save-v1';
 const $ = id => document.getElementById(id);
@@ -33,9 +35,9 @@ async function start() {
     ui.active = null; ui.campus = null; ui.tile = null;
     const home = myCampuses()[0];
     R.centerOn(...home.hex);
-    refreshStatus();
+    refreshStatus(); setStatus('');
     if (!savedState) {
-      showEvents([{ title: '1946: The Postwar Boom', text: `<p>The GI Bill is sending millions of veterans to college. You run <b>${esc(home.name)}</b>, a small teachers college in Michigan, for the <b>Directional Us</b>.</p><p>Start by moving your <b>Admissions Recruiter</b> out to explore, and use your <b>Founding Committee</b> to found a second campus a few hexes away. Press <b>Enter</b> or <b>End turn</b> when you're done.</p>` }], () => nextUnit());
+      showEvents([{ title: '1946: The Postwar Boom', text: `<p>The GI Bill is sending millions of veterans to college. You run <b>${esc(home.name)}</b>, a small teachers college in Michigan, for the <b>Directional Us</b>.</p><p>Start by moving your <b>Admissions Recruiter</b> out to explore, and use your <b>Founding Committee</b> to found a second campus a few hexes away. Press <b>Enter</b> or <b>End turn</b> when you're done.</p><p>First, your Provost needs to know what to research.</p>` }], () => researchDialog(() => nextUnit()));
     } else nextUnit();
   }
 
@@ -50,7 +52,12 @@ async function start() {
     $('st-students').textContent = s.enrollment.toLocaleString();
     $('st-grants').textContent = `${s.grants} / turn`;
     $('st-donations').innerHTML = `${money(s.treasury)} <small style="color:${s.income >= 0 ? '#1d6b2a' : '#9b1c1c'}">${s.income >= 0 ? '+' : ''}${s.income.toFixed(2)}</small>`;
-    $('st-prestige').textContent = s.prestige;
+    $('st-prestige').innerHTML = `${s.prestige} <small style="color:${s.prestigeRate >= 0 ? '#1d6b2a' : '#9b1c1c'}">${s.prestigeRate >= 0 ? '+' : ''}${s.prestigeRate.toFixed(1)}</small>`;
+    const civ = st.civs[st.player], t = civ.research ? techById(civ.research) : null;
+    $('st-research').innerHTML = t
+      ? `<div class="bar-label"><span>Researching <b>${esc(t.name)}</b></span><span>${(n => n === 1 ? '1 turn' : n + ' turns')(Math.max(1, Math.ceil((t.cost - civ.rp) / Math.max(0.1, s.rp))))}</span></div><div class="bar"><i style="width:${Math.min(100, civ.rp / t.cost * 100)}%;background:#5b5fa8"></i></div>`
+      : `<div class="bar-label"><span><b>No research chosen.</b></span><button class="btn tiny" data-act="research">Choose</button></div>`;
+    $('st-research').querySelector('[data-act="research"]')?.addEventListener('click', e => { e.stopPropagation(); researchDialog(); });
   }
 
   // ----- selection panel -----
@@ -75,7 +82,7 @@ async function start() {
           <button class="btn" data-ord="next">Next unit <kbd>N</kbd></button>
         </div>
         ${found && !found.ok ? `<div class="muted small">${esc(found.why)}</div>` : ''}
-        <div class="muted small">Click a hex to move there, or use Q W E A D Z X C… see Help.</div>`;
+        <div class="muted small">Click a hex or use the arrow keys to move. Shift + arrows scrolls the map.</div>`;
       const sc = $('sel-sprite').getContext('2d'); sc.imageSmoothingEnabled = false;
       sc.fillStyle = '#ece7d6'; sc.fillRect(0, 0, 32, 32); sc.drawImage(sprites.get(t.sprite, CIVS[u.civ].color), 0, 0, 32, 32);
       box.querySelectorAll('[data-ord]').forEach(b => b.addEventListener('click', () => order(b.dataset.ord)));
@@ -86,23 +93,19 @@ async function start() {
       const mine = cp.civ === game.state.player;
       title.textContent = cp.name;
       if (!mine) { box.innerHTML = `<div>${esc(CIVS[cp.civ].name)} · size ${cp.size}</div><div class="muted">${game.campusType(cp)}</div>`; return; }
-      const ut = UNITS[cp.build], left = Math.max(0, ut.cost - cp.store);
+      const info = game.buildInfo(cp), left = Math.max(0, info.cost - cp.store);
       const turns = y.g > 0 ? Math.ceil(left / y.g) : '—';
-      const buyCost = +(left * 0.02).toFixed(2);
       const surplus = y.s - cp.size * 2;
       box.innerHTML = `
         <div><b>${game.campusType(cp)}</b> · size ${cp.size} · ${(cp.size * 250).toLocaleString()} students</div>
         <div class="bar-label"><span>Growth</span><span>${surplus >= 0 ? '+' : ''}${surplus} / turn · ${Math.max(0, cp.growth)} of ${need}</span></div>
         <div class="bar"><i style="width:${Math.min(100, Math.max(0, cp.growth) / need * 100)}%;background:#4f8a3c"></i></div>
-        ${cp.size >= SIZE_CAP ? '<div class="muted small">Full. Needs a Recruitment Office (Part 3).</div>' : ''}
         <div class="yields"><span>Students <b>${y.s}</b></span><span>Grants <b>${y.g}</b></span><span>Donations <b>${y.d}</b></span></div>
-        <label class="bar-label" for="build-sel"><span>Training</span><span>${turns === 1 ? '1 turn' : turns + ' turns'}</span></label>
-        <select id="build-sel">${Object.entries(UNITS).map(([k, v]) => `<option value="${k}" ${k === cp.build ? 'selected' : ''}>${v.name} (${v.cost} Grants)</option>`).join('')}</select>
-        <div class="bar"><i style="width:${Math.min(100, cp.store / ut.cost * 100)}%;background:#14286e"></i></div>
-        <div class="orders"><button class="btn" id="buy-btn" ${game.state.civs[cp.civ].treasury >= buyCost && left > 0 ? '' : 'disabled'}>Buy now for ${money(buyCost)}</button></div>
-        <div class="muted small">Dotted hexes are its Recruitment Area; bright ones are being worked (Students·Grants·Donations). The full campus screen arrives in Part 3.</div>`;
-      $('build-sel').addEventListener('change', e => { cp.build = e.target.value; renderSelection(); });
-      $('buy-btn').addEventListener('click', () => { game.state.civs[cp.civ].treasury -= buyCost; cp.store = ut.cost; refreshStatus(); renderSelection(); setStatus(`Bought: ${ut.name} arrives next turn.`); save(); });
+        <div class="bar-label"><span>Building <b>${esc(info.name)}</b></span><span>${turns === 1 ? '1 turn' : turns + ' turns'}</span></div>
+        <div class="bar"><i style="width:${Math.min(100, cp.store / info.cost * 100)}%;background:#14286e"></i></div>
+        <div class="orders"><button class="btn" id="open-cs">Open campus screen <kbd>Enter</kbd></button></div>
+        <div class="muted small">Dotted hexes are its Recruitment Area; bright ones are worked (Students·Grants·Donations). Double-click a campus to open it.</div>`;
+      $('open-cs').addEventListener('click', () => openCampus(cp));
       return;
     }
     title.textContent = 'Selection';
@@ -151,8 +154,10 @@ async function start() {
   function moveActive(target) {
     const u = ui.active; if (!u) return;
     if (u.task) { setStatus('These Groundskeepers are busy building a road.'); return; }
+    const rival = game.campusAt(...target);
+    if (rival && rival.civ !== u.civ) { setStatus(`${rival.name} belongs to ${CIVS[rival.civ].name}. Taking over rival campuses (mergers, teach-outs, closures) arrives in Part 4.`); return; }
     const path = game.findPath(u, target);
-    if (!path) { setStatus("Can't get there. Units can't cross water or enter rival campuses."); return; }
+    if (!path) { setStatus("Can't get there. Units can't cross water, and rival campuses block the way."); return; }
     u.path = path; u.sentry = false;
     const evs = game.advance(u);
     refreshStatus(); R.draw();
@@ -164,7 +169,7 @@ async function start() {
     const u = ui.active; if (!u) return;
     const ns = world.neighbors(...u.hex);
     const [c, r] = u.hex, odd = r % 2;
-    const target = { d: [c + 1, r], e: odd ? [c + 1, r - 1] : [c, r - 1], w: odd ? [c, r - 1] : [c - 1, r - 1], a: [c - 1, r], z: odd ? [c, r + 1] : [c - 1, r + 1], x: odd ? [c + 1, r + 1] : [c, r + 1] }[dir];
+    const target = { d: [c + 1, r], e: odd ? [c + 1, r - 1] : [c, r - 1], w: odd ? [c, r - 1] : [c - 1, r - 1], a: [c - 1, r], z: odd ? [c, r + 1] : [c - 1, r + 1], x: odd ? [c + 1, r + 1] : [c, r + 1], up: [c, r - 1], down: [c, r + 1] }[dir];
     if (target && ns.some(n => n[0] === target[0] && n[1] === target[1])) moveActive(target);
   }
 
@@ -189,23 +194,96 @@ async function start() {
     const { notes, events } = game.endTurn();
     ui.campus = null;
     refreshStatus(); save();
-    if (notes.length) setStatus(notes.join(' '));
-    const report = notes.length ? [{ title: `${game.state.year}: campus report`, text: '<ul>' + notes.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>' }] : [];
-    showEvents([...events, ...report], () => nextUnit());
-    if (!events.length && !report.length) nextUnit();
+    const text = notes.filter(n => typeof n === 'string');
+    const techs = notes.filter(n => n.tech).map(n => techById(n.tech));
+    if (text.length) setStatus(text.join(' '));
+    const report = text.length ? [{ title: `${game.state.year}: campus report`, text: '<ul>' + text.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>' }] : [];
+    const found = techs.map(t => ({ title: 'Your Provost reports a breakthrough', text: `<p>Your faculty have mastered <b>${esc(t.name)}</b>.</p><p>${esc(t.text)}</p>` }));
+    const after = () => { if (!game.state.civs[game.state.player].research && game.availableTechs(game.state.player).length) researchDialog(() => nextUnit()); else nextUnit(); };
+    const all = [...found, ...events, ...report];
+    if (all.length) showEvents(all, after); else after();
   }
+
+  // ----- research -----
+  function researchDialog(done) {
+    const civ = game.state.civs[game.state.player], s = game.civSummary(game.state.player);
+    const avail = game.availableTechs(game.state.player);
+    const known = civ.techs.map(techById);
+    const eras = ['Postwar Boom', 'Access Era', 'Loan Era', 'Maturity Era', 'COVID Era', 'The Cliff'];
+    const upcoming = TECHS.filter(t => !civ.techs.includes(t.id) && !avail.includes(t) && (!t.civ || t.civ === game.state.player));
+    const turnsFor = t => Math.max(1, Math.ceil(Math.max(0, t.cost - civ.rp) / Math.max(0.1, s.rp)));
+    const html = `<p class="small muted">Research comes from the Research share of your budget, plus Grants and Libraries: <b>${s.rp.toFixed(1)}</b> points a turn. Pick what your faculty work on next.</p>
+      <div class="tech-list">${avail.map(t => `<button class="tech ${civ.research === t.id ? 'on' : ''}" data-tech="${t.id}"><b>${esc(t.name)}</b><span class="small">${t.cost} points · ${turnsFor(t)} turn${turnsFor(t) > 1 ? 's' : ''}${t.civ ? ' · Directional Us only' : ''}</span><span class="small muted">${esc(t.text)}</span></button>`).join('') || '<p>Nothing new to research until the next era.</p>'}</div>
+      <details><summary>Known (${known.length}) and later techs</summary>
+      <p class="small"><b>Known:</b> ${known.map(t => esc(t.name)).join(', ') || 'none yet'}</p>
+      <p class="small"><b>Later:</b> ${upcoming.map(t => `${esc(t.name)} <span class="muted">(${t.year > game.state.year ? eras[Math.min(5, ['1946', '1966', '1982', '2000', '2020', '2026'].indexOf(String(t.year)))] || t.year : 'needs ' + t.req.map(r => techById(r).name).join(' + ')})</span>`).join(', ')}</p></details>`;
+    showEvents([{ title: 'Provost: choose research', text: html, buttons: [{ label: 'Close' }], wide: true, onOpen: el => {
+      el.querySelectorAll('[data-tech]').forEach(b => b.addEventListener('click', () => { game.setResearch(game.state.player, b.dataset.tech); refreshStatus(); save(); el.querySelector('.dbtns .btn').click(); }));
+    } }], done);
+  }
+
+  // ----- budget -----
+  function budgetDialog() {
+    const civ = game.state.civs[game.state.player];
+    const b = { ...civ.budget };
+    const html = `<p class="small muted">Split each turn's revenue (Donations + enrollment) three ways. Tuition fills the treasury, Financial Aid speeds enrollment growth, Research pays for new techs.</p>
+      ${['tuition', 'aid', 'research'].map(k => `<div class="slider-row"><label for="bud-${k}">${{ tuition: 'Tuition', aid: 'Financial Aid', research: 'Research' }[k]}</label><input type="range" id="bud-${k}" min="0" max="100" step="10" value="${b[k]}"><b id="bud-${k}-v">${b[k]}%</b></div>`).join('')}
+      <div id="bud-proj" class="small"></div>`;
+    showEvents([{ title: 'Administration: budget', text: html, buttons: [{ label: 'Done' }], onOpen: el => {
+      const keys = ['tuition', 'aid', 'research'];
+      const proj = () => {
+        civ.budget = { ...b };
+        const s = game.civSummary(game.state.player);
+        keys.forEach(k => { el.querySelector(`#bud-${k}`).value = b[k]; el.querySelector(`#bud-${k}-v`).textContent = b[k] + '%'; });
+        el.querySelector('#bud-proj').innerHTML = `Revenue <b>${s.rev}</b> a turn → treasury <b>${s.income >= 0 ? '+' : ''}${s.income.toFixed(2)}M</b> after upkeep ${money(s.upkeep)} and payroll ${money(s.payroll)} · research <b>${s.rp.toFixed(1)}</b> points.`;
+        refreshStatus();
+      };
+      keys.forEach(k => el.querySelector(`#bud-${k}`).addEventListener('input', e => {
+        const v = +e.target.value, others = keys.filter(x => x !== k);
+        let rest = 100 - v; b[k] = v;
+        const tot = others.reduce((a, x) => a + b[x], 0) || 1;
+        let first = Math.round(rest * b[others[0]] / tot / 10) * 10;
+        if (tot === 1) first = Math.round(rest / 20) * 10;
+        b[others[0]] = Math.max(0, Math.min(rest, first)); b[others[1]] = rest - b[others[0]];
+        proj();
+      }));
+      proj();
+    }, done: () => save() }]);
+  }
+
+  // ----- wonders -----
+  function wondersDialog() {
+    const rows = Object.entries(WONDERS).map(([id, w]) => {
+      const cid = game.state.wonders[id], cp = cid && game.state.campuses.find(c => c.id === cid);
+      return `<tr><th>${esc(w.name)}</th><td>${cp ? `<b>${esc(cp.name)}</b> (${esc(CIVS[cp.civ].name)})` : '<span class="muted">Not built</span>'}</td><td class="small">${esc(w.about)}</td></tr>`;
+    }).join('');
+    dialog('Wonders of the World', `<table>${rows}</table>`);
+  }
+
+  // ----- campus screen -----
+  const csHost = $('campus-layer');
+  let cs = null;
+  function openCampus(cp) {
+    if (!cp || cp.civ !== game.state.player) return;
+    ui.campus = cp;
+    cs = openCampusScreen({ host: csHost, cp, game, sprites,
+      onChange: () => { refreshStatus(); save(); renderSelection(); R.draw(); },
+      onClose: closeCampus,
+      onSwitch: d => { const mine = myCampuses(); const i = mine.indexOf(cp); closeCampus(); openCampus(mine[(i + d + mine.length) % mine.length]); } });
+  }
+  function closeCampus() { csHost.innerHTML = ''; cs = null; renderSelection(); R.draw(); }
 
   // ----- dialogs -----
   const layer = $('dialog-layer');
   function showEvents(list, done) {
-    ui.queue.push(...list.map(e => ({ ...e, done: null })));
+    ui.queue.push(...list.map(e => ({ ...e, done: e.done || null })));
     if (done && ui.queue.length) ui.queue[ui.queue.length - 1].done = done;
     if (!layer.innerHTML) popNext();
   }
   function popNext() {
     const e = ui.queue[0];
     if (!e) { layer.innerHTML = ''; return; }
-    layer.innerHTML = `<div class="dialog" role="dialog" aria-label="${esc(e.title)}"><div class="wtitle">${esc(e.title)}</div><div class="dbody">${e.text}</div><div class="dbtns">${(e.buttons || [{ label: 'OK' }]).map((b, i) => `<button class="btn" data-i="${i}">${esc(b.label)}</button>`).join('')}</div></div>`;
+    layer.innerHTML = `<div class="dialog${e.wide ? ' wide' : ''}" role="dialog" aria-label="${esc(e.title)}"><div class="wtitle">${esc(e.title)}</div><div class="dbody">${e.text}</div><div class="dbtns">${(e.buttons || [{ label: 'OK' }]).map((b, i) => `<button class="btn" data-i="${i}">${esc(b.label)}</button>`).join('')}</div></div>`;
     layer.querySelectorAll('[data-i]').forEach(btn => btn.addEventListener('click', () => {
       const b = (e.buttons || [{}])[+btn.dataset.i];
       ui.queue.shift(); layer.innerHTML = '';
@@ -213,13 +291,14 @@ async function start() {
       if (e.done) e.done();
       popNext();
     }));
-    layer.querySelector('[data-i]').focus();
+    if (e.onOpen) e.onOpen(layer);
+    layer.querySelector('[data-i]')?.focus();
   }
   const dialog = (title, text, buttons) => showEvents([{ title, text, buttons }]);
 
   // ----- saving -----
   function save() {
-    try { const s = { ...game.state }; s.campuses = s.campuses.map(({ _worked, _capNote, _sizeNote, color, ...rest }) => rest); s.units = s.units.map(({ _skipOnce, ...rest }) => rest); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* storage unavailable */ }
+    try { const s = { ...game.state }; s.campuses = s.campuses.map(({ _worked, _capNote, _sizeNote, _pickNext, color, ...rest }) => rest); s.units = s.units.map(({ _skipOnce, ...rest }) => rest); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* storage unavailable */ }
   }
 
   // ----- input -----
@@ -251,6 +330,7 @@ async function start() {
     if (cp) { selectCampus(cp); return; }
     ui.tile = hex; ui.campus = null; describe(hex); renderSelection(); R.draw();
   }
+  canvas.addEventListener('dblclick', e => { const rect = canvas.getBoundingClientRect(); const h = R.screenToHex(e.clientX - rect.left, e.clientY - rect.top); const cp = h && game.campusAt(...h); if (cp && cp.civ === game.state.player) openCampus(cp); });
   canvas.addEventListener('contextmenu', e => { e.preventDefault(); const rect = canvas.getBoundingClientRect(); if (!ui.queue.length) clickHex(R.screenToHex(e.clientX - rect.left, e.clientY - rect.top), true); });
   function selectUnit(list) {
     const i = ui.active ? list.indexOf(ui.active) : -1;
@@ -264,12 +344,16 @@ async function start() {
   minimap.addEventListener('click', e => { const rect = minimap.getBoundingClientRect(); R.minimapJump((e.clientX - rect.left) * minimap.width / rect.width, (e.clientY - rect.top) * minimap.height / rect.height); });
   window.addEventListener('keydown', e => {
     if (e.target.closest('input, textarea, select')) return;
-    if (ui.queue.length) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); layer.querySelector('[data-i]')?.click(); } return; }
+    if (ui.queue.length) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); layer.querySelector('.dbtns [data-i]')?.click(); } return; }
+    if (cs) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); closeCampus(); } return; }
+    if (e.key === 'Enter' && ui.campus && ui.campus.civ === game.state.player && !ui.active) { e.preventDefault(); openCampus(ui.campus); return; }
     const k = e.key.toLowerCase();
-    if (e.key === 'ArrowLeft') R.pan(-80, 0);
+    const arrow = { ArrowLeft: 'a', ArrowRight: 'd', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
+    if (arrow && ui.active && !e.shiftKey) { e.preventDefault(); moveDir(arrow); }
+    else if (e.key === 'ArrowLeft') R.pan(-80, 0);
     else if (e.key === 'ArrowRight') R.pan(80, 0);
-    else if (e.key === 'ArrowUp') R.pan(0, -80);
-    else if (e.key === 'ArrowDown') R.pan(0, 80);
+    else if (e.key === 'ArrowUp') { e.preventDefault(); R.pan(0, -80); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); R.pan(0, 80); }
     else if (e.key === 'Enter') { e.preventDefault(); endTurn(); }
     else if (e.key === ' ') { e.preventDefault(); order('skip'); }
     else if (['q', 'w', 'e', 'a', 'd', 'z', 'x'].includes(k)) moveDir(k === 'q' ? 'a' : k);
@@ -304,14 +388,18 @@ async function start() {
     },
     new: () => dialog('New game', '<p>Start over in 1946? Your current game will be lost.</p>', [{ label: 'Start over', act: () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} boot(null); } }, { label: 'Cancel' }]),
     endturn: () => endTurn(),
+    research: () => researchDialog(), budget: () => budgetDialog(), wonders: () => wondersDialog(),
+    'pedia-buildings': () => dialog('Collegiopedia: improvements', `<table>${Object.values(BUILDINGS).map(b => `<tr><th>${esc(b.name)}</th><td class="small">${b.cost} Grants · ${money(b.upkeep)}/turn. ${esc(b.about)}</td></tr>`).join('')}</table>`),
+    'pedia-techs': () => dialog('Collegiopedia: techs', `<table>${TECHS.map(t => `<tr><th>${esc(t.name)}</th><td class="small">${t.year} · ${t.cost} points. ${esc(t.text)}</td></tr>`).join('')}</table>`),
     found: () => order('found'), road: () => order('road'),
     help: () => dialog('How to play', `<table>
       <tr><th>Select</th><td>Click a unit or campus. Click a campus again to pick a unit standing in it. Units waiting for orders blink.</td></tr>
-      <tr><th>Move</th><td>Click any hex to send the active unit there (right-click to move onto your own campus), or use the keys: <kbd>W</kbd>/<kbd>E</kbd> up-left/up-right, <kbd>A</kbd>/<kbd>D</kbd> left/right, <kbd>Z</kbd>/<kbd>X</kbd> down-left/down-right.</td></tr>
+      <tr><th>Move</th><td>Click any hex to send the active unit there (right-click to move onto your own campus), use the <kbd>arrow keys</kbd> (Shift + arrows scrolls the map), or the keys: <kbd>W</kbd>/<kbd>E</kbd> up-left/up-right, <kbd>A</kbd>/<kbd>D</kbd> left/right, <kbd>Z</kbd>/<kbd>X</kbd> down-left/down-right.</td></tr>
       <tr><th>Orders</th><td><kbd>B</kbd> found campus, <kbd>R</kbd> build road, <kbd>Space</kbd> skip, <kbd>S</kbd> sentry, <kbd>N</kbd> next unit.</td></tr>
       <tr><th>Turn</th><td><kbd>Enter</kbd> ends the turn (two years pass).</td></tr>
       <tr><th>Map</th><td>Drag or arrow keys to scroll, wheel or <kbd>+</kbd>/<kbd>−</kbd> to zoom, <kbd>C</kbd> to center.</td></tr>
-      <tr><th>Campuses</th><td>Each works its center plus one Recruitment Area tile per size. Every size uses 2 Students a turn; the rest grows it, Grants train units, Donations fill the treasury.</td></tr></table>`),
+      <tr><th>Campuses</th><td>Each works its center plus one Recruitment Area tile per size. Every size uses 2 Students a turn; the rest grows it. Grants build. Double-click a campus (or select it and press Enter) for the campus screen.</td></tr>
+      <tr><th>Research</th><td>Advisors → Provost picks what to research. Administration → Budget splits revenue between Tuition, Financial Aid and Research.</td></tr></table>`),
     credits: () => dialog('About and credits', `
       <p><b>Higher Ed: Age of Conquest II</b>, a Civ II–inspired strategy game about American higher education, from <a href="https://www.collegetowns.org" target="_blank" rel="noopener">College Towns</a>.</p>
       <p>Title type: <b>Versa</b> by James Lewis, used under its license.</p>

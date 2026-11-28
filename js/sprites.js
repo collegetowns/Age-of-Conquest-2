@@ -35,5 +35,20 @@ export async function loadSprites(url) {
     return cv;
   }
 
-  return { get, palette: data.palette };
+  // A copy with a 1-pixel dark outline around every opaque pixel, for cut-out units.
+  function outlined(name, tint) {
+    const key = 'o|' + name + '|' + (tint || '');
+    if (cache.has(key)) return cache.get(key);
+    const src = get(name, tint), w = src.width + 2, h = src.height + 2;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+    const sil = document.createElement('canvas'); sil.width = src.width; sil.height = src.height;
+    const sctx = sil.getContext('2d'); sctx.drawImage(src, 0, 0); sctx.globalCompositeOperation = 'source-in'; sctx.fillStyle = '#141414'; sctx.fillRect(0, 0, sil.width, sil.height);
+    [[0, 1], [2, 1], [1, 0], [1, 2], [0, 0], [2, 2], [0, 2], [2, 0]].forEach(([x, y]) => ctx.drawImage(sil, x, y));
+    ctx.drawImage(src, 1, 1);
+    cache.set(key, cv);
+    return cv;
+  }
+
+  return { get, outlined, palette: data.palette };
 }

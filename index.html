@@ -21,7 +21,7 @@
       </div>
     </div>
     <div class="menu" data-menu="admin"><button>Administration</button>
-      <div class="dropdown"><button data-act="soon" data-part="5">Governance</button><button data-act="soon" data-part="3">Budget</button></div>
+      <div class="dropdown"><button data-act="budget">Budget</button><button data-act="soon" data-part="5">Governance</button></div>
     </div>
     <div class="menu" data-menu="view"><button>View</button>
       <div class="dropdown">
@@ -36,13 +36,13 @@
       <div class="dropdown"><button data-act="found">Found campus <kbd>B</kbd></button><button data-act="road">Build feeder road <kbd>R</kbd></button><button data-act="endturn">End turn <kbd>Enter</kbd></button></div>
     </div>
     <div class="menu" data-menu="advisors"><button>Advisors</button>
-      <div class="dropdown"><button data-act="soon" data-part="3">Provost</button><button data-act="soon" data-part="2">Dean of Admissions</button><button data-act="soon" data-part="3">VP of Advancement</button><button data-act="soon" data-part="4">Athletic Director</button><button data-act="soon" data-part="4">General Counsel</button></div>
+      <div class="dropdown"><button data-act="research">Provost (research)</button><button data-act="soon" data-part="2">Dean of Admissions</button><button data-act="budget">VP of Advancement (budget)</button><button data-act="soon" data-part="4">Athletic Director</button><button data-act="soon" data-part="4">General Counsel</button></div>
     </div>
     <div class="menu" data-menu="world"><button>World</button>
-      <div class="dropdown"><button data-act="soon" data-part="5">Rankings</button><button data-act="soon" data-part="3">Wonders of the world</button></div>
+      <div class="dropdown"><button data-act="soon" data-part="5">Rankings</button><button data-act="wonders">Wonders of the world</button></div>
     </div>
     <div class="menu" data-menu="pedia"><button>Collegiopedia</button>
-      <div class="dropdown"><button data-act="pedia-tiles">Tile types</button><button data-act="pedia-units">Units</button></div>
+      <div class="dropdown"><button data-act="pedia-tiles">Tile types</button><button data-act="pedia-units">Units</button><button data-act="pedia-buildings">Improvements</button><button data-act="pedia-techs">Techs</button></div>
     </div>
   </nav>
   <main class="body">
@@ -66,6 +66,7 @@
           <div><span>Donations</span><b id="st-donations">—</b></div>
           <div><span>Prestige</span><b id="st-prestige">—</b></div>
         </div>
+        <div id="st-research" class="pad research"></div>
       </div>
       <div class="panel grow">
         <div class="wtitle" id="sel-title">Selection</div>
@@ -80,6 +81,7 @@
   </main>
   <footer class="statusbar" id="statusbar">Loading…</footer>
 </div>
+<div id="campus-layer"></div>
 <div id="dialog-layer"></div>
 <script type="module" src="js/main.js"></script>
 </body>

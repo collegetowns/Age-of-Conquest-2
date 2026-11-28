@@ -1,0 +1,237 @@
+// The campus screen: an isometric view of the campus drawn from what has been built,
+// plus the Recruitment Area, yields, improvements, production and units (Civ II's city screen).
+import { BUILDINGS, WONDERS } from './rules.js';
+import { CIVS, UNITS, growthNeed } from './game.js';
+import { tileColor } from './render.js';
+import { SQ } from './world.js';
+
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const money = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(2) + 'M';
+
+// How each improvement looks: footprint w×d tiles, height px, color, roof, window color.
+const LOOK = {
+  oldmain: { w: 2, d: 1.6, h: 40, c: '#a4553a', roof: 'gable', win: '#f3e3b0' },
+  library: { w: 1.8, d: 1.3, h: 34, c: '#9a8f7d', roof: 'gable', win: '#3d4f6b' },
+  bursar: { w: 1.1, d: 1, h: 22, c: '#b8a07a', roof: 'flat', win: '#f3e3b0' },
+  recruitoffice: { w: 1.4, d: 1, h: 26, c: '#c9b48a', roof: 'flat', win: '#f3e3b0' },
+  parking: { w: 2, d: 2, h: 26, c: '#8c8c84', roof: 'flat', win: '#3a3a36' },
+  quonset: { w: 2, d: 0.8, h: 6, c: '#9aa0a6', roof: 'quonset' },
+  science: { w: 2, d: 1, h: 40, c: '#b87a4b', roof: 'flat', win: '#f3e3b0' },
+  alumnihall: { w: 1.6, d: 1.2, h: 34, c: '#7a3b2e', roof: 'gable', win: '#f3e3b0' },
+  tower: { w: 1.4, d: 1.4, h: 130, c: '#8c8c84', roof: 'flat', win: '#5b5b55' },
+  finaid: { w: 1.1, d: 1, h: 26, c: '#d9cfb8', roof: 'flat', win: '#6d8fb0' },
+  culture: { w: 1.5, d: 1, h: 26, c: '#c27a4a', roof: 'flat', win: '#ffe2a8' },
+  techtransfer: { w: 1.5, d: 1, h: 36, c: '#6d8fb0', roof: 'flat', win: '#e8f1fa' },
+  recwall: { w: 2, d: 1.4, h: 30, c: '#d0d4d9', roof: 'flat', win: '#e2b93b' },
+  adjunctpool: { w: 1, d: 0.8, h: 14, c: '#a8a8a0', roof: 'flat', win: '#55554e' },
+  stadium: { w: 2.2, d: 2, h: 26, c: '#c8b27a', roof: 'stadium' },
+  brandoffice: { w: 1, d: 1, h: 32, c: '#e6e6e6', roof: 'flat', win: '#c94f4f' },
+  intlcenter: { w: 1.5, d: 1, h: 32, c: '#5f8f7a', roof: 'flat', win: '#e8f1fa' },
+  online: { w: 2, d: 1, h: 28, c: '#3d4a57', roof: 'flat', win: '#7cd67c' },
+  investment: { w: 1, d: 1, h: 60, c: '#2f3b4a', roof: 'flat', win: '#8fbbe2' },
+  zoom: { w: 1, d: 1, h: 22, c: '#6d8fb0', roof: 'flat', win: '#e8f1fa' },
+  'w:masterplan': { w: 2.2, d: 2, h: 44, c: '#e2dccb', roof: 'dome', win: '#6b5a48' },
+  'w:gothicquad': { w: 2.2, d: 2.2, h: 46, c: '#857b6c', roof: 'spire', win: '#3d4f6b' },
+  'w:commonapp': { w: 2, d: 1.4, h: 40, c: '#e6e6e6', roof: 'flat', win: '#2f6aa3' },
+  'w:lazyriver': { w: 2.2, d: 2.2, h: 0, c: '#3b9ad6', roof: 'river' },
+  'w:starchitect': { w: 2.2, d: 2, h: 70, c: '#b9c4cf', roof: 'wavy', win: '#2f3b4a' },
+  'w:bigendowment': { w: 1.6, d: 1.6, h: 110, c: '#1f2a36', roof: 'flat', win: '#e2b93b' }
+};
+const OLD_MAIN_BY_CIV = { directional: 'Normal Hall', ivy: 'Old Hall', cc: 'Main Building', ff: 'Old Main' };
+
+export function drawCampus(canvas, cp, game) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, Hh = canvas.height, N = 11, TW = Math.min(56, W / 11.4), TH = TW / 2;
+  const OX = W / 2, OY = Math.max(90, Hh - N * TH - 24);
+  const P = (x, y, z = 0) => [OX + (x - y) * TW / 2, OY + (x + y) * TH / 2 - z];
+  const poly = (pts, fill) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
+  const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); const c = v => Math.max(0, Math.min(255, Math.round(v * f))).toString(16).padStart(2, '0'); return '#' + c(n >> 16) + c((n >> 8) & 255) + c(n & 255); };
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const civColor = CIVS[cp.civ].color;
+  const hash = i => { let h = (cp.id * 374761393 + i * 668265263) ^ 0x5bd1e995; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+  ctx.fillStyle = '#4f6b3a'; ctx.fillRect(0, 0, W, Hh);
+  // ground tiles
+  const hasParking = cp.buildings.includes('parking');
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let bg = (x + y) % 2 ? '#7fae55' : '#78a64f';
+    if (x === 5 || y === 5) bg = '#d8cfb4';
+    if (hasParking && x >= 8 && y >= 8) bg = (x + y) % 2 ? '#5f646a' : '#666b71';
+    poly([P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)], bg);
+  }
+  // slots: four quadrants around the walkways, inner slots first
+  const quads = [[0, 0], [6, 0], [0, 6], [6, 6]], inner = [[2.6, 2.6], [0.3, 2.6], [2.6, 0.3], [0.3, 0.3]];
+  const slots = [];
+  inner.forEach(([sx, sy], ring) => quads.forEach(([qx, qy], qi) => {
+    const ix = qi % 2 === 0 ? sx : 2.6 - sx + 0.3, iy = qi < 2 ? sy : 2.6 - sy + 0.3;
+    slots.push([qx + ix, qy + iy]);
+  }));
+  const items = [];
+  const list = ['oldmain', ...cp.buildings.filter(b => b !== 'parking')];
+  list.forEach((b, i) => { const look = LOOK[b]; if (!look || i >= slots.length) return; const [sx, sy] = slots[i]; items.push({ b, look, x: sx + (2.2 - look.w) / 2, y: sy + (2.2 - look.d) / 2 }); });
+  if (hasParking) items.push({ b: 'parking', look: LOOK.parking, x: 8.4, y: 6.1 });
+  // trees in empty slots
+  slots.slice(list.length).forEach(([sx, sy], i) => { if (hasParking && sx >= 6 && sy >= 6) return; items.push({ tree: true, x: sx + 1.1, y: sy + 1.1, r: 0.7 + hash(i) * 0.4 }); if (hash(i + 50) > 0.4) items.push({ tree: true, x: sx + 0.4, y: sy + 1.7, r: 0.55 }); });
+  // students on the walkways
+  const nDots = Math.min(40, cp.size * 3);
+  for (let i = 0; i < nDots; i++) {
+    const onX = hash(i + 100) > 0.5, t = hash(i + 200) * N, o = 5.15 + hash(i + 300) * 0.7;
+    items.push({ person: true, x: onX ? t : o, y: onX ? o : t, c: hash(i + 400) < 0.7 ? '#2f6db3' : '#d18a2c' });
+  }
+  items.sort((a, b) => (a.x + (a.look ? a.look.w : 0) + a.y + (a.look ? a.look.d : 0)) - (b.x + (b.look ? b.look.w : 0) + b.y + (b.look ? b.look.d : 0)));
+  const labels = [];
+  items.forEach(it => {
+    if (it.tree) { const [px, py] = P(it.x, it.y); ctx.fillStyle = '#5a3d24'; ctx.fillRect(px - 2, py - 10, 4, 10); ctx.beginPath(); ctx.arc(px, py - 20 * it.r - 8, 12 * it.r + 4, 0, Math.PI * 2); ctx.fillStyle = '#2f5d2c'; ctx.fill(); ctx.beginPath(); ctx.arc(px - 3, py - 20 * it.r - 11, 6 * it.r + 2, 0, Math.PI * 2); ctx.fillStyle = '#3f7a37'; ctx.fill(); return; }
+    if (it.person) { const [px, py] = P(it.x, it.y); ctx.fillStyle = it.c; ctx.fillRect(px - 2, py - 8, 4, 8); ctx.fillStyle = '#e2b48c'; ctx.fillRect(px - 2, py - 11, 4, 3); return; }
+    const { look: L, x, y, b } = it, h = L.h;
+    const A = P(x, y), B = P(x + L.w, y), C = P(x + L.w, y + L.d), D = P(x, y + L.d);
+    const up = (p, z) => [p[0], p[1] - z];
+    const col = b === 'oldmain' && cp.civ === 'ivy' ? '#8f8576' : L.c;
+    if (L.roof === 'river') {
+      poly([A, B, C, D], '#c9d6a3');
+      for (let k = 0; k < 4; k++) { const t0 = 0.1 + k * 0.2; poly([lerp(A, D, t0), lerp(B, C, t0), lerp(B, C, t0 + 0.12), lerp(A, D, t0 + 0.12)], k % 2 ? '#3b9ad6' : '#5fb3e6'); }
+      labels.push([WONDERS.lazyriver.name, (A[0] + C[0]) / 2, (A[1] + C[1]) / 2 - 10]); return;
+    }
+    if (L.roof === 'stadium') {
+      poly([D, C, up(C, h), up(D, h)], col); poly([C, B, up(B, h), up(C, h)], shade(col, 0.8));
+      poly([up(A, h), up(B, h), up(C, h), up(D, h)], shade(col, 1.1));
+      const m = 0.25; poly([up(P(x + m, y + m), h), up(P(x + L.w - m, y + m), h), up(P(x + L.w - m, y + L.d - m), h), up(P(x + m, y + L.d - m), h)], '#3f8f3f');
+      labels.push([BUILDINGS.stadium.name, (A[0] + C[0]) / 2, A[1] - h - 8]); return;
+    }
+    poly([D, C, up(C, h), up(D, h)], col);
+    poly([C, B, up(B, h), up(C, h)], shade(col, 0.78));
+    if (L.win) {
+      for (let z = 6; z + 6 < h - 2; z += 13) {
+        const nL = Math.max(2, Math.round(L.w * 3)), nR = Math.max(2, Math.round(L.d * 3));
+        for (let i = 0; i < nL; i++) { const a = lerp(D, C, (i + 0.25) / nL), bb = lerp(D, C, (i + 0.7) / nL); poly([up(a, z), up(bb, z), up(bb, z + 6), up(a, z + 6)], L.win); }
+        for (let i = 0; i < nR; i++) { const a = lerp(C, B, (i + 0.25) / nR), bb = lerp(C, B, (i + 0.7) / nR); poly([up(a, z), up(bb, z), up(bb, z + 6), up(a, z + 6)], shade(L.win, 0.8)); }
+      }
+    }
+    let top = h;
+    if (L.roof === 'flat') poly([up(A, h), up(B, h), up(C, h), up(D, h)], shade(col, 1.12));
+    if (['gable', 'quonset', 'spire', 'dome', 'wavy'].includes(L.roof)) {
+      const rh = L.roof === 'quonset' ? 12 : L.roof === 'dome' ? 0 : Math.max(14, L.d * 14);
+      if (L.roof === 'dome' || L.roof === 'wavy') {
+        poly([up(A, h), up(B, h), up(C, h), up(D, h)], shade(col, 1.12));
+        const [cx, cy] = up(P(x + L.w / 2, y + L.d / 2), h);
+        ctx.beginPath(); ctx.ellipse(cx, cy, TW * 0.55, TW * (L.roof === 'dome' ? 0.45 : 0.2), 0, Math.PI, 0); ctx.fillStyle = L.roof === 'dome' ? '#c9c2ad' : '#dfe6ee'; ctx.fill();
+        top = h + TW * 0.45;
+      } else {
+        const r1 = up(P(x, y + L.d / 2), h + rh), r2 = up(P(x + L.w, y + L.d / 2), h + rh);
+        const rc = L.roof === 'quonset' ? '#b4b9be' : b === 'oldmain' ? shade(civColor, 0.9) : '#5a3a2a';
+        poly([up(A, h), up(B, h), r2, r1], shade(rc, 0.85));
+        poly([up(C, h), up(B, h), r2], shade(col, 0.78));
+        poly([up(D, h), up(C, h), r2, r1], rc);
+        top = h + rh;
+        if (L.roof === 'spire' || (b === 'oldmain' && cp.civ === 'ivy')) {
+          const sx = x + L.w - 0.6, sy = y + L.d / 2 - 0.3, s = 0.6, H2 = 40;
+          const a = P(sx, sy), bb = P(sx + s, sy), c = P(sx + s, sy + s), d = P(sx, sy + s);
+          poly([d, c, up(c, h + H2), up(d, h + H2)], col); poly([c, bb, up(bb, h + H2), up(c, h + H2)], shade(col, 0.78));
+          const apex = up(P(sx + s / 2, sy + s / 2), h + H2 + 44);
+          poly([up(d, h + H2), up(c, h + H2), apex], '#5e564a'); poly([up(c, h + H2), up(bb, h + H2), apex], '#4a443a');
+          top = h + H2 + 44;
+        }
+      }
+    }
+    const name = b === 'oldmain' ? OLD_MAIN_BY_CIV[cp.civ] : b.startsWith('w:') ? WONDERS[b.slice(2)].name : BUILDINGS[b].name;
+    labels.push([name, (A[0] + C[0]) / 2, (A[1] + C[1]) / 2 - top - 6]);
+  });
+  ctx.font = '13px Versa, Tahoma, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  labels.forEach(([t, x, y]) => {
+    const w = ctx.measureText(t).width;
+    ctx.fillStyle = 'rgba(0,0,0,.62)'; ctx.fillRect(Math.round(x - w / 2 - 5), Math.round(y - 16), Math.round(w + 10), 17);
+    ctx.fillStyle = '#fff'; ctx.fillText(t, Math.round(x), Math.round(y));
+  });
+}
+
+function drawArea(canvas, cp, game, sprites) {
+  const ctx = canvas.getContext('2d'), world = game.world;
+  const tiles = game.area(cp), rad = game.campusRadius(cp);
+  const hw = Math.min(54, canvas.width / (rad * 2 + 1.6));
+  ctx.fillStyle = '#0b0b0b'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingEnabled = false;
+  const [u0, v0] = world.uv(...cp.hex);
+  const worked = new Set((cp._worked || []).map(h => h.join(',')));
+  tiles.forEach(([c, r]) => {
+    const [u, v] = world.uv(c, r);
+    const x = canvas.width / 2 + (u - u0) * hw, y = canvas.height / 2 + (v - v0) * hw;
+    const R = hw / Math.sqrt(3);
+    ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); ctx[i ? 'lineTo' : 'moveTo'](x + R * Math.cos(a), y + R * Math.sin(a)); } ctx.closePath();
+    ctx.fillStyle = tileColor(world, c, r); ctx.fill();
+    const isCenter = c === cp.hex[0] && r === cp.hex[1];
+    if (isCenter) { ctx.fillStyle = CIVS[cp.civ].color; ctx.fill(); ctx.drawImage(sprites.get('campus', CIVS[cp.civ].color), x - 16, y - 18, 32, 32); return; }
+    ctx.strokeStyle = worked.has(c + ',' + r) ? '#fff' : 'rgba(0,0,0,.35)'; ctx.lineWidth = worked.has(c + ',' + r) ? 2 : 1; ctx.stroke();
+    if (!worked.has(c + ',' + r)) { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill(); }
+    const y2 = game.tileYield(c, r), t = `${y2.s}·${y2.g}·${y2.d}`;
+    ctx.font = 'bold 11px Tahoma, sans-serif'; const w = ctx.measureText(t).width;
+    ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(x - w / 2 - 3, y - 7, w + 6, 14);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x, y);
+  });
+}
+
+export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, onSwitch }) {
+  const civ = game.state.civs[cp.civ];
+  function render() {
+    const y = game.campusYield(cp), need = growthNeed(cp.size), cap = game.campusCap(cp);
+    const econ = game.civEconomy(cp.civ), pc = econ.perCampus.find(p => p.cp === cp);
+    const aid = Math.round(pc.rev * econ.aidShare * 0.6), surplus = y.s - cp.size * 2 + aid;
+    const info = game.buildInfo(cp), opts = game.buildOptions(cp), buy = game.buyPrice(cp);
+    const turns = y.g > 0 ? Math.ceil(Math.max(0, info.cost - cp.store) / y.g) : '—';
+    const units = game.unitsAt(...cp.hex);
+    const commuters = (cp._worked || []).filter(h => ['C', 'S'].includes(game.world.devAt(...h))).length;
+    const comShare = Math.round(commuters / Math.max(1, (cp._worked || []).length) * 100);
+    const groups = { unit: 'Units', building: 'Improvements', wonder: 'Wonders of the World' };
+    host.innerHTML = `
+    <div class="cs" role="dialog" aria-label="${esc(cp.name)}">
+      <header class="titlebar" style="background:${CIVS[cp.civ].color}">
+        <span class="title">${esc(cp.name)}</span>
+        <span class="title-info">${esc(CIVS[cp.civ].name)} · ${game.campusType(cp)} · size ${cp.size} of ${cap >= 99 ? 'no cap' : cap} · ${game.state.year}</span>
+        <span class="cs-nav"><button class="btn small" data-cs="prev" aria-label="Previous campus">◀</button><button class="btn small" data-cs="next" aria-label="Next campus">▶</button><button class="btn small" data-cs="close">Close <kbd>Esc</kbd></button></span>
+      </header>
+      <div class="cs-grid">
+        <section class="panel cs-area"><div class="wtitle">Recruitment Area</div><canvas id="cs-area" width="300" height="250"></canvas>
+          <div class="small muted pad">Bright outlines are worked tiles (Students·Grants·Donations). Radius ${game.campusRadius(cp)}.</div></section>
+        <section class="panel cs-view"><canvas id="cs-iso" width="660" height="440" aria-label="Isometric view of the campus"></canvas>
+          <div class="cs-students"><b>Students</b> ${(cp.size * 250).toLocaleString()} <span class="sw" style="background:#2f6db3"></span>Residential ${100 - comShare}% <span class="sw" style="background:#d18a2c"></span>Commuters ${comShare}%</div></section>
+        <section class="panel"><div class="wtitle">Per turn</div><div class="pad">
+          <div class="bar-label"><span>Students</span><span>${y.s} − ${cp.size * 2} upkeep${aid ? ` + ${aid} aid` : ''} = <b>${surplus >= 0 ? '+' : ''}${surplus}</b></span></div>
+          <div class="bar"><i style="width:${Math.min(100, Math.max(0, cp.growth) / need * 100)}%;background:#4f8a3c"></i></div>
+          <div class="small muted">${cp.size >= cap ? (cap >= 16 ? 'Full. A Parking Structure lifts the cap.' : game.campusType(cp) === 'College Town' ? 'College Towns stop at size 12.' : "Full. Build a Bursar's Office, then a Recruitment Office.") : `Grows in ${surplus > 0 ? Math.ceil((need - Math.max(0, cp.growth)) / surplus) : '—'} turns`}</div>
+          <div class="kv"><span>Grants</span><b>${y.g}</b></div>
+          <div class="kv"><span>Donations</span><b>${y.d}</b></div>
+          <div class="kv"><span>Revenue (Donations + size)</span><b>${pc.rev}</b></div>
+          <div class="kv"><span>Research</span><b>${y.research ? '+' + y.research : '0'}</b></div>
+          <div class="kv"><span>Prestige</span><b>${y.prestige ? (y.prestige > 0 ? '+' : '') + y.prestige : '0'}</b></div>
+        </div></section>
+        <section class="panel"><div class="wtitle">Campus improvements</div><div class="pad list">
+          <div class="row"><span>${OLD_MAIN_BY_CIV[cp.civ]}</span><span class="muted">—</span></div>
+          ${cp.buildings.map(b => b.startsWith('w:') ? `<div class="row"><span><b>${esc(WONDERS[b.slice(2)].name)}</b> (Wonder)</span><span class="muted">—</span></div>` : `<div class="row"><span title="${esc(BUILDINGS[b].about)}">${esc(BUILDINGS[b].name)}</span><span class="muted">${money(BUILDINGS[b].upkeep)}</span>${cp.civ === game.state.player ? `<button class="btn tiny" data-sell="${b}">Sell</button>` : ''}</div>`).join('')}
+        </div></section>
+        <section class="panel"><div class="wtitle">Now building</div><div class="pad">
+          <div class="build-name">${esc(info.name)} <span class="muted small">(${info.kind})</span></div>
+          <div class="bar-label"><span>${cp.store} of ${info.cost} Grants</span><span>${turns === 1 ? '1 turn' : turns + ' turns'}</span></div>
+          <div class="bar"><i style="width:${Math.min(100, cp.store / info.cost * 100)}%;background:${CIVS[cp.civ].color}"></i></div>
+          <label class="small" for="cs-build">Change</label>
+          <select id="cs-build">${Object.entries(groups).map(([k, label]) => { const os = opts.filter(o => o.kind === k); return os.length ? `<optgroup label="${label}">${os.map(o => `<option value="${o.key}" ${o.key === cp.build ? 'selected' : ''}>${esc(o.name)} — ${o.cost} Grants${o.upkeep ? `, ${money(o.upkeep)}/turn` : ''}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>
+          <div class="small muted" id="cs-about">${esc((opts.find(o => o.key === cp.build) || {}).about || '')}</div>
+          <div class="orders"><button class="btn" id="cs-buy" ${civ.treasury >= buy && buy > 0 ? '' : 'disabled'}>Buy now for ${money(buy)}</button><span class="small muted">Treasury ${money(civ.treasury)}</span></div>
+        </div></section>
+        <section class="panel"><div class="wtitle">On campus</div><div class="pad list">
+          ${units.length ? units.map(u => `<div class="row"><span>${esc(UNITS[u.type].name)}</span></div>`).join('') : '<div class="muted">No units here.</div>'}
+          <div class="small muted" style="margin-top:8px">Every size uses 2 Students a turn. Financial Aid (in the budget) adds a little growth.</div>
+        </div></section>
+      </div>
+    </div>`;
+    drawCampus(host.querySelector('#cs-iso'), cp, game);
+    drawArea(host.querySelector('#cs-area'), cp, game, sprites);
+    host.querySelector('[data-cs="close"]').addEventListener('click', onClose);
+    host.querySelector('[data-cs="prev"]').addEventListener('click', () => onSwitch(-1));
+    host.querySelector('[data-cs="next"]').addEventListener('click', () => onSwitch(1));
+    const sel = host.querySelector('#cs-build');
+    sel.addEventListener('change', () => { cp.build = sel.value; onChange(); render(); });
+    host.querySelector('#cs-buy').addEventListener('click', () => { const p = game.buyPrice(cp); if (civ.treasury >= p) { civ.treasury = +(civ.treasury - p).toFixed(2); cp.store = game.buildInfo(cp).cost; onChange(); render(); } });
+    host.querySelectorAll('[data-sell]').forEach(b => b.addEventListener('click', () => { game.sellBuilding(cp, b.dataset.sell); onChange(); render(); }));
+  }
+  render();
+  return { render };
+}
