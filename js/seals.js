@@ -1,6 +1,6 @@
 // Original seals drawn on canvas: the game's title seal and one per university system.
 // No real institution's seal is copied; emblems are simple generic symbols.
-import { CIVS } from './game.js';
+import { CIVS, sysLabel } from './game.js';
 
 const ROMAN_1946 = 'MCMXLVI';
 
@@ -55,6 +55,33 @@ const EMBLEMS = {
     const lobe = (a, s) => { ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0, 0.1); ctx.bezierCurveTo(-0.38 * s, -0.05, -0.32 * s, -0.62 * s, 0, -0.8 * s); ctx.bezierCurveTo(0.32 * s, -0.62 * s, 0.38 * s, -0.05, 0, 0.1); ctx.fill(); ctx.restore(); };
     lobe(0, 1); lobe(-1.05, 0.8); lobe(1.05, 0.8);
     ctx.strokeStyle = light; ctx.lineWidth = 0.04; [0, -1.05, 1.05].forEach(a => { ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0, 0.05); ctx.lineTo(0, -0.55); ctx.stroke(); ctx.restore(); });
+  },
+  protestant(ctx, ink, light) { // a plain cross on a hilltop
+    ctx.fillStyle = ink; ctx.beginPath(); ctx.moveTo(-0.95, 0.85); ctx.quadraticCurveTo(0, 0.25, 0.95, 0.85); ctx.closePath(); ctx.fill();
+    ctx.fillRect(-0.08, -0.85, 0.16, 1.25); ctx.fillRect(-0.42, -0.5, 0.84, 0.15);
+  },
+  tech(ctx, ink, light) { // a gear
+    ctx.fillStyle = ink; ctx.beginPath();
+    for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, r = i % 3 === 2 ? 0.7 : 0.92; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = light; ctx.beginPath(); ctx.arc(0, 0, 0.3, 0, Math.PI * 2); ctx.fill();
+  },
+  online(ctx, ink, light) { // a laptop sending out signal arcs
+    ctx.fillStyle = ink; ctx.fillRect(-0.55, 0.05, 1.1, 0.62); ctx.fillStyle = light; ctx.fillRect(-0.45, 0.13, 0.9, 0.46);
+    ctx.fillStyle = ink; ctx.beginPath(); ctx.moveTo(-0.75, 0.72); ctx.lineTo(0.75, 0.72); ctx.lineTo(0.85, 0.85); ctx.lineTo(-0.85, 0.85); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = 0.1; ctx.lineCap = 'round';
+    [0.25, 0.5, 0.75].forEach(r => { ctx.beginPath(); ctx.arc(0, -0.15, r, -Math.PI * 0.78, -Math.PI * 0.22); ctx.stroke(); });
+    ctx.beginPath(); ctx.arc(0, -0.15, 0.07, 0, Math.PI * 2); ctx.fill();
+  },
+  forprofit(ctx, ink, light) { // a dollar sign over a strip-mall roofline
+    ctx.fillStyle = ink; ctx.fillRect(-0.9, 0.55, 1.8, 0.3); for (let i = -3; i <= 3; i++) ctx.fillRect(i * 0.25 - 0.05, 0.4, 0.1, 0.15);
+    ctx.font = 'bold 1.25px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', 0, -0.2);
+  },
+  darkacademia(ctx, ink, light) { // a gothic arched window under a crescent moon
+    ctx.fillStyle = ink; ctx.beginPath(); ctx.moveTo(-0.45, 0.9); ctx.lineTo(-0.45, -0.1); ctx.quadraticCurveTo(-0.45, -0.55, 0, -0.75); ctx.quadraticCurveTo(0.45, -0.55, 0.45, -0.1); ctx.lineTo(0.45, 0.9); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = light; ctx.fillRect(-0.3, -0.05, 0.24, 0.8); ctx.fillRect(0.06, -0.05, 0.24, 0.8);
+    ctx.beginPath(); ctx.arc(0, -0.32, 0.13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(0.72, -0.62, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = light; ctx.beginPath(); ctx.arc(0.8, -0.68, 0.17, 0, Math.PI * 2); ctx.fill();
   },
   cc(ctx, ink, light) { book(ctx, ink, light, 0, 0.1, 0.9); }, // open door to learning: a plain open book
   ff(ctx, ink, light) { // a football
@@ -137,7 +164,7 @@ export function drawSeal(canvas, kind, opts = {}) {
   } else {
     const c = (CIVS[kind] && CIVS[kind].color) || '#555';
     base = shade(c, 0.78); ink = shade(c, -0.25); light = shade(c, 0.9); rim = c;
-    topText = (opts.name || (kind === 'uc' ? 'UC System' : CIVS[kind] && CIVS[kind].name) || '').toUpperCase(); bottomText = opts.motto || 'SIGILLUM · ' + ROMAN_1946;
+    topText = (opts.name || (CIVS[kind] && sysLabel(kind)) || '').toUpperCase(); bottomText = opts.motto || 'SIGILLUM · ' + ROMAN_1946;
   }
   if (opts.dim) { base = '#cfcfcf'; ink = '#9a9a9a'; light = '#e6e6e6'; rim = '#a8a8a8'; }
   // embossed disc

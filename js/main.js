@@ -2,7 +2,7 @@
 import { createWorld, TILE_INFO, PHYS_NAMES } from './world.js';
 import { loadSprites } from './sprites.js';
 import { createRenderer } from './render.js';
-import { createGame, START_SPOTS, CIVS, PLAYABLE, UNITS, unitDef, LEVELS, LEVEL_ORDER, MEDIA_COLLEGES, eraOf, growthNeed, techById, END_YEAR, GOVS, RANK_POLICIES } from './game.js';
+import { createGame, START_SPOTS, CIVS, PLAYABLE, UNITS, unitDef, LEVELS, LEVEL_ORDER, MEDIA_COLLEGES, eraOf, growthNeed, techById, END_YEAR, GOVS, RANK_POLICIES, sysLabel } from './game.js';
 import { TECHS, BUILDINGS, WONDERS } from './rules.js';
 import { openCampusScreen } from './campusview.js';
 import { createAudio, TUNES } from './audio.js';
@@ -22,7 +22,7 @@ const CONCEPTS = `<table>
   <tr><th>Battle</th><td>Odds are attack ÷ (attack + defense). Campuses give defenders +50%, standing guard +25%, hills +25%. Every fight leaves the whole garrison Shaken: −1 defense each for the rest of the turn, so attack in waves. Attackers: Transfer Recruiting Team (1960), Merger Task Force (1982), Private Equity Firm (2000).</td></tr>
   <tr><th>Raiders</th><td>Civ II's barbarians. <b>Diploma Mills</b> (from 1966) sell degrees with no classes and lure students away; <b>Coding Bootcamps</b> (from 2012) raid campuses near cities with promises of twelve-week tech jobs; in 2012 a <b>MOOC Wave</b> sweeps the whole map for two turns, skimming a few students everywhere; <b>Canadian Recruiters</b> cross the border with cheap tuition once international recruiting opens. All of them leave after a few turns. Keep defenders on your campuses.</td></tr>
   <tr><th>The articles</th><td>The game is a companion to Ryan M. Allen's "US Higher Ed is in the Age of Conquest" (College Towns, 2025) and "Welcome to Academe's Age of Cutthroat Competition" (The Chronicle of Higher Education, 2026). Links are on the title screen and in Game → About and credits.</td></tr>
-  <tr><th>University systems</th><td>Eight playable types of college, each with two exclusive techs and its own naming arc: Directional Us (Become a "University", Regional Consolidation), Ivy League (Legacy Admissions, Early Decision), Community Colleges (Workforce Contracts, Dual Enrollment), Football Factory (Conference Realignment, Stadium Bubble), UC System (Unified System, Transfer Guarantee), Land-Grant Flagships (Flagship Designation, Extension Offices), Catholic Colleges (Jesuit Network, Sister School Merger) and HBCUs (Title III Funding, Mega-Donor Wave). UC and Land-Grant share National Lab and Out-of-State Raiding. Catholics can Establish a Football Program (no more size cap) or Quietly Drop the Denomination.</td></tr>
+  <tr><th>University systems</th><td>Thirteen playable types of college, each with two exclusive techs and its own naming arc. Every game has 8: yours, the Ivy League, the Community Colleges and five drawn at random. Directional Us (Become a "University", Regional Consolidation), Ivy League (Legacy Admissions, Early Decision), Community Colleges (Workforce Contracts, Dual Enrollment), Football Factory (Conference Realignment, Stadium Bubble), UC System (Unified System, Transfer Guarantee), Land-Grant Flagships (Flagship Designation, Extension Offices), Catholic Colleges (Jesuit Network, Sister School Merger), HBCUs (Title III Funding, Mega-Donor Wave), Protestant Colleges (Denominational Funding, Online Ministry Megacampus), Tech Institutes (Defense Lab Contracts, Startup Incubator), Online Mega U (Super Bowl Ad, Pandemic Windfall), For-Profit U (Lead Generation, The 90/10 Loophole) and Dark Academia Liberal Arts (Ivy-Covered Aesthetic, Alumni Rescue Campaign). UC, Land-Grant and Tech share National Lab; UC and Land-Grant share Out-of-State Raiding. Catholic and Protestant colleges can Establish a Football Program (no more size cap) or Quietly Drop the Denomination. Dark Academia never grows past size 16 and never becomes a "University," but earns extra Prestige every turn. Online Mega U has no size cap from 2000. For-Profit U is hit by the 2016 Federal Crackdown.</td></tr>
   <tr><th>Starting eras</th><td>Start in 1946 for the full game, or in a later era for a shorter one. History plays out to your start year with the AI running your system, so you inherit a grown system, and the map is already known.</td></tr>
   <tr><th>Endowment</th><td>Your system's invested money. Each turn it earns a market return (bonds and savings until you learn the Endowment Model, then stocks; an Investment Office adds private equity for bigger swings). Real crashes and booms hit by era: 1973–74, the dot-com crash, 2008, the 2021 boom. A payout of 0–8% (Administration → Budget) turns part of it into Grants for your campuses. From 2018 rich private systems pay a federal endowment tax on their returns (1.4%), raised in 2026 to tiers of 1.4%, 4% and 8%; public systems never pay. Reach $250M for an Endowment Victory.</td></tr>
   <tr><th>Difficulty</th><td>Six levels on the faculty ladder, like Civ II's Chieftain to Deity: ${LEVEL_ORDER.map(id => LEVELS[id].name).join(', ')}. Easier levels make the AI build and research slower, hold off its attacks, give you a bigger start and happier students, and soften ranking and debt penalties.</td></tr>
@@ -85,13 +85,13 @@ async function start() {
   function newGameDialog(cancellable, preset = {}) {
     audio.playMusic('title');
     const pick = { civ: 'directional', startYear: preset.startYear || 1946, level: 'adjunct' };
-    const civRows = SORTED_SYSTEMS().map(id => `<label class="radio level-row civ-row" style="--civ:${CIVS[id].color};--tex:url(${textureTile(id, CIVS[id].color, 10).toDataURL()})"><input type="radio" name="civ" value="${id}" ${id === pick.civ ? 'checked' : ''}> <b>${esc(id === 'uc' ? 'UC System' : CIVS[id].name)}</b><div class="small">${esc(CIVS[id].pitch || '')}</div></label>`).join('');
+    const civRows = SORTED_SYSTEMS().map(id => `<label class="radio level-row civ-row" style="--civ:${CIVS[id].color};--tex:url(${textureTile(id, CIVS[id].color, 10).toDataURL()})"><input type="radio" name="civ" value="${id}" ${id === pick.civ ? 'checked' : ''}> <b>${esc(sysLabel(id))}</b><div class="small">${esc(CIVS[id].pitch || '')}</div></label>`).join('');
     const eraRows = START_ERAS.map(([y, n, about]) => `<label class="radio level-row compact" title="${esc(about)}"><input type="radio" name="era" value="${y}" ${y === pick.startYear ? 'checked' : ''}> <b>${y} · ${esc(n)}</b> <span class="small muted">${esc(about.split('. ').pop())}</span></label>`).join('');
     const lvlRows = LEVEL_ORDER.map(id => { const l = LEVELS[id]; return `<label class="radio level-row compact" title="${esc(l.about)}"><input type="radio" name="lvl" value="${id}" ${id === pick.level ? 'checked' : ''}> <b>${esc(l.name)}</b> <span class="small muted">${esc(l.about.split('.')[0])}</span></label>`; }).join('');
     showEvents([{ title: 'New game: Higher Ed: Age of Conquest II', wide: true,
       text: `<div class="newgame"><div><h4>1. Your university system</h4><div class="level-list">${civRows}</div></div>
         <div><h4>2. Starting era</h4><div class="level-list">${eraRows}</div><h4>3. Difficulty</h4><div class="level-list">${lvlRows}</div></div></div>
-        <p class="small muted">For one class period, use Quick Game on the title screen (2020, Adjunct, about 10 turns). Every game ends in ${END_YEAR}.</p>`,
+        <p class="small muted">For one class period, use Quick Game on the title screen (2020, Adjunct, about 10 turns). Every game ends in ${END_YEAR}. Each game has 8 university systems: yours, the Ivy League, the Community Colleges and five rivals drawn at random.</p>`,
       onOpen: el => {
         el.querySelectorAll('input[name="civ"]').forEach(r => r.addEventListener('change', () => { pick.civ = r.value; }));
         el.querySelectorAll('input[name="era"]').forEach(r => r.addEventListener('change', () => { pick.startYear = +r.value; }));
@@ -101,7 +101,6 @@ async function start() {
         ...(cancellable ? [{ label: 'Cancel' }] : [])] }]);
   }
   // university systems in alphabetical order by the name players see
-  const sysLabel = id => id === 'uc' ? 'UC System' : CIVS[id].name;
   const SORTED_SYSTEMS = () => [...PLAYABLE].sort((a, b) => sysLabel(a).localeCompare(sysLabel(b)));
   function startGame(pick) {
     try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
@@ -117,7 +116,7 @@ async function start() {
   const QUICK = { startYear: 2020, level: 'adjunct' };
   function quickGameDialog() {
     const pick = { civ: 'directional', ...QUICK };
-    const rows = SORTED_SYSTEMS().map(id => `<label class="radio level-row civ-row compact" style="--civ:${CIVS[id].color};--tex:url(${textureTile(id, CIVS[id].color, 10).toDataURL()})"><input type="radio" name="qciv" value="${id}" ${id === pick.civ ? 'checked' : ''}> <b>${esc(id === 'uc' ? 'UC System' : CIVS[id].name)}</b> <span class="small muted">${esc((CIVS[id].pitch || '').split('.')[0])}</span></label>`).join('');
+    const rows = SORTED_SYSTEMS().map(id => `<label class="radio level-row civ-row compact" style="--civ:${CIVS[id].color};--tex:url(${textureTile(id, CIVS[id].color, 10).toDataURL()})"><input type="radio" name="qciv" value="${id}" ${id === pick.civ ? 'checked' : ''}> <b>${esc(sysLabel(id))}</b> <span class="small muted">${esc((CIVS[id].pitch || '').split('.')[0])}</span></label>`).join('');
     showEvents([{ title: 'Quick Game', wide: true,
       text: `<p>Start in <b>2020</b>, the COVID Era, at the <b>${esc(LEVELS[QUICK.level].name)}</b> level. About <b>10 turns</b> to 2040: one class period. History has already played out, so you take over a grown system.</p><p>Pick your university system:</p><div class="level-list">${rows}</div>`,
       onOpen: el => el.querySelectorAll('input[name="qciv"]').forEach(r => r.addEventListener('change', () => { pick.civ = r.value; })),

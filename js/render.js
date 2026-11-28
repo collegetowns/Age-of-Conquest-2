@@ -11,7 +11,7 @@ const FOG_STALE = 'rgba(0,0,0,0.5)';
 const UNIT_SPRITE = { committee: 'committee', recruiter: 'recruiter', groundskeepers: 'groundskeepers', adjuncts: 'adjuncts', vocational: 'diplomamill', bootcamp: 'bootcamp', mooc: 'mooc', canadian: 'canadian', faculty: 'faculty', mtf: 'mtf', pe: 'pe', transfer: 'transfer' };
 
 // Each university system has a texture as well as a color, so systems with similar colors (and colorblind players) can tell them apart.
-export const TEXTURES = { directional: 'diagonal', ivy: 'dots', cc: 'horizontal', ff: 'checks', uc: 'vertical', landgrant: 'crosshatch', catholic: 'waves', hbcu: 'diamonds', ivyplus: 'stars' };
+export const TEXTURES = { directional: 'diagonal', ivy: 'dots', cc: 'horizontal', ff: 'checks', uc: 'vertical', landgrant: 'crosshatch', catholic: 'waves', hbcu: 'diamonds', protestant: 'plus', tech: 'grid', online: 'zigzag', forprofit: 'bricks', darkacademia: 'rings', ivyplus: 'stars' };
 const textureCache = {};
 export function textureTile(civ, color, size = 10) {
   const key = civ + color + size; if (textureCache[key]) return textureCache[key];
@@ -27,6 +27,11 @@ export function textureTile(civ, color, size = 10) {
     case 'checks': g.fillRect(0, 0, h, h); g.fillRect(h, h, h, h); break;
     case 'crosshatch': line(-1, n + 1, n + 1, -1); line(-1, -1, n + 1, n + 1); break;
     case 'waves': g.beginPath(); g.moveTo(0, h); g.quadraticCurveTo(n / 4, h - n / 3, h, h); g.quadraticCurveTo(n * 3 / 4, h + n / 3, n, h); g.stroke(); break;
+    case 'plus': line(h, n * 0.2, h, n * 0.8); line(n * 0.2, h, n * 0.8, h); break;
+    case 'grid': line(0, 0.5, n, 0.5); line(0.5, 0, 0.5, n); break;
+    case 'zigzag': g.beginPath(); g.moveTo(0, h + n / 5); g.lineTo(n / 4, h - n / 5); g.lineTo(h, h + n / 5); g.lineTo(n * 3 / 4, h - n / 5); g.lineTo(n, h + n / 5); g.stroke(); break;
+    case 'bricks': line(0, 0.5, n, 0.5); line(0, h + 0.5, n, h + 0.5); line(h, 0, h, h); line(0.5, h, 0.5, n); break;
+    case 'rings': g.beginPath(); g.arc(h, h, n / 4, 0, Math.PI * 2); g.stroke(); break;
     case 'diamonds': g.beginPath(); g.moveTo(h, 1); g.lineTo(n - 1, h); g.lineTo(h, n - 1); g.lineTo(1, h); g.closePath(); g.stroke(); break;
     case 'stars': g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? n / 9 : n / 4; g.lineTo(h + Math.cos(a) * rr, h + Math.sin(a) * rr); } g.closePath(); g.fill(); break;
   }

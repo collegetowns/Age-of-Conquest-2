@@ -1,10 +1,10 @@
 // Title screen (Civ II style), the commencement diploma / Teach-Out notice, and the Hall of Fame.
-import { CIVS, PLAYABLE, LEVELS, UNITS, eraOf, IVY_PLUS_YEAR } from './game.js';
+import { CIVS, PLAYABLE, LEVELS, UNITS, eraOf, IVY_PLUS_YEAR, sysLabel } from './game.js';
 import { drawSeal } from './seals.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = v => '$' + v.toFixed(1) + 'M';
-const sysName = id => id === 'uc' ? 'UC System' : (CIVS[id] ? CIVS[id].name : id);
+const sysName = sysLabel;
 
 // ---------------- the articles behind the game ----------------
 export const READING = [

@@ -42,10 +42,34 @@ export const CIVS = {
     campusNames: ['Jubilee', 'Excelsior', 'Freedom Hill', 'Tidewater', 'Piedmont', 'Magnolia', 'Uplift', 'Sea Islands'],
     pitch: 'Historically Black colleges in the South. Underfunded early, strong Prestige and a late Mega-Donor wave.',
     intro: 'You run <b>{home}</b> in Atlanta, a normal and industrial institute that states fund far less than they should.' },
+  protestant: { name: 'Protestant Colleges', color: '#78350f',
+    campusNames: ['Cedar Hill', 'Grace Hill', 'Bethel Ridge', 'Shiloh Heights', 'Harvest Hill', 'Calvary Ridge', 'Mount Hope', 'Pleasant Grove'],
+    pitch: 'Small Christian colleges on hopeful Texas hilltops. Capped at size 16 unless they start a football program.',
+    intro: 'You run <b>{home}</b>, a small Bible college on a Texas hilltop.' },
+  tech: { name: 'Tech Institutes', color: '#dc2626',
+    campusNames: ['Three Rivers', 'Steel Valley', 'Ohio Valley', 'Iron Range', 'Rust Belt', 'Allegheny Plateau', 'Great Lakes', 'Coal Hollow'],
+    pitch: 'Engineering schools that start as polytechnics and end as three- and four-letter brands.',
+    intro: 'You run <b>{home}</b>, a polytechnic in Pittsburgh where the steel mills still smoke.' },
+  online: { name: 'Online Mega U', label: 'Online Mega U', color: '#06b6d4',
+    campusNames: ['Wasatch', 'Granite Ridge', 'Bonneville', 'Salt Flats', 'Red Rock', 'Juniper Flats', 'Sagebrush', 'Canyon View'],
+    pitch: 'A sleepy regional college in Utah that becomes an online giant. From 2000 its campuses have no size cap.',
+    intro: 'You run <b>{home}</b>, a sleepy little regional college in Utah. Nobody has heard of it. Yet.' },
+  forprofit: { name: 'For-Profit U', label: 'For-Profit U', color: '#84cc16',
+    campusNames: ['Apex', 'Summit', 'Pinnacle', 'Horizon', 'Ascend', 'Zenith', 'Elevate', 'Paramount'],
+    pitch: 'Strip-mall campuses that grow fast on federal aid. Peaks in the Loan Era, then the crackdown.',
+    intro: 'You run <b>{home}</b>, a secretarial and trade school above a Phoenix strip mall.' },
+  darkacademia: { name: 'Dark Academia Liberal Arts', color: '#1f2937',
+    campusNames: ['Ravenscroft', 'Blackthorn', 'Wexmoor', 'Hollowell', 'Thornfield', 'Ashgrove', 'Greymantle', 'Crowhurst'],
+    pitch: 'Moody liberal arts colleges in rural New England. Always capped at size 16, never a "University," and proud of it.',
+    intro: 'You run <b>{home}</b>, a college of ivy, fog and very long seminars in rural Vermont.' },
   // Independent elite campuses that appear one per era. Nobody plays them; anyone can take them.
   ivyplus: { name: 'Ivy Plus', color: '#334155', campusNames: [] }
 };
-export const PLAYABLE = ['directional', 'ivy', 'cc', 'ff', 'uc', 'landgrant', 'catholic', 'hbcu'];
+export const PLAYABLE = ['directional', 'ivy', 'cc', 'ff', 'uc', 'landgrant', 'catholic', 'hbcu', 'protestant', 'tech', 'online', 'forprofit', 'darkacademia'];
+// the name players see in menus (some systems are renamed as the game goes on)
+export const sysLabel = id => id === 'uc' ? 'UC System' : CIVS[id] ? (CIVS[id].label || CIVS[id].name) : id;
+// every game uses 8 systems: yours, the Ivy League, the Community Colleges and five others
+export const SYSTEMS_PER_GAME = 8;
 
 // When each Ivy Plus campus appears (the start of its era). Unknown names default to the Access Era.
 export const IVY_PLUS_YEAR = { 'Midway University': 1966, 'Leland Junior University': 1982, 'Tobacco Road University': 2000, 'Hedge Hall University': 2020 };
@@ -59,10 +83,20 @@ const STAGES = {
   uc: [[1946, 'State College', '{b} State College'], [1960, 'Cal State', 'Cal State {b}'], [1970, 'UC', 'UC {b}']],
   landgrant: [[1946, 'A&M', '{b} A&M'], [1966, 'University', '{b} University']],
   catholic: [[1946, 'Academy', '{b} Academy'], [1956, 'College', '{b} College'], [1976, 'University', '{b} University']],
-  hbcu: [[1946, 'Normal and Industrial Institute', '{b} Normal and Industrial Institute'], [1960, 'State College', '{b} State College'], [1980, 'State University', '{b} State University']]
+  hbcu: [[1946, 'Normal and Industrial Institute', '{b} Normal and Industrial Institute'], [1960, 'State College', '{b} State College'], [1980, 'State University', '{b} State University']],
+  protestant: [[1946, 'Bible College', '{b} Bible College'], [1966, 'Christian College', '{b} Christian College'], [1982, 'University', '{b} University']],
+  tech: [[1946, 'Polytechnic Institute', '{b} Polytechnic Institute'], [1966, 'Institute of Technology', '{b} Institute of Technology'], [1982, 'acronym', '{acr}']],
+  online: [[1946, 'State College', '{b} State College'], [1982, 'College of Continuing Education', '{b} College of Continuing Education'], [2000, 'Online', '{b} Online']],
+  forprofit: [[1946, 'Secretarial School', '{b} Secretarial School'], [1966, 'Career Institute', '{b} Career Institute'], [1982, 'University', '{b} University'], [2010, 'Global University', '{b} Global University']],
+  darkacademia: [[1946, 'College', '{b} College']]
 };
 // The UC civ itself is renamed as it goes: California Colleges and Universities → Kerr's Master Plan → UC System.
-const CIV_NAMES = { uc: [[1946, 'California Colleges and Universities'], [1960, "Kerr's Master Plan"], [1970, 'UC System']] };
+const CIV_NAMES = {
+  uc: [[1946, 'California Colleges and Universities'], [1960, "Kerr's Master Plan"], [1970, 'UC System']],
+  online: [[1946, 'Sleepy Little Regional College'], [1982, 'College of Continuing Education'], [2000, 'Online Mega U']],
+  forprofit: [[1946, 'Secretarial and Trade Schools'], [1966, 'Career Institutes'], [1982, 'For-Profit U'], [2010, 'Global University']]
+};
+export const renameSystems = year => Object.keys(CIV_NAMES).forEach(id => { CIVS[id].name = civNameIn(id, year); });
 export function civNameIn(civId, year) {
   const st = CIV_NAMES[civId]; if (!st) return CIVS[civId].name;
   return [...st].reverse().find(s => year >= s[0])[1];
@@ -85,7 +119,18 @@ const STAGE_NOTES = {
   'hbcu:State College': 'States begin funding your campuses as colleges, though still far below their white peers.',
   'hbcu:State University': 'University status arrives, decades after it should have.',
   "uc:civ:Kerr's Master Plan": "Clark Kerr's 1960 Master Plan sorts California's public colleges into three tiers.",
-  'uc:civ:UC System': 'One brand, many campuses. Everyone else in the state is now "not UC."'
+  'uc:civ:UC System': 'One brand, many campuses. Everyone else in the state is now "not UC."',
+  'protestant:Christian College': 'The Bible colleges broaden into Christian liberal arts colleges.',
+  'protestant:University': 'Graduate programs arrive, and so does "University."',
+  'tech:Institute of Technology': 'Polytechnics everywhere become Institutes of Technology.',
+  'tech:acronym': 'Nobody says the full name anymore. Your campuses are now known by their initials.',
+  'online:College of Continuing Education': 'Night classes and correspondence courses for working adults. Nobody else wants them. Yet.',
+  'online:Online': 'The internet arrives. Your campuses are going online.',
+  'forprofit:University': 'Federal student loans flow, and the trade schools rename themselves universities.',
+  'forprofit:Global University': 'Online enrollment goes national, so the name goes global.',
+  'online:civ:Online Mega U': 'Super Bowl ads, 100,000 students and no size caps.',
+  'forprofit:civ:For-Profit U': 'Wall Street discovers higher education.',
+  'forprofit:civ:Global University': 'Same strip malls, bigger name.'
 };
 
 // Where each civ starts: [u, v, size]. Places in data/map.json are used where they exist.
@@ -93,7 +138,12 @@ export const START_SPOTS = {
   uc: [[13.4, 25.2, 2]],
   landgrant: [[42.4, 21.5, 2]],
   catholic: [[54.3, 22.7, 2]],
-  hbcu: [[59.3, 31.5, 2]]
+  hbcu: [[59.3, 31.5, 2]],
+  protestant: [[41.6, 36.7, 2]],
+  tech: [[62.5, 20.6, 2]],
+  online: [[25.1, 21.2, 2]],
+  forprofit: [[22.9, 31.6, 2]],
+  darkacademia: [[69.9, 13.3, 2]]
 };
 
 // attack / defense work like Civ II: odds = attack ÷ (attack + defense), defenders on a campus get +50%.
@@ -209,10 +259,19 @@ export function createGame(world, opts = {}) {
       techs: [], research: null, rp: 0, budget: { tuition: 50, aid: 10, research: 40, payout: id === 'ivy' ? 3 : id === 'cc' ? 5 : 4 },
       gov: id === 'ivy' || id === 'ff' ? 'board' : 'founder', interim: 0, rankPolicy: id === 'ff' ? 'fudge' : 'honest', rankBan: 0, rankStreak: 0 };
   };
-  // Ivy Plus is created when its first campus appears, so it doesn't count as dead before then.
-  Object.keys(CIVS).filter(id => id !== 'ivyplus').forEach(newCiv);
+  // Which systems are in this game: yours, the Ivy League, the Community Colleges and others at random, 8 in all.
+  // (Ivy Plus is created when its first campus appears, so it doesn't count as closed before then.)
+  if (!opts.saved) {
+    const P = state.player, chosen = [P, ...['ivy', 'cc'].filter(id => id !== P)];
+    const pool = PLAYABLE.filter(id => !chosen.includes(id));
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const rivals = Array.isArray(opts.rivals) ? opts.rivals.filter(id => PLAYABLE.includes(id) && !chosen.includes(id)) : pool;
+    rivals.slice(0, SYSTEMS_PER_GAME - chosen.length).forEach(id => chosen.push(id));
+    state.systems = chosen;
+    chosen.forEach(newCiv);
+  }
   const L = () => LEVELS[state.level] || LEVELS.assistant;
-  CIVS.uc.name = civNameIn('uc', opts.saved ? opts.saved.year : 1946);
+  renameSystems(opts.saved ? opts.saved.year : 1946);
   const isAI = civ => civ !== state.player && civ !== 'barb';
 
   // Directional Us campuses are named for their compass direction from the first campus.
@@ -232,7 +291,8 @@ export function createGame(world, opts = {}) {
     const c = state.civs[cp.civ];
     // Land-Grant: the first campus becomes The Flagship once designated
     if (cp.civ === 'landgrant' && c.techs.includes('flagship') && cp.id === c.capital) return `${cp.base} Flagship University`;
-    return stageRow(cp.civ, state.year, c.techs)[2].replace('{b}', cp.base);
+    const acr = cp.base.split(/[\s-]+/).map(w => w[0]).join('').toUpperCase() + 'IT';
+    return stageRow(cp.civ, state.year, c.techs)[2].replace('{b}', cp.base).replace('{acr}', acr);
   }
   // When a campus changes hands: rename it in the new owner's style, or keep its name if the style is just the base.
   function rehome(cp, civId) {
@@ -260,6 +320,7 @@ export function createGame(world, opts = {}) {
   if (opts.saved) {
     Object.assign(state, opts.saved);
     if (!LEVELS[state.level]) state.level = 'assistant'; // games saved before levels existed
+    state.systems = state.systems || Object.keys(state.civs).filter(id => id !== 'ivyplus'); // games saved before random rivals
     state.stats = state.stats || { battles: 0, battlesWon: 0, takeovers: 0, trained: {}, bestRank: null, peakEndowment: 0, peakCampuses: 0 };
     state.wonders = state.wonders || {}; state.ruins = state.ruins || []; state.flags = state.flags || {}; state.won = state.won || [];
     state.debt = state.debt || 0; state.debtCrisis = state.debtCrisis || 0; state.rankings = state.rankings || { national: [], global: [] };
@@ -284,8 +345,8 @@ export function createGame(world, opts = {}) {
       ff: [[...map.places.ffStart, 2]],
       ...START_SPOTS
     };
-    if (P !== 'ivy') { state.civs.ivy.treasury *= lv.ivy; state.civs.ivy.prestige *= lv.ivy; }
-    PLAYABLE.forEach(id => {
+    if (P !== 'ivy' && state.civs.ivy) { state.civs.ivy.treasury *= lv.ivy; state.civs.ivy.prestige *= lv.ivy; }
+    state.systems.forEach(id => {
       starts[id].forEach(([u, v, size], i) => {
         const hex = toHex([u, v]); if (!hex) return;
         const cp = addCampus(id, hex, id === P && i === 0 ? Math.max(size, lv.size) : size);
@@ -396,7 +457,9 @@ export function createGame(world, opts = {}) {
     let cap = BASE_CAP;
     effectsOf(cp).forEach(e => { if (e.cap) cap = Math.max(cap, e.cap); });
     if (campusType(cp) === 'College Town') cap = Math.min(cap, 12);
-    if (cp.civ === 'catholic' && !knows('catholic', 'football')) cap = Math.min(cap, 16); // no football, no growth past 16
+    if ((cp.civ === 'catholic' || cp.civ === 'protestant') && !knows(cp.civ, 'football')) cap = Math.min(cap, 16); // no football, no growth past 16
+    if (cp.civ === 'darkacademia') cap = Math.min(cap, 16); // small on purpose, always
+    if (cp.civ === 'online' && state.year >= 2000) cap = 99; // a server farm instead of a size cap
     return cap;
   }
   function campusRadius(cp) {
@@ -440,6 +503,8 @@ export function createGame(world, opts = {}) {
     if (knows(civ, 'coeducation')) t.s += 1;
     if (knows(civ, 'affirmative')) t.s += 1;
     if (knows(civ, 'adultlearners')) t.s += 2;
+    if (civ === 'online' && state.year >= 2000) t.s += 4 + cp.size * 4; // online students need no dorms, dining halls or nearby towns, and come from everywhere
+    if (civ === 'forprofit' && state.year >= 1982 && state.year < 2016) t.s += 3; // federal aid floods in until the crackdown
     t.s += fx(civ, 'sAll'); t.g += fx(civ, 'gAll'); t.d += fx(civ, 'dAll'); t.research += fx(civ, 'researchAll');
     if (cp.buildings.includes('stadium')) t.d += fx(civ, 'stadiumD');
     if (ownsWonder(civ, 'commonapp')) t.s += 2;
@@ -519,6 +584,7 @@ export function createGame(world, opts = {}) {
     if (knows(civ, 'testoptional')) prestige += 2;
     if (knows(civ, 'hedgefund')) dFlat += 1;
     prestige += fx(civ, 'prestige'); dFlat += fx(civ, 'dFlat');
+    if (civ === 'darkacademia') prestige += 0.5; // proudly never a "University"
     const units = state.units.filter(u => u.civ === civ).length;
     const g = GOVS[c.gov] || GOVS.founder;
     const payroll = Math.max(0, units - cps.length) * 0.05;
@@ -1022,7 +1088,7 @@ export function createGame(world, opts = {}) {
     const y = pc.y, mine = cp.civ === state.player;
     const cap = campusCap(cp);
     const mood = moodOf(cp);
-    if (mood.protest) {
+    if (mood.protest && !(cp.civ === 'online' && state.year >= 2000)) { // online students can't protest on a quad they never see
       if (mine && !cp._protest) notes.push(`Students are protesting at ${cp.name}! No growth or building until they calm down. Raise Financial Aid or build a Rec Center or Cultural Centers.`);
       cp._protest = true;
       return;
@@ -1148,7 +1214,7 @@ export function createGame(world, opts = {}) {
     const era = eraOf(state.year).name;
     if (era !== prevEra) events.push({ title: `A new era: ${era}`, text: `<p>The year is ${state.year}. ${eraBlurb(era)}</p>` });
     spawnIvyPlus(events);
-    CIVS.uc.name = civNameIn('uc', state.year);
+    renameSystems(state.year);
     const stage = stageOf(P0, state.year, state.civs[P0].techs), civNow = civNameIn(P0, state.year);
     if (stage !== prevStage) events.push({ title: 'Now known as…', text: `<p>Your campuses are now <b>${stage === 'UC' ? 'UC campuses' : stage === 'Cal State' ? 'Cal State campuses' : stage + 's'}</b>. ${STAGE_NOTES[P0 + ':' + stage] || ''}</p>` });
     if (civNow !== prevCivName) events.push({ title: 'A new name for the system', text: `<p>Your university system is now <b>${civNow}</b>. ${STAGE_NOTES[P0 + ':civ:' + civNow] || ''}</p>` });
@@ -1184,6 +1250,13 @@ export function createGame(world, opts = {}) {
       });
       return { title: 'The Year of the MOOC', text: `<p>Massive open online courses launch everywhere at once, free to anyone, and the press declares the end of the campus. <b>${n} MOOCs</b> appear across the map. Each one skims a few students from the nearest campus.</p><p>Completion rates turn out to be tiny. In two turns the whole wave fizzles out.</p>` };
     });
+    once('crackdown', 2016, () => {
+      const fp = state.civs.forprofit; if (!fp || !civAlive('forprofit')) return null;
+      const hard = fp.techs.includes('ninetyten');
+      fp.treasury = +(fp.treasury * (hard ? 0.5 : 0.7)).toFixed(2); fp.prestige = Math.max(0, fp.prestige - (hard ? 8 : 5));
+      state.campuses.filter(c => c.civ === 'forprofit').forEach(c => { c.growth -= 10; });
+      return { title: 'The Federal Crackdown', text: `<p>After big for-profit chains collapse and regulators move on recruiting and debt, ${sysLabel('forprofit')} loses <b>${hard ? 50 : 30}%</b> of its endowment and ${hard ? 8 : 5} Prestige, and every one of its campuses loses students.${hard ? ' Leaning on the 90/10 Loophole made it worse.' : ''}</p>` };
+    });
     once('boom2021', 2020, () => ({ title: 'The Endowment Boom', text: '<p>Markets surge after the pandemic shock and invested endowments post record gains this turn, especially those with an Investment Office in private equity and venture capital.</p>' }));
     once('endowtax1', ENDOW_TAX.start, () => {
       const hit = PRIVATE_SYSTEMS.filter(id => state.civs[id] && endowmentTaxRate(id) > 0).map(id => CIVS[id].name);
@@ -1193,7 +1266,7 @@ export function createGame(world, opts = {}) {
       const hit = PRIVATE_SYSTEMS.filter(id => state.civs[id] && endowmentTaxRate(id) > 0).map(id => `${CIVS[id].name} (${(endowmentTaxRate(id) * 100).toFixed(1)}%)`);
       return { title: 'The Endowment Tax Goes Up', text: `<p>A 2025 federal law replaces the flat 1.4% with tiers by endowment per student: <b>1.4%, 4% and 8%</b>. Systems with fewer than 3,000 tuition-paying students are now exempt, and public systems still pay nothing.</p><p>${hit.length ? `Paying now: <b>${hit.join(', ')}</b>.` : 'No private system pays at the moment.'}</p>` };
     });
-    once('varsityblues', 2019, () => { state.civs.ivy.prestige = Math.max(0, state.civs.ivy.prestige - 6); return { title: 'Varsity Blues', text: '<p>An admissions bribery scandal breaks. Rich parents faked athletic records to buy their kids in. The <b>Ivy League loses 6 Prestige</b>.</p>' }; });
+    once('varsityblues', 2019, () => { if (state.civs.ivy) state.civs.ivy.prestige = Math.max(0, state.civs.ivy.prestige - 6); return { title: 'Varsity Blues', text: '<p>An admissions bribery scandal breaks. Rich parents faked athletic records to buy their kids in. The <b>Ivy League loses 6 Prestige</b>.</p>' }; });
     once('covid', 2020, () => { let hit = 0; state.campuses.forEach(c => { if (!c.buildings.includes('zoom') && !c.buildings.includes('online') && c.size > 3) { c.size--; hit++; } }); return { title: 'COVID-19', text: `<p>Campuses close overnight. Every campus above size 3 without an Online Division or Zoom Studio <b>loses 1 size</b> (${hit} campuses hit).</p>` }; });
     once('relief', 2022, () => { Object.values(state.civs).forEach(c => { c.treasury += 1; }); return { title: 'Federal Relief Funds', text: '<p>Washington sends emergency money: <b>+$1.0M</b> to everyone.</p>' }; });
     once('aicred', 2026, () => { let n = 0; state.campuses.filter(c => c.buildings.includes('online') && c.size >= 10).forEach(c => { state.civs[c.civ].prestige = Math.max(0, state.civs[c.civ].prestige - 3); n++; }); return { title: 'The AI Credibility Crisis', text: `<p>Employers start assuming online coursework was written by AI. Every big campus leaning on an Online Division costs its system <b>3 Prestige</b> (${n} hit). Physical campuses look better than ever.</p>` }; });

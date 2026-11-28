@@ -188,8 +188,8 @@ table.battle td, table.battle th { padding: 3px 6px; border-bottom: 1px solid #c
 .hof-medal.won .hof-ribbon { background: linear-gradient(90deg, #1f3d7a 0 33%, #c9a227 33% 66%, #1f3d7a 66%); }
 .hof-medal b { margin-top: 4px; font-size: 13px; }
 .hof-medal span { font-size: 11px; color: #555; }
-.hof-systems { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.hof-sys { display: flex; flex-direction: column; align-items: center; width: 96px; font-size: 11px; text-align: center; }
+.hof-systems { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 4px; }
+.hof-sys { display: flex; flex-direction: column; align-items: center; width: 86px; font-size: 11px; text-align: center; }
 .hof-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; }
 .hof-stats div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dotted #aaa; padding: 2px 0; }
 .hof-stats i { font-size: 11px; color: #555; }
