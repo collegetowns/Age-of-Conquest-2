@@ -5,9 +5,14 @@ import { LEVELS } from './game.js';
 const DEFENDERS = ['adjuncts', 'faculty'];
 const ATTACKERS = ['mtf', 'pe', 'transfer', 'recruiter', 'adjuncts'];
 const PERSONALITY = {
-  ivy: { aggression: 0.5, attackUnit: 'pe', maxCampuses: 4, foundAt: 4, recruiters: 1, priority: ['library', 'alumnihall', 'science', 'bursar', 'recruitoffice', 'culture', 'brandoffice', 'w:gothicquad', 'w:starchitect', 'investment', 'w:bigendowment', 'intlcenter', 'parking'], research: ['greatbooks', 'alumni', 'fedresearch', 'endowment', 'branding', 'testoptional'] },
-  cc: { aggression: 0.6, attackUnit: 'mtf', maxCampuses: 9, foundAt: 2, recruiters: 1, priority: ['bursar', 'quonset', 'finaid', 'recruitoffice', 'tower', 'library', 'online', 'w:commonapp', 'parking', 'zoom'], research: ['gibill', 'bridges', 'openadmissions', 'coeducation', 'opm', 'adultlearners'] },
-  ff: { aggression: 1, attackUnit: 'mtf', maxCampuses: 5, foundAt: 3, recruiters: 2, priority: ['bursar', 'stadium', 'alumnihall', 'recruitoffice', 'quonset', 'recwall', 'w:lazyriver', 'parking', 'library', 'brandoffice'], research: ['alumni', 'gibill', 'tvcontracts', 'enrollmgmt', 'branding'] }
+  ivy: { aggression: 0.5, attackUnit: 'pe', maxCampuses: 4, foundAt: 4, recruiters: 1, priority: ['library', 'alumnihall', 'science', 'bursar', 'recruitoffice', 'culture', 'brandoffice', 'w:gothicquad', 'w:starchitect', 'investment', 'w:bigendowment', 'intlcenter', 'parking'], research: ['legacy', 'greatbooks', 'alumni', 'earlydecision', 'fedresearch', 'endowment', 'branding', 'testoptional'] },
+  cc: { aggression: 0.6, attackUnit: 'mtf', maxCampuses: 9, foundAt: 2, recruiters: 1, priority: ['bursar', 'quonset', 'finaid', 'recruitoffice', 'tower', 'library', 'online', 'w:commonapp', 'parking', 'zoom'], research: ['gibill', 'bridges', 'workforce', 'openadmissions', 'coeducation', 'dualenroll', 'opm', 'adultlearners'] },
+  ff: { aggression: 1, attackUnit: 'mtf', maxCampuses: 5, foundAt: 3, recruiters: 2, priority: ['bursar', 'stadium', 'alumnihall', 'recruitoffice', 'quonset', 'recwall', 'w:lazyriver', 'parking', 'library', 'brandoffice'], research: ['alumni', 'gibill', 'tvcontracts', 'realignment', 'enrollmgmt', 'stadiumbubble', 'branding'] },
+  directional: { aggression: 0.6, attackUnit: 'mtf', maxCampuses: 6, foundAt: 3, recruiters: 1, priority: ['bursar', 'quonset', 'library', 'recruitoffice', 'finaid', 'tower', 'science', 'parking', 'brandoffice', 'online'], research: ['gibill', 'bridges', 'becomeuniv', 'coeducation', 'openadmissions', 'branding', 'regional', 'opm'] },
+  uc: { aggression: 0.4, attackUnit: 'mtf', maxCampuses: 7, foundAt: 3, recruiters: 1, priority: ['library', 'science', 'bursar', 'recruitoffice', 'w:masterplan', 'techtransfer', 'parking', 'culture', 'intlcenter', 'brandoffice'], research: ['unified', 'fedresearch', 'masterplan', 'nationallab', 'transferguarantee', 'coeducation', 'outofstate', 'intlagents'] },
+  landgrant: { aggression: 0.5, attackUnit: 'mtf', maxCampuses: 6, foundAt: 3, recruiters: 1, priority: ['bursar', 'science', 'library', 'recruitoffice', 'stadium', 'techtransfer', 'parking', 'alumnihall', 'intlcenter'], research: ['extension', 'fedresearch', 'gibill', 'nationallab', 'flagship', 'tvcontracts', 'outofstate', 'intlagents'] },
+  catholic: { aggression: 0.3, attackUnit: 'mtf', maxCampuses: 6, foundAt: 3, recruiters: 1, priority: ['library', 'bursar', 'alumnihall', 'culture', 'recruitoffice', 'w:gothicquad', 'finaid', 'brandoffice', 'parking'], research: ['jesuit', 'greatbooks', 'alumni', 'sistermerger', 'coeducation', 'football', 'branding', 'testoptional'] },
+  hbcu: { aggression: 0.3, attackUnit: 'mtf', maxCampuses: 6, foundAt: 3, recruiters: 1, priority: ['library', 'bursar', 'culture', 'alumnihall', 'finaid', 'recruitoffice', 'stadium', 'brandoffice', 'parking'], research: ['gibill', 'title3', 'newdepts', 'alumni', 'coeducation', 'affirmative', 'branding', 'megadonor'] }
 };
 
 export function runAI(api, civId, notes) {
@@ -15,7 +20,7 @@ export function runAI(api, civId, notes) {
   const civ = state.civs[civId], base = PERSONALITY[civId];
   if (!base) return;
   const lv = LEVELS[state.level] || LEVELS.assistant;
-  const pers = { ...base, aggression: base.aggression * lv.aggr, lv };
+  const pers = { ...base, aggression: base.aggression * lv.aggr, lv: { ...lv, safeUntil: Math.max(lv.safeUntil, state.startYear || 1946) } };
   const mine = state.campuses.filter(c => c.civ === civId);
   if (!mine.length) return;
   const units = state.units.filter(u => u.civ === civId);

@@ -115,3 +115,9 @@ button.link { background: none; border: 0; padding: 0; color: #14286e; text-deco
 .level-list { display: grid; gap: 4px; margin: 6px 0; }
 label.level-row { display: block; padding: 5px 8px; border: 1px solid #b9b9b9; background: #f4f4f0; cursor: pointer; }
 label.level-row:has(input:checked) { background: #fff6d6; border-color: #8a6d1d; }
+
+.newgame { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.newgame h4 { margin: 4px 0; font-family: Versa, sans-serif; letter-spacing: .03em; }
+label.civ-row { border-left: 6px solid var(--civ); }
+.dialog.wide:has(.newgame) { width: min(900px, 94vw); max-height: 92vh; overflow: auto; }
+label.level-row.compact { padding: 3px 8px; }

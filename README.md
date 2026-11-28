@@ -25,3 +25,10 @@ All sprites live in `data/sprites.json`. Each sprite is a 16×16 grid of letters
 - Title type: **Versa** by James Lewis, used under its license (credit required wherever type credits appear).
 - Map data: US Census Bureau via us-atlas; Natural Earth via world-atlas.
 - All pixel art and names are original parody.
+
+## Since v1
+- Ivy Plus campuses appear one per era; battle rework (Transfer Recruiting Team, Shaken garrisons)
+- Six difficulty levels (Adjunct to Endowed Chair) and a New Game screen
+- Eight playable civs (UC System, Land-Grant Flagships, Catholic Colleges and HBCUs added) with two exclusive techs each
+- Starting eras: 1946, 1966, 1982, 2000, 2020, 2026 (history is simulated up to the start year)
+- 13 fictional colleges from movies, TV and books as named Independent Colleges

@@ -2,7 +2,7 @@
 import { createWorld, TILE_INFO, PHYS_NAMES } from './world.js';
 import { loadSprites } from './sprites.js';
 import { createRenderer } from './render.js';
-import { createGame, CIVS, UNITS, unitDef, LEVELS, LEVEL_ORDER, MEDIA_COLLEGES, eraOf, growthNeed, techById, END_YEAR, GOVS, RANK_POLICIES } from './game.js';
+import { createGame, CIVS, PLAYABLE, UNITS, unitDef, LEVELS, LEVEL_ORDER, MEDIA_COLLEGES, eraOf, growthNeed, techById, END_YEAR, GOVS, RANK_POLICIES } from './game.js';
 import { TECHS, BUILDINGS, WONDERS } from './rules.js';
 import { openCampusScreen } from './campusview.js';
 
@@ -17,6 +17,8 @@ const CONCEPTS = `<table>
   <tr><th>Conquest</th><td>Attack like Civ II, or poach students until a campus is Distressed, then choose a Merger, a Teach-Out or letting it close. American higher ed has been consolidating this way since the 2010s.</td></tr>
   <tr><th>Ivy Plus</th><td>Elite independents that appear one per era: Midway University (1966), Leland Junior University (1982), Tobacco Road University (2000) and Hedge Hall University (2020). Each opens big, well built and guarded by Tenured Faculty. Take one over for +6 Prestige, before the Ivy League does.</td></tr>
   <tr><th>Battle</th><td>Odds are attack ÷ (attack + defense). Campuses give defenders +50%, standing guard +25%, hills +25%. Every fight leaves the whole garrison Shaken: −1 defense each for the rest of the turn, so attack in waves. Attackers: Transfer Recruiting Team (1960), Merger Task Force (1982), Private Equity Firm (2000).</td></tr>
+  <tr><th>Civs</th><td>Eight playable types of college, each with two exclusive techs and its own naming arc: Directional Us (Become a "University", Regional Consolidation), Ivy League (Legacy Admissions, Early Decision), Community Colleges (Workforce Contracts, Dual Enrollment), Football Factory (Conference Realignment, Stadium Bubble), UC System (Unified System, Transfer Guarantee), Land-Grant Flagships (Flagship Designation, Extension Offices), Catholic Colleges (Jesuit Network, Sister School Merger) and HBCUs (Title III Funding, Mega-Donor Wave). UC and Land-Grant share National Lab and Out-of-State Raiding. Catholics can Establish a Football Program (no more size cap) or Quietly Drop the Denomination.</td></tr>
+  <tr><th>Starting eras</th><td>Start in 1946 for the full game, or in a later era for a shorter one. History plays out to your start year with the AI running your civ, so you inherit a grown system, and the map is already known.</td></tr>
   <tr><th>Difficulty</th><td>Six levels on the faculty ladder, like Civ II's Chieftain to Deity: ${LEVEL_ORDER.map(id => LEVELS[id].name).join(', ')}. Easier levels make the AI build and research slower, hold off its attacks, give you a bigger start and happier students, and soften ranking and debt penalties.</td></tr>
   <tr><th>Fictional colleges</th><td>Some Independent Colleges are famous fakes from movies, TV and books: ${MEDIA_COLLEGES.map(m => m[0] + (m[1] ? ` (${m[1]})` : '')).join('; ')}.</td></tr>
   <tr><th>Governance</th><td>Founder-for-Life, Board of Trustees, Shared Governance (with a Faculty Senate that can veto) and, from 1982, Private Equity. Switching brings an Interim President.</td></tr>
@@ -41,9 +43,18 @@ async function start() {
   let game, R;
   const ui = { active: null, campus: null, tile: null, blink: false, queue: [], revealAll: false };
 
-  function boot(savedState, level, quiet) {
-    world.computeDevelopment(savedState ? savedState.year : 1946);
-    game = createGame(world, { saved: savedState, level });
+  const START_ERAS = [
+    [1946, 'Postwar Boom', 'The full game. The GI Bill is sending millions of veterans to college.'],
+    [1966, 'Access Era', 'Open admissions, coeducation and campus protests. About 37 turns.'],
+    [1982, 'Loan Era', 'Federal loans, tuition hikes and the first rankings. About 29 turns.'],
+    [2000, 'Maturity Era', 'International students, the 2008 recession and Varsity Blues. About 20 turns.'],
+    [2020, 'COVID Era', 'Zoom University, relief funds and generative AI. About 10 turns.'],
+    [2026, 'The Cliff', 'Fewer high school graduates every year. A short game: about 7 turns.']
+  ];
+  function boot(savedState, setup = {}, quiet) {
+    world.computeDevelopment(savedState ? savedState.year : setup.startYear || 1946);
+    game = createGame(world, { saved: savedState, level: setup.level, civ: setup.civ, startYear: setup.startYear });
+    world.computeDevelopment(game.state.year);
     if (R) { R = null; }
     R = createRenderer({ canvas: $('map'), minimap: $('minimap'), world, sprites, game, ui });
     R.resize();
@@ -53,18 +64,39 @@ async function start() {
     refreshStatus(); setStatus('');
     if (!savedState && quiet) { newGameDialog(false); return; }
     if (!savedState) {
-      showEvents([{ title: '1946: The Postwar Boom', text: `<p>The GI Bill is sending millions of veterans to college. You run <b>${esc(home.name)}</b>, a small teachers college in Michigan, for the <b>Directional Us</b>.</p><p>Start by moving your <b>Admissions Recruiter</b> out to explore, and use your <b>Founding Committee</b> to found a second campus a few hexes away. Press <b>Enter</b> or <b>End turn</b> when you're done.</p><p>First, your Provost needs to know what to research.</p>` }], () => researchDialog(() => nextUnit()));
+      const st = game.state, P = st.player, era = eraOf(st.year).name;
+      const intro = st.year > 1946 ? `You run <b>${esc(home.name)}</b> and the rest of the system.` : (CIVS[P].intro || '').replace('{home}', esc(home.name));
+      const later = st.year > 1946
+        ? `<p>History has played out from 1946 to ${st.year}. You now have <b>${myCampuses().length} campus${myCampuses().length > 1 ? 'es' : ''}</b> and ${game.state.civs[P].techs.length} techs. Look around the map before you move: rivals have grown too.</p>`
+        : `<p>Start by moving your <b>Admissions Recruiter</b> out to explore, and use your <b>Founding Committee</b> to found a second campus a few hexes away. Press <b>Enter</b> or <b>End turn</b> when you're done.</p>`;
+      showEvents([{ title: `${st.year}: ${era}`, text: `<p>You lead the <b>${esc(CIVS[P].name)}</b>. ${intro}</p>${later}<p>First, your Provost needs to know what to research.</p>` }], () => researchDialog(() => nextUnit()));
     } else nextUnit();
   }
 
-  // ----- new game: pick a difficulty level -----
+  // ----- new game: civ, starting era and difficulty -----
   function newGameDialog(cancellable) {
-    let chosen = 'adjunct';
-    const rows = LEVEL_ORDER.map((id, i) => { const l = LEVELS[id]; return `<label class="radio level-row"><input type="radio" name="lvl" value="${id}" ${i === 0 ? 'checked' : ''}> <b>${esc(l.name)}</b> <span class="muted small">(Civ II's ${l.civ2})</span><div class="small">${esc(l.about)}</div></label>`; }).join('');
+    const pick = { civ: 'directional', startYear: 1946, level: 'adjunct' };
+    const civRows = PLAYABLE.map(id => `<label class="radio level-row civ-row" style="--civ:${CIVS[id].color}"><input type="radio" name="civ" value="${id}" ${id === pick.civ ? 'checked' : ''}> <b>${esc(id === 'uc' ? 'UC System' : CIVS[id].name)}</b><div class="small">${esc(CIVS[id].pitch || '')}</div></label>`).join('');
+    const eraRows = START_ERAS.map(([y, n, about]) => `<label class="radio level-row compact" title="${esc(about)}"><input type="radio" name="era" value="${y}" ${y === pick.startYear ? 'checked' : ''}> <b>${y} · ${esc(n)}</b> <span class="small muted">${esc(about.split('. ').pop())}</span></label>`).join('');
+    const lvlRows = LEVEL_ORDER.map(id => { const l = LEVELS[id]; return `<label class="radio level-row compact" title="${esc(l.about)}"><input type="radio" name="lvl" value="${id}" ${id === pick.level ? 'checked' : ''}> <b>${esc(l.name)}</b> <span class="small muted">${esc(l.about.split('.')[0])}</span></label>`; }).join('');
     showEvents([{ title: 'New game: Higher Ed: Age of Conquest II', wide: true,
-      text: `<p>You run a small teachers college in Michigan in 1946, for the <b>Directional Us</b>. Choose a difficulty level:</p><div class="level-list">${rows}</div><p class="small muted">Adjunct is best for a first game or a class. You can't change the level mid-game.</p>`,
-      onOpen: el => el.querySelectorAll('input[name="lvl"]').forEach(r => r.addEventListener('change', () => { chosen = r.value; })),
-      buttons: [{ label: 'Start', act: () => { const v = chosen; try { localStorage.removeItem(SAVE_KEY); } catch (e) {} boot(null, v); } },
+      text: `<div class="newgame"><div><h4>1. Your civ</h4><div class="level-list">${civRows}</div></div>
+        <div><h4>2. Starting era</h4><div class="level-list">${eraRows}</div><h4>3. Difficulty</h4><div class="level-list">${lvlRows}</div></div></div>
+        <p class="small muted">Adjunct and a later era make a good one-class-period game. Every game ends in ${END_YEAR}.</p>`,
+      onOpen: el => {
+        el.querySelectorAll('input[name="civ"]').forEach(r => r.addEventListener('change', () => { pick.civ = r.value; }));
+        el.querySelectorAll('input[name="era"]').forEach(r => r.addEventListener('change', () => { pick.startYear = +r.value; }));
+        el.querySelectorAll('input[name="lvl"]').forEach(r => r.addEventListener('change', () => { pick.level = r.value; }));
+      },
+      buttons: [{ label: 'Start', act: () => {
+          try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+          if (pick.startYear > 1946) {
+            setTimeout(() => {
+              layer.innerHTML = `<div class="dialog"><div class="wtitle">Writing the history books…</div><div class="dbody"><p>Playing out ${pick.startYear - 1946} years of higher ed history. This takes a few seconds.</p></div></div>`;
+              setTimeout(() => { layer.innerHTML = ''; boot(null, pick); }, 80);
+            }, 0);
+          } else boot(null, pick);
+        } },
         ...(cancellable ? [{ label: 'Cancel' }] : [])] }]);
   }
 
@@ -581,7 +613,7 @@ async function start() {
   window.addEventListener('resize', () => R.resize());
 
   window.AOC2 = { get game() { return game; }, get ui() { return ui; }, order, moveActive, endTurn };
-  if (saved) boot(saved); else boot(null, 'adjunct', true);
+  if (saved) boot(saved); else boot(null, {}, true);
 }
 
 start().catch(err => {
