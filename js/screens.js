@@ -65,13 +65,15 @@ export function showTitle(env) {
     ['quick', 'Quick Game'],
     ['hall', 'View Hall of Fame'],
     ['help', 'How to Play'],
-    ['credits', 'View Credits']
+    ['credits', 'View Credits'],
+    ['feedback', 'Send Feedback']
   ];
   el.innerHTML = `
     <div class="ts-seal"><canvas id="ts-seal"></canvas></div>
     <div class="ts-mapframe"><canvas id="ts-map" width="460" height="290"></canvas><div class="ts-year" id="ts-year"></div></div>
     <div class="ts-menu">
-      <div class="ts-menu-title">Higher Ed: Age of Conquest II</div>
+      <div class="ts-menu-title">Higher Ed: Age of Conquest II <span class="beta-chip">BETA</span></div>
+      <div class="ts-beta">This is a beta: the game is still in development, so expect rough edges and changes (saved games may not carry over). Found a bug or have an idea? Choose <b>Send Feedback</b>.</div>
       <div class="ts-list">${items.map(([k, label], i) => `<label class="ts-item"><input type="radio" name="ts" value="${k}" ${i === 0 ? 'checked' : ''}><span class="ts-dot"></span>${esc(label)}</label>`).join('')}</div>
       <div class="ts-btns"><button class="btn" id="ts-ok">OK</button></div>
     </div>

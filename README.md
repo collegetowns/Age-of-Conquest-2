@@ -1,5 +1,9 @@
 # Higher Ed: Age of Conquest II
 
+> **Beta.** Still in development: expect rough edges and changes. Send feedback from the title screen or Game → Send feedback.
+
+Play it at https://ageofconquest.collegetowns.org
+
 A Civ II–inspired strategy game about American higher education, from [College Towns](https://www.collegetowns.org). You run a type of college — Directional Us, the Ivy League, Community Colleges, Football Factory and more — from the 1946 postwar boom to today's enrollment cliff.
 
 It's a static web app: open `index.html` through any web server (GitHub Pages works as is).

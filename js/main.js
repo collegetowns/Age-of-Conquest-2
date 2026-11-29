@@ -152,7 +152,39 @@ async function start() {
         else if (v === 'hall') hallDialog();
         else if (v === 'help') actions.help();
         else if (v === 'credits') actions.credits();
+        else if (v === 'feedback') feedbackDialog();
       } });
+  }
+  // ----- beta feedback: like the Urbanism Tool Trophy Case suggestion box, it opens the player's Gmail or email app with the note filled in -----
+  const FEEDBACK_TO = 'bW9jLmxpYW1nQHJla2NvbHBwYSs1NTVuZWxsYW1uYXly'; // the College Towns inbox, lightly encoded
+  const decMail = x => { try { return atob(x).split('').reverse().join(''); } catch (e) { return ''; } };
+  const APP_VERSION = 'beta 0.9';
+  function feedbackDialog() {
+    const st = game && game.state, P = st && st.player;
+    const where = st && !ui.title ? `${st.year}, turn ${st.turn}, playing ${sysLabel(P)}` : 'title screen';
+    const html = `<p>Higher Ed: Age of Conquest II is in <b>beta</b> and still in development. Bug reports, balance complaints, art notes and ideas all help. Nothing is sent until you press Send in your email.</p>
+      <form id="fb-form" class="fb-form" autocomplete="on">
+        <label>What kind of note?<select name="kind"><option>Bug</option><option>Idea</option><option>Balance (too easy / too hard)</option><option>Art or music</option><option>Wording or history</option><option>Other</option></select></label>
+        <label>Your note<textarea name="note" rows="5" required placeholder="What happened, or what would make it better? For a bug, what were you doing just before?"></textarea></label>
+        <div class="fb-row"><label>Name <span class="muted">(optional)</span><input name="who" type="text"></label><label>Email for a reply <span class="muted">(optional)</span><input name="email" type="email"></label></div>
+        <input name="_gotcha" type="text" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+        <p class="small muted">Sent along automatically: ${esc(APP_VERSION)} · ${esc(where)} · your browser.</p>
+        <button class="btn" type="submit">Write the email</button>
+      </form>
+      <div id="fb-ok" class="ok" style="display:none"></div>`;
+    showEvents([{ title: 'Send feedback (beta)', wide: true, sound: 'none', text: html, buttons: [{ label: 'Close' }], onOpen: el => {
+      el.querySelector('#fb-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const f = e.target, v = n => f.elements[n].value.trim(), msg = el.querySelector('#fb-ok');
+        if (v('_gotcha') || !v('note')) return;
+        const to = decMail(FEEDBACK_TO), subject = `Age of Conquest II feedback: ${v('kind')}`;
+        const body = [`Kind: ${v('kind')}`, '', v('note'), '', `From: ${v('who') || '(anonymous)'}`, `Reply to: ${v('email') || '(not given)'}`, '', `Game: ${APP_VERSION} · ${where}`, `Browser: ${navigator.userAgent}`].join('\n');
+        const gmail = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+        const mailto = 'mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+        msg.innerHTML = `Almost done! Open your email, then press <b>Send</b>:<br><a class="btn" href="${gmail}" target="_blank" rel="noopener">Send with Gmail ↗</a> <a class="btn" href="${mailto}">Send with my email app</a>`;
+        msg.style.display = 'block';
+      });
+    } }]);
   }
   function closeTitle() { if (ui.title) { ui.title.close(); ui.title = null; } }
   function hallDialog() {
@@ -1203,6 +1235,7 @@ async function start() {
       <tr><th>Campuses</th><td>Each works its center plus one Recruitment Territory tile per size. Every size uses 2 Students a turn; the rest grows it. Funding builds. Double-click a campus (or select it and press Enter) for the campus screen.</td></tr>
       <tr><th>Conquest</th><td><b>Attack</b> like Civ: move a staffer into a rival staffer or campus. Odds are Recruitment Power ÷ (Recruitment Power + Retention Power); defenders on a campus get +50%. Beat the last defender, or walk into an undefended campus, and you take it over. Merger Task Forces (1982) and Private Equity Firms (2000) are the strong attackers; Tenured Faculty defend best. <b>Or poach</b>: move an Admissions Recruiter next to a rival campus and press <kbd>P</kbd>. Drain it to size 1 and it becomes Distressed; then choose a Merger, a Teach-Out, or let it die. Adjuncts stationed on a campus defend it.</td></tr>
       <tr><th>Research</th><td>Advisors → Provost picks what to research. Administration → Budget splits revenue between Tuition, Financial Aid and Research.</td></tr></table>`),
+    feedback: () => feedbackDialog(),
     credits: () => dialog('About and credits', `
       <p><b>Higher Ed: Age of Conquest II</b>, a Civ II–inspired strategy game about American higher education, from <a href="https://www.collegetowns.org" target="_blank" rel="noopener">College Towns</a>.</p>
       <p><b>The articles behind the game</b></p><div class="reading-list ts-reading-inline">${readingLinks()}</div>
