@@ -55,8 +55,14 @@ const OLD_MAIN_BY_CIV = { directional: 'Normal Hall', ivy: 'Old Hall', cc: 'Main
 const oldMain = civ => OLD_MAIN_BY_CIV[civ] || 'Old Main';
 
 export function drawCampus(canvas, cp, game, hover = null) { // hover: the building id the player is pointing at (outlined and named)
-  const ctx = canvas.getContext('2d');
-  const W = canvas.width, Hh = canvas.height, N = 11, TW = Math.min(56, W / 11.4), TH = TW / 2;
+  // the campus grows with its buildings: four quadrants of k x k building slots around the walkways (k = 2 is the
+  // standard 11 x 11 campus); a bigger campus is drawn at the usual size and shrunk to fit the frame
+  const need = 1 + cp.buildings.filter(b => b !== 'parking').length;
+  const k = Math.max(2, Math.ceil(Math.sqrt(need / 4))), Q = Math.ceil(2.3 * k + 0.2), N = 2 * Q + 1, f = N / 11;
+  const mainCtx = canvas.getContext('2d'), W0 = canvas.width, H0 = canvas.height;
+  const work = f > 1 ? Object.assign(document.createElement('canvas'), { width: Math.round(W0 * f), height: Math.round(H0 * f) }) : canvas;
+  let ctx = work.getContext('2d');
+  const W = work.width, Hh = work.height, TW = Math.min(56, W / 11.4), TH = TW / 2;
   const OX = W / 2, OY = Math.max(90, Hh - N * TH - 24);
   const P = (x, y, z = 0) => [OX + (x - y) * TW / 2, OY + (x + y) * TH / 2 - z];
   const poly = (pts, fill) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
@@ -70,27 +76,25 @@ export function drawCampus(canvas, cp, game, hover = null) { // hover: the build
   const hasParking = cp.buildings.includes('parking');
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     let bg = (x + y) % 2 ? '#7fae55' : '#78a64f';
-    if (x === 5 || y === 5) bg = '#d8cfb4';
-    if (hasParking && x >= 8 && y >= 8) bg = (x + y) % 2 ? '#5f646a' : '#666b71';
+    if (x === Q || y === Q) bg = '#d8cfb4';
+    if (hasParking && x >= N - 3 && y >= N - 3) bg = (x + y) % 2 ? '#5f646a' : '#666b71';
     poly([P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)], bg);
   }
   // slots: four quadrants around the walkways, inner slots first
-  const quads = [[0, 0], [6, 0], [0, 6], [6, 6]], inner = [[2.6, 2.6], [0.3, 2.6], [2.6, 0.3], [0.3, 0.3]];
-  const slots = [];
-  inner.forEach(([sx, sy], ring) => quads.forEach(([qx, qy], qi) => {
-    const ix = qi % 2 === 0 ? sx : 2.6 - sx + 0.3, iy = qi < 2 ? sy : 2.6 - sy + 0.3;
-    slots.push([qx + ix, qy + iy]);
-  }));
+  const quads = [[0, 0], [Q + 1, 0], [0, Q + 1], [Q + 1, Q + 1]], slots = [];
+  quads.forEach(([qx, qy], qi) => { for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) slots.push([qx + 0.3 + 2.3 * i, qy + 0.3 + 2.3 * j, qi]); });
+  const mid = Q + 0.5; // inner slots (nearest the crossing walkways) fill first, going round the quadrants
+  slots.sort((a, b) => (Math.max(Math.abs(a[0] + 1.1 - mid), Math.abs(a[1] + 1.1 - mid)) - Math.max(Math.abs(b[0] + 1.1 - mid), Math.abs(b[1] + 1.1 - mid))) || (Math.hypot(a[0] + 1.1 - mid, a[1] + 1.1 - mid) - Math.hypot(b[0] + 1.1 - mid, b[1] + 1.1 - mid)) || a[2] - b[2]);
   const items = [];
   const list = ['oldmain', ...cp.buildings.filter(b => b !== 'parking')];
   list.forEach((b, i) => { const look = LOOK[b]; if (!look || i >= slots.length) return; const [sx, sy] = slots[i]; items.push({ b, look, x: sx + (2.2 - look.w) / 2, y: sy + (2.2 - look.d) / 2 }); });
-  if (hasParking) items.push({ b: 'parking', look: LOOK.parking, x: 8.4, y: 6.1 });
+  if (hasParking) items.push({ b: 'parking', look: LOOK.parking, x: N - 2.6, y: N - 4.9 });
   // trees in empty slots
-  slots.slice(list.length).forEach(([sx, sy], i) => { if (hasParking && sx >= 6 && sy >= 6) return; items.push({ tree: true, x: sx + 1.1, y: sy + 1.1, r: 0.7 + hash(i) * 0.4 }); if (hash(i + 50) > 0.4) items.push({ tree: true, x: sx + 0.4, y: sy + 1.7, r: 0.55 }); });
+  slots.slice(list.length).forEach(([sx, sy], i) => { if (hasParking && sx >= Q + 1 && sy >= Q + 1) return; items.push({ tree: true, x: sx + 1.1, y: sy + 1.1, r: 0.7 + hash(i) * 0.4 }); if (hash(i + 50) > 0.4) items.push({ tree: true, x: sx + 0.4, y: sy + 1.7, r: 0.55 }); });
   // students on the walkways
   const nDots = Math.min(40, cp.size * 3);
   for (let i = 0; i < nDots; i++) {
-    const onX = hash(i + 100) > 0.5, t = hash(i + 200) * N, o = 5.15 + hash(i + 300) * 0.7;
+    const onX = hash(i + 100) > 0.5, t = hash(i + 200) * N, o = Q + 0.15 + hash(i + 300) * 0.7;
     items.push({ person: true, x: onX ? t : o, y: onX ? o : t, c: hash(i + 400) < 0.7 ? '#2f6db3' : '#d18a2c' });
   }
   items.sort((a, b) => (a.x + (a.look ? a.look.w : 0) + a.y + (a.look ? a.look.d : 0)) - (b.x + (b.look ? b.look.w : 0) + b.y + (b.look ? b.look.d : 0)));
@@ -153,6 +157,11 @@ export function drawCampus(canvas, cp, game, hover = null) { // hover: the build
     const midTop = up(P(x + L.w / 2, y + L.d / 2), top);
     hits.push({ b, pts: [D, C, B, up(B, h), up(A, h), midTop, up(D, h)].map(p => p) });
   });
+  if (f > 1) { // shrink the big campus into the frame; outlines and names are drawn on top at full size
+    mainCtx.fillStyle = '#4f6b3a'; mainCtx.fillRect(0, 0, W0, H0); mainCtx.drawImage(work, 0, 0, W0, H0); ctx = mainCtx;
+    hits.forEach(h => { h.pts = h.pts.map(([px, py]) => [px / f, py / f]); });
+    labels.forEach(l => { l[2] /= f; l[3] /= f; });
+  }
   // the building being pointed at: a gold outline and its name (names show only on hover, so a crowded campus stays readable)
   const hit = hits.filter(h => h.b === hover).pop();
   if (hit) {
@@ -231,8 +240,8 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
       <div class="cs-grid">
         <section class="panel cs-area"><div class="wtitle">Recruitment Territory</div><canvas id="cs-area" width="300" height="250"></canvas>
           <div class="small muted pad" id="cs-area-tip">Bright outlines are worked tiles (Students·Funding·Philanthropy). Radius ${game.campusRadius(cp)}. Point at a tile for its numbers.</div></section>
-        <section class="panel cs-view"><canvas id="cs-iso" width="660" height="440" aria-label="Isometric view of the campus"></canvas>
-          <div class="cs-iso-cap" id="cs-iso-cap">Point at a building to see what it is.</div>
+        <section class="panel cs-view"><div class="cs-iso-wrap"><canvas id="cs-iso" width="660" height="440" aria-label="Isometric view of the campus"></canvas>
+          <div class="cs-iso-cap" id="cs-iso-cap" hidden></div><div class="cs-iso-hint">Point at a building to see what it is</div></div>
           <div class="cs-students"><b>Students</b> ${(cp.size * 250).toLocaleString()} <span class="sw" style="background:#2f6db3"></span>Residential ${100 - comShare}% <span class="sw" style="background:#d18a2c"></span>Commuters ${comShare}%
             <span class="sw" style="background:#c8102e"></span>Unhappy ${mood.unhappy} of ${cp.size} (content up to ${mood.content})
             ${mood.protest ? '<b class="warn">PROTEST: no growth or building</b>' : mood.homecoming ? '<b style="color:#1d6b2a">Homecoming Week: +3 growth</b>' : ''}</div></section>
@@ -283,6 +292,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
           return `<button class="cs-opt" data-hire="${o.id}" ${chk.ok ? '' : `disabled title="${esc(chk.why)}"`}>
             <canvas class="cs-ico" data-ico="${o.unit.sprite}" width="28" height="28"></canvas>
             <span class="cs-otext"><b>${esc(o.name)}</b> <span class="muted small">${money(o.cost)} · Recruitment Power ${o.unit.attack} · Retention Power ${o.unit.defense} · Moves ${o.unit.moves}</span><span class="small">${esc(o.about || '')}</span>${chk.ok ? '' : `<span class="small warn">${esc(chk.why)}</span>`}</span></button>`; }).join('')}
+        ${(() => { const no = game.barredOptions ? game.barredOptions(cp).filter(o => o.kind === (picking === 'capital' ? 'building' : 'unit')) : []; return no.length ? `<h4>Not for ${esc(CIVS[cp.civ].label || CIVS[cp.civ].name)}</h4>${no.map(o => `<div class="cs-opt barred">${o.kind === 'building' ? `<canvas class="cs-bart" data-bart="${o.key.slice(2)}"></canvas>` : `<canvas class="cs-ico" data-ico="${UNITS[o.key.slice(2)].sprite}" width="28" height="28"></canvas>`}<span class="cs-otext"><b>${esc(o.name)}</b><span class="small">${esc(o.why)}</span></span></div>`).join('')}` : ''; })()}
         </div><div class="dbtns"><button class="btn" id="cs-pick-cancel">Cancel</button></div></div>` : ''}
     </div>`;
     host.querySelectorAll('canvas[data-bart]').forEach(c => drawBuildingArt(c, c.dataset.bart));
@@ -302,7 +312,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
     const setHover = b => { // the same building lights up in the picture and in the list
       if (b === hovered) return; hovered = b; drawCampus(iso, cp, game, b);
       host.querySelectorAll('[data-bhover]').forEach(r => r.classList.toggle('hl', r.dataset.bhover === b));
-      isoCap.innerHTML = b ? about(b) : 'Point at a building to see what it is.';
+      isoCap.innerHTML = b ? about(b) : ''; isoCap.hidden = !b;
     };
     drawCampus(iso, cp, game);
     iso.addEventListener('pointermove', e => { const rc = iso.getBoundingClientRect(); setHover(iso._bpick ? iso._bpick((e.clientX - rc.left) * iso.width / rc.width, (e.clientY - rc.top) * iso.height / rc.height) : null); iso.style.cursor = hovered ? 'help' : ''; });

@@ -176,7 +176,7 @@ export const BARB = { name: 'Barbarians', color: '#5f5e5a' };
 export const BARB_UNITS = {
   // (the id stays 'vocational' so older saved games still load)
   vocational: { name: 'Diploma Mill', moves: 1, vision: 1, attack: 2, defense: 1, sprite: 'diplomamill', about: 'Degrees for a fee, no classes required. They lure students away, then vanish after a few turns.' },
-  mooc: { name: 'MOOC', moves: 2, vision: 1, attack: 1, defense: 1, sprite: 'mooc', about: 'Massive open online courses: free, hyped, everywhere at once in 2012. Each one skims a few students from the nearest campus, then the whole wave fizzles out.' },
+  mooc: { name: 'MOOC', moves: 2, vision: 1, attack: 1, defense: 1, sprite: 'mooc', about: 'Massive open online courses: free, hyped, everywhere at once in 2012. Each one attacks the nearest campus: a win enrolls its students away (−1 size), a loss means its students drop out. The whole wave fizzles out in a few years.' },
   bootcamp: { name: 'Coding Bootcamp', moves: 2, vision: 1, attack: 3, defense: 1, sprite: 'bootcamp', about: 'Twelve weeks to a tech job, supposedly. From 2012 they raid campuses near cities, then fizzle out.' },
   canadian: { name: 'Canadian Recruiters', moves: 2, vision: 1, attack: 3, defense: 1, sprite: 'canadian', about: 'Cheap tuition from across the border. They leave after a few turns.' }
 };
@@ -558,11 +558,20 @@ export function createGame(world, opts = {}) {
 
   // ----- production options -----
   const costOf = (civ, base) => Math.round(base * (knows(civ, 'genai') ? 0.85 : 1));
+  // things a system will not build or hire, for its own (funny) reasons; shown greyed out in the campus picker
+  const NOT_FOR = {
+    online: { 'u:faculty': 'Online Mega U doesn\'t do tenure. Courses are taught by whoever is logged in.', 'b:quonset': 'No dorms. The students live wherever their Wi-Fi is.', 'b:tower': 'No dorms. The students live wherever their Wi-Fi is.', 'b:stadium': 'The team plays esports in a Discord server.', 'b:parking': 'Nobody drives here. Nobody comes here.', 'b:recwall': 'The rec center is a fitness app with a 7-day free trial.' },
+    forprofit: { 'u:faculty': 'For-Profit U doesn\'t do tenure. Faculty are "learning facilitators" on one-term contracts.', 'b:stadium': 'Shareholders vetoed the football team.' },
+    darkacademia: { 'b:online': 'Dark Academia refuses to teach anything over Zoom.', 'b:parking': 'Bicycles and long, brooding walks only.', 'b:stadium': 'Sports? There is a rowing club and a croquet lawn.', 'b:tower': 'Brutalism is beneath us.' },
+    megau: { 'u:faculty': 'Online Mega U doesn\'t do tenure.' }
+  };
+  const notFor = (civ, key) => (NOT_FOR[civ] || {})[key] || null;
+  function barredOptions(cp) { return Object.entries(NOT_FOR[cp.civ] || {}).map(([key, why]) => ({ key, why, name: key.startsWith('u:') ? UNITS[key.slice(2)].name : BUILDINGS[key.slice(2)].name, kind: key.startsWith('u:') ? 'unit' : 'building' })).filter(o => !(o.kind === 'building' && cp.buildings.includes(o.key.slice(2)))); }
   function buildOptions(cp) {
     const civ = cp.civ, out = [];
-    if (INDEPENDENT.includes(civ)) Object.entries(UNITS).forEach(([id, u]) => { if (u.year && state.year < u.year) return; out.push({ key: 'u:' + id, kind: 'unit', name: u.name, cost: u.cost, about: `Recruitment Power ${u.attack} · Retention Power ${u.defense} · Moves ${u.moves}. ${u.about}` }); });
+    if (INDEPENDENT.includes(civ)) Object.entries(UNITS).forEach(([id, u]) => { if ((u.year && state.year < u.year) || notFor(civ, 'u:' + id)) return; out.push({ key: 'u:' + id, kind: 'unit', name: u.name, cost: u.cost, about: `Recruitment Power ${u.attack} · Retention Power ${u.defense} · Moves ${u.moves}. ${u.about}` }); });
     Object.entries(BUILDINGS).forEach(([id, b]) => {
-      if (cp.buildings.includes(id)) return;
+      if (cp.buildings.includes(id) || notFor(civ, 'b:' + id)) return;
       if (b.tech && !knows(civ, b.tech)) return;
       if (b.year && state.year < b.year) return;
       if (b.needs && !b.needs.every(n => cp.buildings.includes(n))) return;
@@ -585,11 +594,12 @@ export function createGame(world, opts = {}) {
   // ----- Personnel: units are hired with endowment money, one hire per campus per turn -----
   const hireCost = (civ, type) => +(UNITS[type].cost * 0.015 * (isAI(civ) ? L().aiCost : 1)).toFixed(2);
   function personnelOptions(cp) {
-    return Object.entries(UNITS).filter(([, u]) => !(u.year && state.year < u.year)).map(([id, u]) => ({ id, name: u.name, cost: hireCost(cp.civ, id), about: u.about, unit: u }));
+    return Object.entries(UNITS).filter(([id, u]) => !(u.year && state.year < u.year) && !notFor(cp.civ, 'u:' + id)).map(([id, u]) => ({ id, name: u.name, cost: hireCost(cp.civ, id), about: u.about, unit: u }));
   }
   function canHire(cp, type) {
     const u = UNITS[type], civ = state.civs[cp.civ];
     if (!u || (u.year && state.year < u.year)) return { ok: false, why: 'Not available yet.' };
+    if (notFor(cp.civ, 'u:' + type)) return { ok: false, why: notFor(cp.civ, 'u:' + type) };
     if (cp.hired === state.turn) return { ok: false, why: `${cp.name} has already hired someone this turn.` };
     if (u.costsSize && cp.size <= 1) return { ok: false, why: `${cp.name} needs size 2 to send out a Founding Committee.` };
     const cost = hireCost(cp.civ, type);
@@ -1057,10 +1067,11 @@ export function createGame(world, opts = {}) {
         const spot = world.neighbors(...target.hex).filter(h => passable(u, ...h)).sort((a, b) => world.distHex(a, u.hex) - world.distHex(b, u.hex))[0];
         if (spot) { u.path = findPath(u, spot); advance(u); }
       }
-      if (u.type === 'mooc') { // MOOCs never fight: they skim a little growth from the nearest campus
+      if (u.type === 'mooc') { // MOOCs attack (weakly): a win enrolls students away (−1 size), a loss means its students drop out
         if (world.distHex(target.hex, u.hex) <= 1.05 && u.moves > 0) {
-          target.growth -= 3; u.moves = 0;
-          if (target.civ === state.player && notes && !target._moocNote) { target._moocNote = state.turn; notes.push(`MOOCs are skimming students from ${target.name} (−3 growth). The hype will pass.`); }
+          target.growth -= 2; // the hype alone costs a little growth
+          const res = attack(u, target.hex);
+          if (res.ok && target.civ === state.player && notes) notes.push(res.won ? `MOOC: ${res.text} Thousands enroll for free.` : `MOOC: ${res.text} Most of its students never finished the course.`);
         }
         return;
       }
@@ -1506,9 +1517,9 @@ export function createGame(world, opts = {}) {
       state.campuses.filter(c => !INDEPENDENT.includes(c.civ)).forEach((cp, i) => {
         if (n >= 24 || (i * 7 + state.turn) % 3 === 2) return;
         const spot = ringHexes(cp.hex, 3).filter(h => world.distHex(h, cp.hex) >= 2 && passable({ civ: 'barb' }, ...h) && !unitsAt(...h).length)[(i * 5) % 7];
-        if (spot) { const u = addUnit('barb', 'mooc', spot); u.ttl = 2; n++; }
+        if (spot) { const u = addUnit('barb', 'mooc', spot); u.ttl = 3; n++; }
       });
-      return { title: 'The Year of the MOOC', text: `<p>Massive open online courses launch everywhere at once, free to anyone, and the press declares the end of the campus. <b>${n} MOOCs</b> appear across the map. Each one skims a few students from the nearest campus.</p><p>Completion rates turn out to be tiny. In two turns the whole wave fizzles out.</p>` };
+      return { title: 'The Year of the MOOC', text: `<p>Massive open online courses launch everywhere at once, free to anyone, and the press declares the end of the campus. <b>${n} MOOCs</b> appear across the map. Each one goes after the nearest campus: if it gets past the defenders, the campus loses 1 size. Keep Adjuncts or Tenured Faculty on Office Hours.</p><p>Completion rates turn out to be tiny. In three turns the whole wave fizzles out.</p>` };
     });
     once('crackdown', 2016, () => {
       const fp = state.civs.forprofit; if (!fp || !civAlive('forprofit')) return null;
@@ -1632,7 +1643,7 @@ export function createGame(world, opts = {}) {
   }
 
   updateFog();
-  const api = { hire, canHire, hireCost, personnelOptions, campusSecurity, firstProject, giftAmount, summerMelt, hasRetention, atWar, relOf, declare, propose, proposals, answer, checkContact, strengthOf, repWord, attitudeWord, STATUS,
+  const api = { barredOptions, hire, canHire, hireCost, personnelOptions, campusSecurity, firstProject, giftAmount, summerMelt, hasRetention, atWar, relOf, declare, propose, proposals, answer, checkContact, strengthOf, repWord, attitudeWord, STATUS,
     state, world, siteOk, ring: ringHexes, moodOf, setGov, senateVote, rankScores, adjacentRivals, attack, canAttack, attackOdds, enemyUnitsAt, defenseOf, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
     campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, interstateLinks, findPath, advance, setGoto, pathTurns, passable, canFound, found, startRoad,
     endTurn, startTurnUnits, updateFog, moveCost, buildOptions, buildInfo, buyPrice, sellBuilding, availableTechs, setResearch, knows, ownsWonder

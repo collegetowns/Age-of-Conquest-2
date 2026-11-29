@@ -729,7 +729,7 @@ async function start() {
     const found = techs.map(t => ({ title: 'Your Provost reports a breakthrough', onOpen: paintArt, text: `<div class="breakthrough">${techArtHTML(t.id, 'tech-art big')}<div><p>Your faculty have mastered <b>${esc(t.name)}</b>.</p><p>${esc(t.text)}</p></div></div>` }));
     const after = () => { if (!game.state.civs[game.state.player].research && game.availableTechs(game.state.player).length) researchDialog(() => nextUnit()); else nextUnit(); };
     const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e.ranking ? rankingEvent(e) : e.victory ? victoryEvent(e) : e.talk ? talkEvent(e) : e.era ? eraEvent(e) : e.wonder ? wonderEvent(e) : e.built ? builtEvent(e) : e).filter(Boolean);
-    const all = [...found, ...evs, ...report];
+    const all = [...found, ...evs, ...report].map(e => ({ ...e, news: true })); // turn news: never jumps ahead, and waits while a campus is open
     const show = () => {
       if (game.state.over) { showEvents(all, () => endScreen()); if (!all.length) endScreen(); return; }
       if (all.length) showEvents(all, after); else after();
@@ -814,7 +814,8 @@ async function start() {
     showEvents([{ title: quit ? 'Resignation accepted' : alive ? (st.won.length ? 'Commencement' : 'Accredited through ' + st.year) : 'Your system has closed', wide: true, sound: quit ? 'event' : alive ? 'takeover' : 'bad',
       text: diplomaHTML({ state: st, report, kind: quit ? 'resigned' : alive ? 'end' : 'closed' }) + `<details class="dip-details"><summary>Final standings</summary>${reportTable()}</details><details class="dip-details"><summary>Read the articles behind the game</summary><div class="reading-list">${readingLinks()}</div></details><p class="small muted">Screenshot this to share it. Your result is saved in the Hall of Fame.</p>`,
       onOpen: el => paintDiplomaSeals(el),
-      buttons: [{ label: 'Share card', act: () => setTimeout(shareCardDialog, 0) }, { label: 'Hall of Fame', act: () => hallDialog() }, { label: 'New game', act: () => newGameDialog(true) }, { label: 'Title screen', act: () => openTitle() }, { label: 'Keep looking at the map' }] }]);
+      buttons: quit ? [{ label: 'Share card', act: () => shareCardDialog() }, { label: 'Back to the title screen', act: () => openTitle() }]
+        : [{ label: 'Share card', act: () => shareCardDialog() }, { label: 'Hall of Fame', act: () => hallDialog() }, { label: 'New game', act: () => newGameDialog(true) }, { label: 'Title screen', act: () => openTitle() }, { label: 'Keep looking at the map' }] }]);
 
   }
 
@@ -823,7 +824,7 @@ async function start() {
     const st = game.state; if (ui.title || st.over) return;
     showEvents([{ title: 'Resign as president?', sound: 'none',
       text: `<p>The game ends now, in <b>${st.year}</b>, and you'll see where your <b>${esc(sysLabel(st.player))}</b> stands: rank, students, campuses, endowment and score. It counts in your Hall of Fame history.</p><p class="small muted">This can't be undone. To stop for now and come back later, just close the page: the game saves itself.</p>`,
-      buttons: [{ label: 'Resign', act: () => { st.over = { title: 'Resignation accepted', text: '', resigned: true }; save(); setTimeout(endScreen, 0); } }, { label: 'Keep working' }] }]);
+      buttons: [{ label: 'Resign', act: () => { if (cs) closeCampus(); st.over = { title: 'Resignation accepted', text: '', resigned: true }; save(); endScreen(); } }, { label: 'Keep working' }] }]);
   }
   // ----- the end-of-game share card -----
   function shareCardData() {
@@ -846,7 +847,7 @@ async function start() {
         el.querySelector('#share-dl').href = c.toDataURL('image/png');
         el.querySelector('#share-copy').onclick = async () => { try { await navigator.clipboard.writeText('https://' + GAME_URL); el.querySelector('#share-msg').textContent = 'Link copied.'; } catch (e) { el.querySelector('#share-msg').textContent = 'https://' + GAME_URL; } };
       },
-      buttons: [{ label: 'Back', act: () => setTimeout(endScreen, 0) }, { label: 'Close' }] }]);
+      buttons: d.resigned ? [{ label: 'Back to the title screen', act: () => openTitle() }] : [{ label: 'Back', act: () => endScreen() }, { label: 'Close' }] }]);
   }
   // ----- rankings -----
   const RANK_NAMES = { national: 'American Bulletin & National Report Ranking', global: 'Opportune British World University Rankings' };
@@ -983,8 +984,8 @@ async function start() {
     ui.pendingFocus = null; if (!R.isOnScreen(...hex)) R.centerOn(...hex);
   }
   function showEvents(list, done) {
-    const asked = ui.userAsked || (ui.clickedAt && performance.now() - ui.clickedAt < 250); // opened by a click the player just made
-    const items = list.map(e => ({ ...e, done: e.done || null, asked: e.asked || asked }));
+    const asked = (ui.userAsked || (ui.clickedAt && performance.now() - ui.clickedAt < 250)) && !list.some(e => e.news); // opened by a click the player just made (turn news never counts)
+    const items = list.map(e => ({ ...e, done: e.done || null, asked: !e.news && (e.asked || asked) }));
     if (done && items.length) items[items.length - 1].done = done;
     if (asked) {
       // something the player just asked for (a menu item or key) goes in front of any waiting popup;
@@ -1353,7 +1354,7 @@ async function start() {
   setInterval(() => { if (ui.active && !ui.queue.length) { ui.blink = !ui.blink; R.draw(); } else if (ui.blink) { ui.blink = false; R.draw(); } }, 450);
   window.addEventListener('resize', () => R.resize());
 
-  window.AOC2 = { get game() { return game; }, get ui() { return ui; }, order, moveActive, endTurn, get R() { return R; }, showEvents, wonderEvent, builtEvent, diplomacyDialog, advise };
+  window.AOC2 = { get game() { return game; }, get ui() { return ui; }, order, moveActive, endTurn, get R() { return R; }, showEvents, wonderEvent, builtEvent, diplomacyDialog, advise, openCampus };
   if (saved) boot(saved, {}, true); else boot(null, {}, true);
   openTitle();
   // phones and narrow windows: a polite note, with a way to try anyway

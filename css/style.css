@@ -396,6 +396,11 @@ html.small-note, html.small-note body { overflow: auto; }
 .share-btns { display: flex; gap: 8px; align-items: center; justify-content: center; }
 .share-btns a.btn { text-decoration: none; }
 /* campus picture: point at a building */
-.cs-iso-cap { min-height: 2.6em; padding: 4px 8px; font-size: 13px; line-height: 1.35; background: #f4f1e8; border-top: 1px solid #c9c2a8; color: #23201b; }
+.cs-iso-wrap { position: relative; }
+.cs-iso-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 9px; font-size: 13px; line-height: 1.35; background: rgba(244,241,232,.95); border-top: 2px solid #f2c230; color: #23201b; pointer-events: none; }
+.cs-iso-hint { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: rgba(255,255,255,.75); text-shadow: 0 1px 2px rgba(0,0,0,.6); pointer-events: none; }
+.cs-iso-cap:not([hidden]) + .cs-iso-hint { display: none; }
 [data-bhover] { cursor: default; transition: background .1s; }
 [data-bhover].hl { background: #fff3c4; box-shadow: inset 3px 0 0 #f2c230; }
+.cs-opt.barred { opacity: .6; filter: grayscale(.8); cursor: not-allowed; }
+.cs-opt.barred b { text-decoration: line-through; }
