@@ -236,6 +236,8 @@ export function createAudio(prefs, savePrefs) {
   let current = null, el = null, gapTimer = null, playingId = null, onTrack = null, era = { year: 2000, first: null }, lastVintage = -99, celebrating = false;
   function stopTrack() { clearTimeout(gapTimer); gapTimer = null; if (el) { el.pause(); el.src = ''; el = null; } playingId = null; }
   function playMusic(which) {
+    // already playing this kind of music (e.g. the title song while the player picks a new game): let it run on
+    if (which === current && which !== 'game' && prefs.music && (el && !el.paused || gapTimer)) return;
     current = which;
     stopMusic(); stopTrack();
     if (!prefs.music) return;

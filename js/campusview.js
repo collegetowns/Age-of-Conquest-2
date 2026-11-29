@@ -54,7 +54,7 @@ const LOOK = {
 const OLD_MAIN_BY_CIV = { directional: 'Normal Hall', ivy: 'Old Hall', cc: 'Main Building', ff: 'Old Main', uc: 'Founders Hall', landgrant: 'Old Main', catholic: 'Founders Hall', hbcu: 'Founders Hall', protestant: 'Chapel Hall', tech: 'Machine Shop Hall', online: 'Administration Building', forprofit: 'Strip Mall Suite', darkacademia: 'The Old Library', ivyplus: 'Old Hall' };
 const oldMain = civ => OLD_MAIN_BY_CIV[civ] || 'Old Main';
 
-export function drawCampus(canvas, cp, game) {
+export function drawCampus(canvas, cp, game, hover = null) { // hover: the building id the player is pointing at (outlined and named)
   const ctx = canvas.getContext('2d');
   const W = canvas.width, Hh = canvas.height, N = 11, TW = Math.min(56, W / 11.4), TH = TW / 2;
   const OX = W / 2, OY = Math.max(90, Hh - N * TH - 24);
@@ -94,7 +94,7 @@ export function drawCampus(canvas, cp, game) {
     items.push({ person: true, x: onX ? t : o, y: onX ? o : t, c: hash(i + 400) < 0.7 ? '#2f6db3' : '#d18a2c' });
   }
   items.sort((a, b) => (a.x + (a.look ? a.look.w : 0) + a.y + (a.look ? a.look.d : 0)) - (b.x + (b.look ? b.look.w : 0) + b.y + (b.look ? b.look.d : 0)));
-  const labels = [];
+  const labels = [], hits = [];
   items.forEach(it => {
     if (it.tree) { const [px, py] = P(it.x, it.y); ctx.fillStyle = '#5a3d24'; ctx.fillRect(px - 2, py - 10, 4, 10); ctx.beginPath(); ctx.arc(px, py - 20 * it.r - 8, 12 * it.r + 4, 0, Math.PI * 2); ctx.fillStyle = '#2f5d2c'; ctx.fill(); ctx.beginPath(); ctx.arc(px - 3, py - 20 * it.r - 11, 6 * it.r + 2, 0, Math.PI * 2); ctx.fillStyle = '#3f7a37'; ctx.fill(); return; }
     if (it.person) { const [px, py] = P(it.x, it.y); ctx.fillStyle = it.c; ctx.fillRect(px - 2, py - 8, 4, 8); ctx.fillStyle = '#e2b48c'; ctx.fillRect(px - 2, py - 11, 4, 3); return; }
@@ -105,13 +105,13 @@ export function drawCampus(canvas, cp, game) {
     if (L.roof === 'river') {
       poly([A, B, C, D], '#c9d6a3');
       for (let k = 0; k < 4; k++) { const t0 = 0.1 + k * 0.2; poly([lerp(A, D, t0), lerp(B, C, t0), lerp(B, C, t0 + 0.12), lerp(A, D, t0 + 0.12)], k % 2 ? '#3b9ad6' : '#5fb3e6'); }
-      labels.push([WONDERS.lazyriver.name, (A[0] + C[0]) / 2, (A[1] + C[1]) / 2 - 10]); return;
+      labels.push([b, b.startsWith('w:') ? WONDERS[b.slice(2)].name : WONDERS.lazyriver.name, (A[0] + C[0]) / 2, (A[1] + C[1]) / 2 - 10]); hits.push({ b, pts: [A, B, C, D] }); return;
     }
     if (L.roof === 'stadium') {
       poly([D, C, up(C, h), up(D, h)], col); poly([C, B, up(B, h), up(C, h)], shade(col, 0.8));
       poly([up(A, h), up(B, h), up(C, h), up(D, h)], shade(col, 1.1));
       const m = 0.25; poly([up(P(x + m, y + m), h), up(P(x + L.w - m, y + m), h), up(P(x + L.w - m, y + L.d - m), h), up(P(x + m, y + L.d - m), h)], '#3f8f3f');
-      labels.push([BUILDINGS.stadium.name, (A[0] + C[0]) / 2, A[1] - h - 8]); return;
+      labels.push([b, b.startsWith('w:') ? WONDERS[b.slice(2)].name : BUILDINGS.stadium.name, (A[0] + C[0]) / 2, A[1] - h - 8]); hits.push({ b, pts: [D, C, B, up(B, h), up(A, h), up(D, h)] }); return;
     }
     poly([D, C, up(C, h), up(D, h)], col);
     poly([C, B, up(B, h), up(C, h)], shade(col, 0.78));
@@ -149,10 +149,23 @@ export function drawCampus(canvas, cp, game) {
       }
     }
     const name = b === 'oldmain' ? oldMain(cp.civ) : b.startsWith('w:') ? WONDERS[b.slice(2)].name : BUILDINGS[b].name;
-    labels.push([name, (A[0] + C[0]) / 2, (A[1] + C[1]) / 2 - top - 6]);
+    labels.push([b, name, (A[0] + C[0]) / 2, (A[1] + C[1]) / 2 - top - 6]);
+    const midTop = up(P(x + L.w / 2, y + L.d / 2), top);
+    hits.push({ b, pts: [D, C, B, up(B, h), up(A, h), midTop, up(D, h)].map(p => p) });
   });
+  // the building being pointed at: a gold outline and its name (names show only on hover, so a crowded campus stays readable)
+  const hit = hits.filter(h => h.b === hover).pop();
+  if (hit) {
+    ctx.beginPath(); hit.pts.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath();
+    ctx.fillStyle = 'rgba(255,230,120,.28)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#f2c230'; ctx.stroke();
+  }
+  canvas._bpick = (mx, my) => { // which building is under the pointer (canvas pixels): the front-most one
+    const inside = (pts) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > my) !== (yj > my) && mx < (xj - xi) * (my - yi) / (yj - yi) + xi) c = !c; } return c; };
+    for (let i = hits.length - 1; i >= 0; i--) if (inside(hits[i].pts)) return hits[i].b;
+    return null;
+  };
   ctx.font = '13px Versa, Tahoma, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-  labels.forEach(([t, x, y]) => {
+  labels.filter(l => l[0] === hover).map(l => l.slice(1)).forEach(([t, x, y]) => {
     const w = ctx.measureText(t).width;
     ctx.fillStyle = 'rgba(0,0,0,.62)'; ctx.fillRect(Math.round(x - w / 2 - 5), Math.round(y - 16), Math.round(w + 10), 17);
     ctx.fillStyle = '#fff'; ctx.fillText(t, Math.round(x), Math.round(y));
@@ -219,6 +232,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
         <section class="panel cs-area"><div class="wtitle">Recruitment Territory</div><canvas id="cs-area" width="300" height="250"></canvas>
           <div class="small muted pad" id="cs-area-tip">Bright outlines are worked tiles (Students·Funding·Philanthropy). Radius ${game.campusRadius(cp)}. Point at a tile for its numbers.</div></section>
         <section class="panel cs-view"><canvas id="cs-iso" width="660" height="440" aria-label="Isometric view of the campus"></canvas>
+          <div class="cs-iso-cap" id="cs-iso-cap">Point at a building to see what it is.</div>
           <div class="cs-students"><b>Students</b> ${(cp.size * 250).toLocaleString()} <span class="sw" style="background:#2f6db3"></span>Residential ${100 - comShare}% <span class="sw" style="background:#d18a2c"></span>Commuters ${comShare}%
             <span class="sw" style="background:#c8102e"></span>Unhappy ${mood.unhappy} of ${cp.size} (content up to ${mood.content})
             ${mood.protest ? '<b class="warn">PROTEST: no growth or building</b>' : mood.homecoming ? '<b style="color:#1d6b2a">Homecoming Week: +3 growth</b>' : ''}</div></section>
@@ -233,8 +247,8 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
           <div class="kv"><span>Prestige</span><b>${y.prestige ? (y.prestige > 0 ? '+' : '') + y.prestige : '0'}</b></div>
         </div></section>
         <section class="panel cs-scroll"><div class="wtitle">Capital projects</div><div class="pad list">
-          <div class="row"><span>${oldMain(cp.civ)}</span><span class="muted">—</span></div>
-          ${cp.buildings.map(b => b.startsWith('w:') ? `<div class="row"><span><canvas class="cs-wart small" data-wart="${b.slice(2)}"></canvas><b>${esc(WONDERS[b.slice(2)].name)}</b> (Wonder)</span><span class="muted">—</span></div>` : `<div class="row"><span title="${esc(BUILDINGS[b].about)}"><canvas class="cs-bart small" data-bart="${b}"></canvas>${esc(BUILDINGS[b].name)}</span><span class="muted">${money(BUILDINGS[b].upkeep)}</span>${cp.civ === game.state.player ? `<button class="btn tiny" data-sell="${b}">Sell</button>` : ''}</div>`).join('')}
+          <div class="row" data-bhover="oldmain"><span>${oldMain(cp.civ)}</span><span class="muted">—</span></div>
+          ${cp.buildings.map(b => b.startsWith('w:') ? `<div class="row" data-bhover="${b}"><span><canvas class="cs-wart small" data-wart="${b.slice(2)}"></canvas><b>${esc(WONDERS[b.slice(2)].name)}</b> (Wonder)</span><span class="muted">—</span></div>` : `<div class="row" data-bhover="${b}"><span title="${esc(BUILDINGS[b].about)}"><canvas class="cs-bart small" data-bart="${b}"></canvas>${esc(BUILDINGS[b].name)}</span><span class="muted">${money(BUILDINGS[b].upkeep)}</span>${cp.civ === game.state.player ? `<button class="btn tiny" data-sell="${b}">Sell</button>` : ''}</div>`).join('')}
         </div></section>
         <div class="cs-mid"><section class="panel"><div class="wtitle">Capital project</div><div class="pad">
           ${info.kind === 'campaign' ? `<div class="build-name">Capital Campaign</div><div class="small">${y.g} Funding a turn goes to the endowment (+${money(y.g * 0.01)}).</div>`
@@ -282,7 +296,18 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
     host.querySelector('#cs-pick-cancel')?.addEventListener('click', () => { picking = false; render(); });
     host.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { cp.build = b.dataset.pick; picking = false; onChange(); render(); if (onPick) onPick(cp, cp.build); }));
     host.querySelectorAll('[data-act-unit]').forEach(b => b.addEventListener('click', () => onActivate(units[+b.dataset.actUnit])));
-    drawCampus(host.querySelector('#cs-iso'), cp, game);
+    const iso = host.querySelector('#cs-iso'), isoCap = host.querySelector('#cs-iso-cap');
+    const about = b => b === 'oldmain' ? `<b>${esc(oldMain(cp.civ))}</b>: the original building, where it all started.` : b.startsWith('w:') ? `<b>${esc(WONDERS[b.slice(2)].name)}</b> (Wonder of Higher Ed): ${esc(WONDERS[b.slice(2)].about)}` : `<b>${esc(BUILDINGS[b].name)}</b>: ${esc(BUILDINGS[b].about)}`;
+    let hovered = null;
+    const setHover = b => { // the same building lights up in the picture and in the list
+      if (b === hovered) return; hovered = b; drawCampus(iso, cp, game, b);
+      host.querySelectorAll('[data-bhover]').forEach(r => r.classList.toggle('hl', r.dataset.bhover === b));
+      isoCap.innerHTML = b ? about(b) : 'Point at a building to see what it is.';
+    };
+    drawCampus(iso, cp, game);
+    iso.addEventListener('pointermove', e => { const rc = iso.getBoundingClientRect(); setHover(iso._bpick ? iso._bpick((e.clientX - rc.left) * iso.width / rc.width, (e.clientY - rc.top) * iso.height / rc.height) : null); iso.style.cursor = hovered ? 'help' : ''; });
+    iso.addEventListener('pointerleave', () => setHover(null));
+    host.querySelectorAll('[data-bhover]').forEach(r => { r.addEventListener('pointerenter', () => setHover(r.dataset.bhover)); r.addEventListener('pointerleave', () => setHover(null)); });
     const areaCv = host.querySelector('#cs-area'), areaTip = host.querySelector('#cs-area-tip'), areaTip0 = areaTip.innerHTML;
     drawArea(areaCv, cp, game, sprites);
     areaCv.addEventListener('pointermove', e => {

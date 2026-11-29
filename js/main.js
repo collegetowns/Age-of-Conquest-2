@@ -483,7 +483,7 @@ async function start() {
       text: `<div class="breakthrough">${e.kind === 'w' ? `<canvas class="wonder-thumb" data-wonder-art="${e.built}"></canvas>` : `<canvas class="tech-art big" data-bart="${e.built}"></canvas>`}<div><p><b>${esc(cp.name)}</b> completes the <b>${esc(done ? done.name : 'project')}</b>.</p>
         <p>${info.kind === 'campaign' ? 'Nothing else is worth building here, so its Funding goes to the endowment (Capital Campaign).' : `Next it will build <b>${esc(info.name)}</b> (${turns} turn${turns === 1 ? '' : 's'}).`}</p></div></div>`,
       onOpen: el => { paintArt(el); R.centerOn(...cp.hex); ui.campus = cp; ui.active = null; renderSelection(); R.draw(); },
-      buttons: [{ label: info.kind === 'campaign' ? 'OK' : `Build ${info.name}` }, { label: 'Choose another…', act: () => setTimeout(() => openCampus(cp, { pick: true }), 0) }] };
+      buttons: [{ label: info.kind === 'campaign' ? 'OK' : `Build ${info.name}` }, { label: 'Choose another…', act: () => openCampus(cp, { pick: true }) }] };
   }
   // ----- diplomacy -----
   const DIPLO_SEAL = civ => `<canvas class="dip-seal" data-seal="${civ}" width="56" height="56"></canvas>`;
@@ -973,7 +973,7 @@ async function start() {
       onActivate: u => { closeCampus(); u.sentry = false; u._skipOnce = false; ui.active = u; ui.campus = null; setStatus(`${UNITS[u.type].name} awaiting orders.`); renderSelection(); R.draw(); },
       onSwitch: d => { const mine = myCampuses(); const i = mine.indexOf(cp); closeCampus(); openCampus(mine[(i + d + mine.length) % mine.length]); } });
   }
-  function closeCampus() { csHost.innerHTML = ''; cs = null; renderSelection(); R.draw(); }
+  function closeCampus() { csHost.innerHTML = ''; cs = null; renderSelection(); R.draw(); if (!layer.innerHTML) popNext(); } // news that waited while the campus was open comes now
 
   // ----- dialogs -----
   const layer = $('dialog-layer');
@@ -983,9 +983,10 @@ async function start() {
     ui.pendingFocus = null; if (!R.isOnScreen(...hex)) R.centerOn(...hex);
   }
   function showEvents(list, done) {
-    const items = list.map(e => ({ ...e, done: e.done || null }));
+    const asked = ui.userAsked || (ui.clickedAt && performance.now() - ui.clickedAt < 250); // opened by a click the player just made
+    const items = list.map(e => ({ ...e, done: e.done || null, asked: e.asked || asked }));
     if (done && items.length) items[items.length - 1].done = done;
-    if (ui.userAsked) {
+    if (asked) {
       // something the player just asked for (a menu item or key) goes in front of any waiting popup;
       // the one it covers comes back when it closes
       ui.queue.unshift(...items); popNext(); return;
@@ -996,6 +997,8 @@ async function start() {
   // Run a menu action or hotkey as a direct request from the player.
   function userAction(fn) { ui.userAsked = true; try { fn(); } finally { ui.userAsked = false; } }
   function popNext() {
+    // keep the player in control: while a campus screen is open, news waits until it closes (things they asked for still show)
+    if (cs && ui.queue.length && !ui.queue[0].asked) { const i = ui.queue.findIndex(q => q.asked); if (i < 0) { layer.innerHTML = ''; return; } ui.queue.unshift(...ui.queue.splice(i, 1)); }
     const e = ui.queue[0];
     if (!e) { layer.innerHTML = ''; if (ui.pendingFocus) { const h = ui.pendingFocus; ui.pendingFocus = null; if (!R.isOnScreen(...h)) { R.centerOn(...h); R.draw(); } } return; }
     if (!e._played) { e._played = true; const snd = soundFor(e); if (snd) sfx(snd); }
@@ -1003,7 +1006,8 @@ async function start() {
     layer.querySelectorAll('[data-i]').forEach(btn => btn.addEventListener('click', () => {
       const b = (e.buttons || [{}])[+btn.dataset.i];
       ui.queue.shift(); layer.innerHTML = '';
-      if (b && b.act) b.act();
+      ui.clickedAt = performance.now(); setTimeout(() => { ui.clickedAt = 0; }, 60); // whatever this button opens is the player's own request
+      if (b && b.act) userAction(b.act);
       if (e.done) e.done();
       popNext();
     }));
@@ -1181,7 +1185,7 @@ async function start() {
     if (e.target.closest('input, textarea, select')) return;
     if (ui.busy) { e.preventDefault(); return; } // an attack animation is playing
     if (ui.title && !ui.queue.length) return; // the title screen handles its own keys
-    if (ui.queue.length) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); layer.querySelector('.dbtns [data-i]')?.click(); } return; }
+    if (ui.queue.length && layer.innerHTML) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); layer.querySelector('.dbtns [data-i]')?.click(); } return; }
     if (cs) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); closeCampus(); } return; }
     if (e.key === 'Enter' && ui.campus && ui.campus.civ === game.state.player && !ui.active) { e.preventDefault(); openCampus(ui.campus); return; }
     const k = e.key.toLowerCase();
