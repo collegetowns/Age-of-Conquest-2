@@ -353,3 +353,18 @@ html.small-note, html.small-note body { overflow: auto; }
 .fb-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .fb-form .btn { justify-self: start; }
 #fb-ok .btn { margin: 8px 6px 0 0; display: inline-block; text-decoration: none; }
+/* Scrollbars stay visible (Civ II / Windows 95 style) so every list that scrolls says so, even on Macs that hide them.
+   Chrome, Edge and Safari use these; Firefox gets its own rule below. */
+::-webkit-scrollbar { width: 16px; height: 16px; }
+::-webkit-scrollbar-track { background: #dcdcdc; background-image: repeating-conic-gradient(#c8c8c8 0 25%, #e6e6e6 0 50%); background-size: 2px 2px; border-left: 1px solid #a0a0a0; }
+::-webkit-scrollbar-thumb { background: #c0c0c0; border: 2px solid; border-color: #fff #555 #555 #fff; min-height: 28px; }
+::-webkit-scrollbar-thumb:hover { background: #cfcfcf; }
+::-webkit-scrollbar-thumb:active { background: #b0b0b0; }
+::-webkit-scrollbar-button:single-button { display: block; height: 16px; width: 16px; background: #c0c0c0 no-repeat center / 8px 8px; border: 2px solid; border-color: #fff #555 #555 #fff; }
+::-webkit-scrollbar-button:single-button:vertical:increment { background-image: linear-gradient(to top right, transparent 50%, #222 50%), linear-gradient(to top left, transparent 50%, #222 50%); background-size: 4px 4px, 4px 4px; background-position: 4px 5px, 8px 5px; }
+::-webkit-scrollbar-button:single-button:vertical:decrement { background-image: linear-gradient(to bottom right, transparent 50%, #222 50%), linear-gradient(to bottom left, transparent 50%, #222 50%); background-size: 4px 4px, 4px 4px; background-position: 4px 6px, 8px 6px; }
+::-webkit-scrollbar-button:single-button:horizontal { display: none; }
+::-webkit-scrollbar-corner { background: #c0c0c0; }
+@supports (-moz-appearance: none) { * { scrollbar-width: auto; scrollbar-color: #a8a8a8 #e0e0e0; } }
+/* lists that can scroll always reserve their bar, so the cue never flickers in and out */
+.dialog .dbody, .cs-pick-body, .cs-oncampus .list, .cs-scroll .list, .cs-mid .panel, .panel.grow, .side > .panel.grow { scrollbar-gutter: stable; }
