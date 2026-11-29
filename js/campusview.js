@@ -4,6 +4,8 @@ import { BUILDINGS, WONDERS } from './rules.js';
 import { CIVS, UNITS, growthNeed } from './game.js';
 import { tileColor } from './render.js';
 import { SQ } from './world.js';
+import { drawBuildingArt } from './buildingart.js';
+import { drawWonderArt } from './wonderart.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const money = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(2) + 'M';
@@ -232,7 +234,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
         </div></section>
         <section class="panel cs-scroll"><div class="wtitle">Capital projects</div><div class="pad list">
           <div class="row"><span>${oldMain(cp.civ)}</span><span class="muted">—</span></div>
-          ${cp.buildings.map(b => b.startsWith('w:') ? `<div class="row"><span><b>${esc(WONDERS[b.slice(2)].name)}</b> (Wonder)</span><span class="muted">—</span></div>` : `<div class="row"><span title="${esc(BUILDINGS[b].about)}">${esc(BUILDINGS[b].name)}</span><span class="muted">${money(BUILDINGS[b].upkeep)}</span>${cp.civ === game.state.player ? `<button class="btn tiny" data-sell="${b}">Sell</button>` : ''}</div>`).join('')}
+          ${cp.buildings.map(b => b.startsWith('w:') ? `<div class="row"><span><canvas class="cs-wart small" data-wart="${b.slice(2)}"></canvas><b>${esc(WONDERS[b.slice(2)].name)}</b> (Wonder)</span><span class="muted">—</span></div>` : `<div class="row"><span title="${esc(BUILDINGS[b].about)}"><canvas class="cs-bart small" data-bart="${b}"></canvas>${esc(BUILDINGS[b].name)}</span><span class="muted">${money(BUILDINGS[b].upkeep)}</span>${cp.civ === game.state.player ? `<button class="btn tiny" data-sell="${b}">Sell</button>` : ''}</div>`).join('')}
         </div></section>
         <div class="cs-mid"><section class="panel"><div class="wtitle">Capital project</div><div class="pad">
           ${info.kind === 'campaign' ? `<div class="build-name">Capital Campaign</div><div class="small">${y.g} Funding a turn goes to the endowment (+${money(y.g * 0.01)}).</div>`
@@ -261,7 +263,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
       ${picking ? `<div class="cs-pick" role="dialog" aria-label="${picking === 'personnel' ? 'Hire personnel' : 'Change capital project'}"><div class="wtitle cs-tabs"><button class="cs-tab${picking === 'capital' ? ' on' : ''}" data-pickmode="capital">Capital projects</button><button class="cs-tab${picking === 'personnel' ? ' on' : ''}" data-pickmode="personnel">Personnel</button></div><div class="cs-pick-body">
         ${picking === 'capital' ? `<p class="small muted">Capital projects are built with this campus's Funding (${y.g} a turn).</p>` + Object.entries(groups).map(([k, label]) => { const os = opts.filter(o => o.kind === k); return os.length ? `<h4>${label}</h4>${os.map(o => { const turnsTo = y.g > 0 ? Math.ceil(o.cost / y.g) : '—';
           return `<button class="cs-opt${o.key === cp.build ? ' on' : ''}" data-pick="${o.key}">
-            <span class="cs-glyph ${k}">${k === 'wonder' ? '★' : k === 'campaign' ? '$' : esc(o.name[0])}</span>
+            ${k === 'building' ? `<canvas class="cs-bart" data-bart="${o.key.slice(2)}"></canvas>` : k === 'wonder' ? `<canvas class="cs-wart" data-wart="${o.key.slice(2)}"></canvas>` : `<span class="cs-glyph ${k}">$</span>`}
             <span class="cs-otext"><b>${esc(o.name)}</b> <span class="muted small">${k === 'campaign' ? `+${money(y.g * 0.01)} a turn` : `${o.cost} Funding · ${turnsTo} turn${turnsTo === 1 ? '' : 's'}${o.upkeep ? ` · ${money(o.upkeep)}/turn upkeep` : ''}`}</span><span class="small">${esc(o.about || '')}</span></span></button>`; }).join('')}` : ''; }).join('')
         : `<p class="small muted">Hire one person or team a turn at each campus. They're paid from the endowment (${money(civ.treasury)}) and report for work next turn, once HR paperwork clears.${cp.hired === game.state.turn ? ' <b>This campus has already hired someone this turn.</b>' : ''}</p>` + game.personnelOptions(cp).map(o => { const chk = game.canHire(cp, o.id);
           return `<button class="cs-opt" data-hire="${o.id}" ${chk.ok ? '' : `disabled title="${esc(chk.why)}"`}>
@@ -269,6 +271,8 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
             <span class="cs-otext"><b>${esc(o.name)}</b> <span class="muted small">${money(o.cost)} · Recruitment Power ${o.unit.attack} · Retention Power ${o.unit.defense} · Moves ${o.unit.moves}</span><span class="small">${esc(o.about || '')}</span>${chk.ok ? '' : `<span class="small warn">${esc(chk.why)}</span>`}</span></button>`; }).join('')}
         </div><div class="dbtns"><button class="btn" id="cs-pick-cancel">Cancel</button></div></div>` : ''}
     </div>`;
+    host.querySelectorAll('canvas[data-bart]').forEach(c => drawBuildingArt(c, c.dataset.bart));
+    host.querySelectorAll('canvas[data-wart]').forEach(c => drawWonderArt(c, c.dataset.wart));
     host.querySelectorAll('canvas[data-ico]').forEach(c => { const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#ece7d6'; g.fillRect(0, 0, 28, 28); g.drawImage(sprites.get(c.dataset.ico, CIVS[cp.civ].color), 0, 0, 28, 28); });
     host.querySelector('#cs-change').addEventListener('click', () => { picking = 'capital'; render(); host.querySelector('.cs-opt.on')?.scrollIntoView({ block: 'center' }); });
     host.querySelector('#cs-hire').addEventListener('click', () => { picking = 'personnel'; render(); });

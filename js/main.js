@@ -9,8 +9,9 @@ import { createAudio, TUNES, TRACKS } from './audio.js';
 import { showTitle, readingLinks, FOOTER_HTML, diplomaHTML, paintDiplomaSeals, hallHTML, paintHallSeals, recordVictory, recordGameEnd } from './screens.js';
 import { tileColor, textureTile } from './render.js';
 import { drawSeal } from './seals.js';
-import { drawWonderArt } from './wonderart.js';
+import { drawWonderArt, drawEraArt } from './wonderart.js';
 import { drawTechArt } from './techart.js';
+import { drawBuildingArt } from './buildingart.js';
 import { BASE } from './render.js';
 
 const SAVE_KEY = 'aoc2-save-v1';
@@ -33,7 +34,7 @@ const CONCEPTS = `<table>
   <tr><th>Battle</th><td>Odds are attack ÷ (attack + defense). Campuses give defenders +50%, standing guard +25%, hills +25%. Every fight leaves the whole garrison Shaken: −1 defense each for the rest of the turn, so attack in waves. Attackers: Transfer Recruiting Team (1960), Merger Task Force (1982), Private Equity Firm (2000).</td></tr>
   <tr><th>Raiders</th><td>Civ II's barbarians. <b>Diploma Mills</b> (from 1966) sell degrees with no classes and lure students away; <b>Coding Bootcamps</b> (from 2012) raid campuses near cities with promises of twelve-week tech jobs; in 2012 a <b>MOOC Wave</b> sweeps the whole map for two turns, skimming a few students everywhere; <b>Canadian Recruiters</b> cross the border with cheap tuition once international recruiting opens. All of them leave after a few turns. Keep defenders on your campuses.</td></tr>
   <tr><th>The articles</th><td>The game is a companion to Ryan M. Allen's "US Higher Ed is in the Age of Conquest" (College Towns, 2025) and "Welcome to Academe's Age of Cutthroat Competition" (The Chronicle of Higher Education, 2026). Links are on the title screen and in Game → About and credits.</td></tr>
-  <tr><th>University systems</th><td>Thirteen playable types of college, each with two exclusive advancements and its own naming arc. Every game has 8: yours, the Ivy League, the Community Colleges and five drawn at random. Directional Us (Become a "University", Regional Consolidation), Ivy League (Legacy Admissions, Early Decision), Community Colleges (Workforce Contracts, Dual Enrollment), Football Factory (Conference Realignment, Stadium Bubble), UC System (Unified System, Transfer Guarantee), Land-Grant Flagships (Flagship Designation, Extension Offices), Catholic Colleges (Jesuit Network, Sister School Merger), HBCUs (Title III Funding, Mega-Donor Wave), Protestant Colleges (Denominational Funding, Online Ministry Megacampus), Tech Institutes (Defense Lab Contracts, Startup Incubator), Online Mega U (Super Bowl Ad, Pandemic Windfall), For-Profit U (Lead Generation, The 90/10 Loophole) and Dark Academia Liberal Arts (Ivy-Covered Aesthetic, Alumni Rescue Campaign). UC, Land-Grant and Tech share National Lab; UC and Land-Grant share Out-of-State Raiding. Catholic and Protestant colleges can Establish a Football Program (no more size cap) or Quietly Drop the Denomination. Dark Academia never grows past size 16 and never becomes a "University," but earns extra Prestige every turn. Online Mega U has no size cap from 2000. For-Profit U is hit by the 2016 Federal Crackdown.</td></tr>
+  <tr><th>University systems</th><td>Thirteen playable types of college, each with two exclusive advancements and its own naming arc. Every game has 8: yours, the Ivy League, the Community Colleges and five drawn at random. Directionals (Become a "University", Regional Consolidation), Ivy League (Legacy Admissions, Early Decision), Community Colleges (Workforce Contracts, Dual Enrollment), Football Factory (Conference Realignment, Stadium Bubble), California Colleges and Universities (Unified System, Transfer Articulation Agreement), Land-Grant Flagships (Flagship Designation, Extension Offices), Catholic Colleges (Jesuit Network, Sister School Merger), HBCUs (Title III Funding, Mega-Donor Wave), Protestant Colleges (Denominational Funding, Online Ministry Megacampus), Tech Institutes (Defense Lab Contracts, Startup Incubator), Online Mega U (Super Bowl Ad, Pandemic Windfall), For-Profit U (Lead Generation, The 90/10 Loophole) and Dark Academia Liberal Arts (Ivy-Covered Aesthetic, Alumni Rescue Campaign). UC, Land-Grant and Tech share National Lab; UC and Land-Grant share Out-of-State Raiding. Catholic and Protestant colleges can Establish a Football Program (no more size cap) or Quietly Drop the Denomination. Dark Academia never grows past size 16 and never becomes a "University," but earns extra Prestige every turn. Online Mega U has no size cap from 2000. For-Profit U is hit by the 2016 Federal Crackdown.</td></tr>
   <tr><th>Starting eras</th><td>Start in 1946 for the full game, or in a later era for a shorter one. History plays out to your start year with the AI running your system, so you inherit a grown system, and the map is already known.</td></tr>
   <tr><th>Endowment</th><td>Your system's invested money. Each turn it earns a market return (bonds and savings until you learn the Endowment Model, then stocks; an Investment Office adds private equity for bigger swings). Real crashes and booms hit by era: 1973–74, the dot-com crash, 2008, the 2021 boom. A payout of 0–8% (Administration → Budget) turns part of it into Funding for your campuses. From 2018 rich private systems pay a federal endowment tax on their returns (1.4%), raised in 2026 to tiers of 1.4%, 4% and 8%; public systems never pay. Reach $250M for an Endowment Victory.</td></tr>
   <tr><th>Difficulty</th><td>Six levels on the faculty ladder, like Civ II's Chieftain to Deity: ${LEVEL_ORDER.map(id => LEVELS[id].name).join(', ')}. Easier levels make the AI build and research slower, hold off its attacks, give you a bigger start and happier students, and soften ranking and debt penalties.</td></tr>
@@ -86,9 +87,9 @@ async function start() {
       const st = game.state, P = st.player, era = eraOf(st.year).name;
       const intro = st.year > 1946 ? `You run <b>${esc(home.name)}</b> and the rest of the system.` : (CIVS[P].intro || '').replace('{home}', esc(home.name));
       const later = st.year > 1946
-        ? `<p>History has played out from 1946 to ${st.year}. You now have <b>${myCampuses().length} campus${myCampuses().length > 1 ? 'es' : ''}</b> and ${game.state.civs[P].techs.length} techs. Look around the map before you move: rivals have grown too.</p>`
+        ? `<p>History has played out from 1946 to ${st.year}. You now have <b>${myCampuses().length} campus${myCampuses().length > 1 ? 'es' : ''}</b> and ${game.state.civs[P].techs.length} advancements. Look around the map before you move: rivals have grown too.</p>`
         : `<p>Start by moving your <b>Admissions Recruiter</b> out to explore, and use your <b>Founding Committee</b> to found a second campus a few hexes away. Campuses build capital projects with Funding; click your campus to <b>hire</b> more people (one a turn, paid from the endowment). Press <b>Enter</b> or <b>End turn</b> when you're done.</p>`;
-      showEvents([{ title: `${st.year}: ${era}`, text: `<p>You lead the <b>${esc(CIVS[P].name)}</b>. ${intro}</p>${later}<p>First, your Provost needs to know what to research.</p>` }], () => researchDialog(() => nextUnit()));
+      showEvents([eraEvent({ era, title: `${st.year}: ${era}`, text: `<p>You lead the <b>${esc(CIVS[P].name)}</b>. ${intro}</p>${later}<p>First, your Provost needs to know what to research.</p>` })], () => researchDialog(() => nextUnit()));
     } else nextUnit();
   }
 
@@ -321,6 +322,7 @@ async function start() {
   const paintArt = el => { // every small picture inside a dialog: Advancements, Wonders, tiles, personnel
     el.querySelectorAll('canvas[data-tech-art]').forEach(c => drawTechArt(c, techById(c.dataset.techArt)));
     el.querySelectorAll('canvas[data-wonder-art]').forEach(c => drawWonderArt(c, c.dataset.wonderArt));
+    el.querySelectorAll('canvas[data-bart]').forEach(c => drawBuildingArt(c, c.dataset.bart));
     el.querySelectorAll('canvas[data-tile-color]').forEach(c => {
       const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.beginPath();
       for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; g[i ? 'lineTo' : 'moveTo'](20 + 19 * Math.cos(a), 20 + 19 * Math.sin(a)); }
@@ -396,15 +398,19 @@ async function start() {
       onOpen: el => { const c = el.querySelector('canvas[data-wonder]'); if (c) drawWonderArt(c, c.dataset.wonder); if (cp) { R.centerOn(...cp.hex); R.draw(); } },
       buttons: [{ label: 'Splendid' }] };
   }
+  function eraEvent(e) {
+    return { ...e, wide: true, sound: 'era', text: `<div class="wonder-bulletin"><canvas class="wonder-art" data-era-art="${esc(e.era)}"></canvas><h3>${esc(e.era)}</h3></div>${e.text}`,
+      onOpen: el => { const c = el.querySelector('canvas[data-era-art]'); if (c) drawEraArt(c, c.dataset.eraArt); } };
+  }
   function builtEvent(e) {
     const cp = game.state.campuses.find(c => c.id === e.campus);
     if (!cp || cp.civ !== game.state.player) return null;
     const done = e.kind === 'w' ? WONDERS[e.built] : BUILDINGS[e.built];
     const info = game.buildInfo(cp), y = game.campusYield(cp), turns = info.cost ? Math.max(1, Math.ceil((info.cost - cp.store) / Math.max(1, y.g))) : 0;
     return { title: `${cp.name}`, sound: 'chime',
-      text: `<p><b>${esc(cp.name)}</b> completes the <b>${esc(done ? done.name : 'project')}</b>.</p>
-        <p>${info.kind === 'campaign' ? 'Nothing else is worth building here, so its Funding goes to the endowment (Capital Campaign).' : `Next it will build <b>${esc(info.name)}</b> (${turns} turn${turns === 1 ? '' : 's'}).`}</p>`,
-      onOpen: () => { R.centerOn(...cp.hex); ui.campus = cp; ui.active = null; renderSelection(); R.draw(); },
+      text: `<div class="breakthrough">${e.kind === 'w' ? `<canvas class="wonder-thumb" data-wonder-art="${e.built}"></canvas>` : `<canvas class="tech-art big" data-bart="${e.built}"></canvas>`}<div><p><b>${esc(cp.name)}</b> completes the <b>${esc(done ? done.name : 'project')}</b>.</p>
+        <p>${info.kind === 'campaign' ? 'Nothing else is worth building here, so its Funding goes to the endowment (Capital Campaign).' : `Next it will build <b>${esc(info.name)}</b> (${turns} turn${turns === 1 ? '' : 's'}).`}</p></div></div>`,
+      onOpen: el => { paintArt(el); R.centerOn(...cp.hex); ui.campus = cp; ui.active = null; renderSelection(); R.draw(); },
       buttons: [{ label: info.kind === 'campaign' ? 'OK' : `Build ${info.name}` }, { label: 'Choose another…', act: () => setTimeout(() => openCampus(cp, { pick: true }), 0) }] };
   }
   // ----- diplomacy -----
@@ -650,7 +656,7 @@ async function start() {
       text: '<ul class="note-list">' + text.map(n => `<li>${noteIcon(n)}<span>${esc(n)}</span></li>`).join('') + '</ul>' }] : [];
     const found = techs.map(t => ({ title: 'Your Provost reports a breakthrough', onOpen: paintArt, text: `<div class="breakthrough">${techArtHTML(t.id, 'tech-art big')}<div><p>Your faculty have mastered <b>${esc(t.name)}</b>.</p><p>${esc(t.text)}</p></div></div>` }));
     const after = () => { if (!game.state.civs[game.state.player].research && game.availableTechs(game.state.player).length) researchDialog(() => nextUnit()); else nextUnit(); };
-    const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e.ranking ? rankingEvent(e) : e.victory ? victoryEvent(e) : e.talk ? talkEvent(e) : e.wonder ? wonderEvent(e) : e.built ? builtEvent(e) : e).filter(Boolean);
+    const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e.ranking ? rankingEvent(e) : e.victory ? victoryEvent(e) : e.talk ? talkEvent(e) : e.era ? eraEvent(e) : e.wonder ? wonderEvent(e) : e.built ? builtEvent(e) : e).filter(Boolean);
     const all = [...found, ...evs, ...report];
     const show = () => {
       if (game.state.over) { showEvents(all, () => endScreen()); if (!all.length) endScreen(); return; }
@@ -1183,7 +1189,7 @@ async function start() {
     },
     research: () => researchDialog(), rankings: () => rankingsDialog(), governance: () => governanceDialog(),
     'pedia-concepts': () => dialog('Collegiopedia: how higher ed works here', CONCEPTS), report: () => showEvents([{ title: 'Fiscal Year Report', tip: safeTip('report'), text: reportTable() + `<p class="small muted">The game ends in ${END_YEAR}. Score = students ÷ 250 + Prestige + 2 × endowment ($M) + 5 per campus.</p>` }]), budget: () => budgetDialog(), wonders: () => wondersDialog(),
-    'pedia-buildings': () => dialog('Collegiopedia: capital projects', `<table>${Object.values(BUILDINGS).map(b => `<tr><th>${esc(b.name)}</th><td class="small">${b.cost} Funding · ${money(b.upkeep)}/turn. ${esc(b.about)}</td></tr>`).join('')}</table>`),
+    'pedia-buildings': () => showEvents([{ title: 'Collegiopedia: capital projects', wide: true, sound: 'none', onOpen: paintArt, buttons: [{ label: 'Close' }], text: `<table>${Object.entries(BUILDINGS).map(([id, b]) => `<tr><th><canvas class="tech-art small" data-bart="${id}"></canvas> ${esc(b.name)}</th><td class="small">${b.cost} Funding · ${money(b.upkeep)}/turn. ${esc(b.about)}</td></tr>`).join('')}</table>` }]),
     'pedia-techs': () => showEvents([{ title: 'Collegiopedia: advancements', wide: true, sound: 'none', onOpen: paintArt, buttons: [{ label: 'Close' }], text: `<table>${TECHS.map(t => `<tr><th>${techArtHTML(t.id, 'tech-art small')} ${esc(t.name)}</th><td class="small">${t.year} · ${t.cost} points. ${esc(t.text)}</td></tr>`).join('')}</table>` }]),
     found: () => order('found'), road: () => order('road'), goto: () => order('goto'), gotocampus: () => order('gotocampus'), nextunit: () => { if (ui.active) order('next'); else nextUnit(); }, officehours: () => order('sentry'), activate: () => goToActiveUnit(), disband: () => order('disband'),
     help: () => dialog('How to play', `<table>

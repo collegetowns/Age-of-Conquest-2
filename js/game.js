@@ -10,7 +10,7 @@ export const eraOf = y => [...ERAS].reverse().find(e => y >= e.from);
 export const techById = id => TECHS.find(t => t.id === id);
 
 export const CIVS = {
-  directional: { name: 'Directional Us', color: '#8b1e3f',
+  directional: { name: 'Directionals', color: '#8b1e3f',
     campusNames: ['Central', 'Western', 'Eastern', 'Northern', 'Southern'],
     pitch: 'Teachers colleges that grow into regional universities. Cheap, scrappy and everywhere.',
     intro: 'You run <b>{home}</b>, a small teachers college in Michigan. The GI Bill is coming.' },
@@ -68,7 +68,7 @@ export const CIVS = {
 };
 export const PLAYABLE = ['directional', 'ivy', 'cc', 'ff', 'uc', 'landgrant', 'catholic', 'hbcu', 'protestant', 'tech', 'online', 'forprofit', 'darkacademia'];
 // the name players see in menus (some systems are renamed as the game goes on)
-export const sysLabel = id => id === 'uc' ? 'UC System' : CIVS[id] ? (CIVS[id].label || CIVS[id].name) : id;
+export const sysLabel = id => CIVS[id] ? (CIVS[id].label || CIVS[id].name) : id;
 // every game uses 8 systems: yours, the Ivy League, the Community Colleges and five others
 export const SYSTEMS_PER_GAME = 8;
 
@@ -1471,7 +1471,7 @@ export function createGame(world, opts = {}) {
       }
     });
     const era = eraOf(state.year).name;
-    if (era !== prevEra) events.push({ title: `A new era: ${era}`, text: `<p>The year is ${state.year}. ${eraBlurb(era)}</p>` });
+    if (era !== prevEra) events.push({ era, title: `A new era: ${era}`, text: `<p>The year is ${state.year}. ${eraBlurb(era)}</p>` });
     spawnIvyPlus(events);
     renameSystems(state.year);
     const stage = stageOf(P0, state.year, state.civs[P0].techs), civNow = civNameIn(P0, state.year);

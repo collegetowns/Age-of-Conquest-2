@@ -111,7 +111,17 @@ const EMBLEMS = {
     ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(0, 0.24, 0.07, 0, Math.PI * 2); ctx.fill();
   },
   hbcu(ctx, ink, light) { torch(ctx, ink, light, 0, 0, 1); }, // the torch of learning
-  ivyplus(ctx, ink, light) { star(ctx, 0, 0, 0.85, ink); },
+  ivyplus(ctx, ink, light) { // an iron gate between two brick piers
+    ctx.fillStyle = ink;
+    ctx.fillRect(-0.82, -0.35, 0.26, 1.15); ctx.fillRect(0.56, -0.35, 0.26, 1.15); // piers
+    ctx.fillRect(-0.88, -0.45, 0.38, 0.12); ctx.fillRect(0.5, -0.45, 0.38, 0.12); // caps
+    ctx.beginPath(); ctx.arc(-0.69, -0.52, 0.08, 0, Math.PI * 2); ctx.arc(0.69, -0.52, 0.08, 0, Math.PI * 2); ctx.fill(); // finials
+    ctx.strokeStyle = ink; ctx.lineWidth = 0.05;
+    for (let x = -0.46; x <= 0.47; x += 0.115) { const top = -0.15 - 0.42 * Math.cos(x / 0.56 * Math.PI / 2); ctx.beginPath(); ctx.moveTo(x, 0.8); ctx.lineTo(x, top); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 0.035, top); ctx.lineTo(x, top - 0.08); ctx.lineTo(x + 0.035, top); ctx.fill(); }
+    ctx.lineWidth = 0.06; ctx.beginPath(); ctx.moveTo(-0.56, 0.05); ctx.lineTo(0.56, 0.05); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-0.56, 0.62); ctx.lineTo(0.56, 0.62); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-0.56, -0.12); ctx.quadraticCurveTo(0, -0.7, 0.56, -0.12); ctx.stroke(); // arch
+    ctx.fillStyle = light; ctx.beginPath(); ctx.arc(0, 0.34, 0.1, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 0.04; ctx.stroke(); // crest
+  },
   megau(ctx, ink, light) { // the white whale: everyone wants to land it
     ctx.save(); ctx.scale(1.3, 1.3); ctx.translate(-0.05, -0.12); ctx.fillStyle = ink;
     ctx.beginPath(); ctx.ellipse(-0.08, 0.28, 0.62, 0.34, 0, 0, Math.PI * 2); ctx.fill(); // body

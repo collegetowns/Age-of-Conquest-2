@@ -202,6 +202,66 @@ const ART = {
     R(g, '#6a6a6a', 0, 76, W, 6);
   }
 };
+// ----- era pictures: shown when a new era begins (and at the start of a game) -----
+const ERA_ART = {
+  'Postwar Boom'(g) { // veterans line up at a row of Quonset huts while new halls go up
+    sky(g, '#8fb3d4', '#e9eef0', '#6f9a4c', 66);
+    R(g, '#b8a88a', 98, 18, 52, 48); poly(g, '#8a7a5e', [[94, 18], [124, 6], [154, 18]]); windows(g, '#4d5966', 102, 24, 7, 5, 7, 8, 3, 4);
+    R(g, '#8a6a3a', 140, 4, 2, 62); R(g, '#8a6a3a', 120, 4, 22, 2); R(g, '#555', 122, 6, 1, 14); R(g, '#c9a227', 119, 20, 6, 4); // a construction crane
+    for (let i = 0; i < 3; i++) { const x = 6 + i * 30; g.fillStyle = '#9aa0a6'; g.beginPath(); g.ellipse(x + 13, 66, 13, 12, 0, Math.PI, 0); g.fill(); R(g, '#5a5f66', x + 10, 58, 6, 8); }
+    for (let i = 0; i < 9; i++) { const x = 14 + i * 9; circ(g, '#e8c29a', x, 70, 2); R(g, '#5d6a3a', x - 2.5, 72, 5, 8); R(g, '#4b5530', x - 3, 69, 6, 1.5); R(g, '#3a2a1e', x - 2, 80, 1.5, 4); R(g, '#3a2a1e', x + 0.5, 80, 1.5, 4); }
+    R(g, '#2b3a55', 104, 74, 30, 8); R(g, '#2b3a55', 110, 70, 16, 5); R(g, '#cfe8fa', 112, 71, 5, 3); R(g, '#cfe8fa', 119, 71, 5, 3); circ(g, '#111', 110, 83, 3); circ(g, '#111', 128, 83, 3); // a 1940s sedan
+  },
+  'Access Era'(g) { // a new community college opens; students march for open admissions
+    sky(g, '#f0a860', '#fbe3b8', '#7a9a4a', 62);
+    R(g, '#d9d0b8', 70, 22, 84, 40); R(g, '#bdb39a', 70, 20, 84, 3); windows(g, '#4d6a8a', 74, 28, 12, 3, 6.5, 10, 4, 6);
+    R(g, '#2a5d9a', 90, 10, 44, 9); R(g, '#ffffff', 93, 13, 38, 3); // "Community College" sign
+    for (let i = 0; i < 10; i++) { const x = 8 + i * 8, c = ['#c8102e', '#2b5ea8', '#e3b341', '#3f8a35', '#7f77dd'][i % 5]; circ(g, i % 3 ? '#e8c29a' : '#8a5a3a', x, 66, 2); R(g, c, x - 2.5, 68, 5, 8); R(g, '#2b3a55', x - 2, 76, 1.5, 5); R(g, '#2b3a55', x + 0.5, 76, 1.5, 5); }
+    [[6, 46, 'OPEN'], [30, 44, 'ADMIT'], [54, 47, 'ALL']].forEach(([x, y, t]) => { R(g, '#5a3b1e', x + 9, y + 10, 1, 12); R(g, '#fffbe8', x, y, 20, 10); g.fillStyle = '#c8102e'; g.font = 'bold 6px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x + 10, y + 5.5); g.textAlign = 'left'; });
+    circ(g, '#fff6c2', 30, 14, 8);
+  },
+  'Loan Era'(g) { // tuition climbs, and the loan paperwork piles up
+    R(g, '#e6efe8', 0, 0, W, H); for (let x = 0; x < W; x += 10) R(g, '#d3e0d6', x, 0, 1, H); for (let y = 0; y < H; y += 10) R(g, '#d3e0d6', 0, y, W, 1);
+    g.strokeStyle = '#2a2622'; g.lineWidth = 1; g.beginPath(); g.moveTo(10.5, 6); g.lineTo(10.5, 84.5); g.lineTo(156, 84.5); g.stroke();
+    const pts = [[12, 78], [30, 74], [48, 70], [66, 62], [84, 54], [102, 42], [120, 30], [138, 18], [152, 8]];
+    g.strokeStyle = '#c8102e'; g.lineWidth = 2.5; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); poly(g, '#c8102e', [[156, 4], [146, 8], [154, 14]]);
+    g.fillStyle = '#c8102e'; g.font = 'bold 7px monospace'; g.fillText('TUITION', 112, 52);
+    for (let i = 0; i < 9; i++) { R(g, i % 2 ? '#f4efe0' : '#ebe4cf', 24 + (i % 3) - 1, 76 - i * 4, 34, 4); R(g, '#9a8f7d', 27, 77 - i * 4, 22, 1); } // the stack of loan forms
+    circ(g, '#e8c29a', 70, 52, 3); R(g, '#2b5ea8', 66, 56, 8, 12); R(g, '#2b3a55', 67, 68, 2, 9); R(g, '#2b3a55', 71, 68, 2, 9); R(g, '#f4efe0', 74, 58, 10, 7); R(g, '#9a8f7d', 76, 60, 6, 1);
+    g.fillStyle = '#3f8a35'; g.font = 'bold 10px monospace'; g.fillText('$', 80, 46); g.fillText('$', 92, 38); g.fillText('$', 60, 40);
+  },
+  'Arms Race Era'(g) { // cranes everywhere: luxury dorms, a lazy river and a climbing wall
+    sky(g, '#62a8e8', '#d4ecfb', '#6fa84d', 64);
+    [[8, 14, 30], [96, 8, 36]].forEach(([x, y, w]) => { R(g, '#c9d4e0', x, y, w, 64 - y); for (let k = y + 4; k < 62; k += 6) R(g, '#7fb3e6', x + 3, k, w - 6, 3); });
+    R(g, '#8fa0b4', 44, 24, 18, 40); [[47, 30, '#c8102e'], [54, 36, '#e3b341'], [49, 44, '#3f8a35'], [57, 50, '#2b5ea8'], [48, 56, '#c8102e']].forEach(([x, y, c]) => circ(g, c, x, y, 1.6)); // climbing wall
+    [[80, 2], [146, 4]].forEach(([x, y]) => { R(g, '#e3b341', x, y, 2, 62); R(g, '#e3b341', x - 22, y, 34, 2); R(g, '#555', x - 18, y + 2, 1, 14); R(g, '#c9a227', x - 21, y + 16, 6, 4); });
+    g.fillStyle = '#2fb0d8'; g.beginPath(); g.ellipse(100, 76, 46, 8, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = '#d9c894'; g.beginPath(); g.ellipse(100, 76, 26, 3.5, 0, 0, Math.PI * 2); g.fill();
+    [[70, 76, '#ff6b5b'], [118, 80, '#ffd24a'], [136, 74, '#7ad66b']].forEach(([x, y, c]) => { circ(g, c, x, y, 3); circ(g, '#2fb0d8', x, y, 1.2); });
+  },
+  'COVID Era'(g) { // an empty quad, and everyone on screens
+    sky(g, '#9fb6c8', '#e2e8ec', '#7d9a5a', 58);
+    R(g, '#b8a88a', 6, 20, 54, 38); windows(g, '#3d4f6b', 10, 26, 8, 3, 6, 10, 3, 5); R(g, '#d8cfb6', 26, 58, 14, 32);
+    R(g, '#f4efe0', 14, 64, 30, 10); g.fillStyle = '#c8102e'; g.font = 'bold 6px monospace'; g.textBaseline = 'top'; g.fillText('CLOSED', 18, 66.5);
+    R(g, '#2b3240', 70, 10, 84, 60); R(g, '#3d4a57', 73, 13, 78, 50);
+    for (let i = 0; i < 12; i++) { const x = 75 + (i % 4) * 19, y = 15 + Math.floor(i / 4) * 16; R(g, ['#6d8fb0', '#8a7ab0', '#6fa88a', '#b08a6d'][i % 4], x, y, 17, 14); circ(g, ['#e8c29a', '#8a5a3a', '#c99a6e'][i % 3], x + 8.5, y + 6, 3); R(g, '#2b3240', x + 5, y + 9, 7, 5); if (i % 5 === 2) R(g, '#9fd3f4', x + 6, y + 6, 5, 3); }
+    R(g, '#8a95a3', 104, 70, 16, 4); R(g, '#6b7280', 96, 74, 32, 3);
+  },
+  'The Cliff'(g) { // the demographic cliff: fewer 18-year-olds, and campuses near the edge
+    sky(g, '#c98a6a', '#f2d2a8', '#6f8a4a', 50);
+    poly(g, '#6f8a4a', [[0, 50], [96, 50], [104, 90], [0, 90]]); poly(g, '#7a6a52', [[96, 50], [104, 90], [112, 90], [100, 50]]);
+    R(g, '#2a3a55', 100, 50, 60, 40); for (let i = 0; i < 6; i++) R(g, '#3a4a6a', 104 + i * 9, 60 + (i * 7) % 24, 6, 1);
+    R(g, '#b8a88a', 18, 22, 44, 28); poly(g, '#8a7a5e', [[14, 22], [40, 10], [66, 22]]); windows(g, '#3d4f6b', 22, 28, 6, 2, 7, 10, 3, 5);
+    R(g, '#f4efe0', 70, 30, 24, 14); R(g, '#555', 81, 44, 2, 6); g.fillStyle = '#c8102e'; g.font = 'bold 5px monospace'; g.textBaseline = 'top'; g.fillText('FOR', 77, 32); g.fillText('SALE', 75, 38);
+    g.strokeStyle = '#2a2622'; g.lineWidth = 2; g.beginPath(); g.moveTo(8, 8); g.lineTo(40, 10); g.lineTo(70, 14); g.lineTo(96, 18); g.lineTo(104, 46); g.stroke(); poly(g, '#2a2622', [[100, 44], [108, 44], [105, 52]]);
+    g.fillStyle = '#2a2622'; g.font = 'bold 6px monospace'; g.fillText('18-YEAR-OLDS', 30, 2);
+  }
+};
+export const ERA_NAMES = Object.keys(ERA_ART);
+export function drawEraArt(canvas, era) {
+  const g = ctxOf(canvas);
+  (ERA_ART[era] || ERA_ART['Postwar Boom'])(g);
+  g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.strokeRect(0.5, 0.5, W - 1, H - 1);
+}
 const FALLBACK = 'gothicquad';
 
 export function drawWonderArt(canvas, id) {

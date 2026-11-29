@@ -39,11 +39,19 @@
   <h1>Higher Ed: Age of Conquest II · Art Sheet</h1>
   <p>Every picture drawn for the game, in one place. The small id under each one is how to point at it when asking for a change.</p>
 </header>
-<nav><a href="#wonders">Wonders of Higher Ed</a><a href="#advancements">Advancements</a><a href="#personnel">Personnel</a><a href="#map">Map pieces</a><a href="#seals">System seals</a></nav>
+<nav><a href="#eras">Eras</a><a href="#wonders">Wonders of Higher Ed</a><a href="#capital">Capital Projects</a><a href="#advancements">Advancements</a><a href="#personnel">Personnel</a><a href="#raiders">Raiders</a><a href="#map">Map pieces</a><a href="#seals">System seals</a></nav>
 <main>
+  <h2 id="eras">Eras</h2>
+  <p class="note">Shown when a new era begins and at the start of a game.</p>
+  <div class="grid wonders" id="g-eras"></div>
+
   <h2 id="wonders">Wonders of Higher Ed</h2>
   <p class="note">Shown in the bulletin when a Wonder is finished and as thumbnails in World → Wonders. Drawn at 160×90 pixels.</p>
   <div class="grid wonders" id="g-wonders"></div>
+
+  <h2 id="capital">Capital Projects</h2>
+  <p class="note">Shown in the campus build list, the campus's list of capital projects, Collegiopedia and the "project complete" popup.</p>
+  <div class="grid techs" id="g-capital"></div>
 
   <h2 id="advancements">Advancements</h2>
   <p class="note">The background color marks the era: tan Postwar Boom, orange Access Era, teal Loan Era, blue Arms Race, purple COVID Era, gray The Cliff. Several share a motif (the id after "motif" shows which); those are the easiest to make distinct.</p>
@@ -51,6 +59,10 @@
 
   <h2 id="personnel">Personnel</h2>
   <div class="grid small-grid" id="g-units"></div>
+
+  <h2 id="raiders">Raiders</h2>
+  <p class="note">The outside threats that wander in by era (Civ II's barbarians), shown in their gray color as on the map.</p>
+  <div class="grid small-grid" id="g-raiders"></div>
 
   <h2 id="map">Map pieces</h2>
   <div class="grid small-grid" id="g-map"></div>
@@ -60,8 +72,10 @@
 </main>
 <script type="module">
   import { WONDERS, TECHS } from './js/rules.js';
-  import { UNITS, CIVS, PLAYABLE } from './js/game.js';
-  import { drawWonderArt } from './js/wonderart.js';
+  import { UNITS, CIVS, PLAYABLE, BARB, BARB_UNITS } from './js/game.js';
+  import { BUILDINGS } from './js/rules.js';
+  import { drawWonderArt, drawEraArt, ERA_NAMES } from './js/wonderart.js';
+  import { drawBuildingArt } from './js/buildingart.js';
   import { drawTechArt, TECH_MOTIFS } from './js/techart.js';
   import { loadSprites } from './js/sprites.js';
   import { drawSeal } from './js/seals.js';
@@ -69,6 +83,8 @@
   const card = (host, html) => { const d = document.createElement('div'); d.className = 'card'; d.innerHTML = html; host.appendChild(d); return d; };
   const civName = id => (CIVS[id] && (CIVS[id].label || CIVS[id].name)) || id;
 
+  ERA_NAMES.forEach(e => { const d = card(document.getElementById('g-eras'), `<canvas></canvas><b style="margin-top:8px">${esc(e)}</b>`); drawEraArt(d.querySelector('canvas'), e); });
+  Object.entries(BUILDINGS).forEach(([id, b]) => { const d = card(document.getElementById('g-capital'), `<canvas></canvas><div><b>${esc(b.name)}</b><div class="id">${id}</div></div>`); drawBuildingArt(d.querySelector('canvas'), id); });
   Object.entries(WONDERS).forEach(([id, w]) => {
     const d = card(document.getElementById('g-wonders'), `<canvas></canvas><b style="margin-top:8px">${esc(w.name)}${w.civ ? `<span class="tag">${esc(civName(w.civ))} only</span>` : ''}</b><div class="id">${id}</div>`);
     drawWonderArt(d.querySelector('canvas'), id);
@@ -83,6 +99,7 @@
     const c = d.querySelector('canvas'), sp = sprites.get(name, tint); c.width = sp.width; c.height = sp.height; c.getContext('2d').drawImage(sp, 0, 0);
   };
   const unitSprites = new Set();
+  Object.values(BARB_UNITS).forEach(u => { unitSprites.add(u.sprite); try { put(document.getElementById('g-raiders'), u.sprite, u.name, BARB.color); } catch (e) { } });
   Object.values(UNITS).forEach(u => { unitSprites.add(u.sprite); put(document.getElementById('g-units'), u.sprite, u.name, '#c2410c'); });
   ['city', 'suburb', 'rural', 'woods', 'scrub', 'desert', 'swamp', 'mountain', 'hills', 'waves', 'grants', 'donations', 'campus', 'hut', 'ivyplus', 'ruins', 'consultant']
     .filter(n => !unitSprites.has(n)).forEach(n => { try { put(document.getElementById('g-map'), n, n[0].toUpperCase() + n.slice(1), n === 'campus' ? '#14286e' : undefined); } catch (e) { } });

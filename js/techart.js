@@ -33,6 +33,18 @@ const MOTIF = {
   webcam(g) { MOTIF.laptop(g); circ(g, INK, 16, 5, 2); person(g, 16, 11, BLUE); },
   robot(g) { R(g, '#b8c4d0', 7, 8, 18, 15); R(g, '#3d4a57', 9, 11, 14, 7); circ(g, '#7ad6ff', 13, 14, 2); circ(g, '#7ad6ff', 19, 14, 2); R(g, '#7ad6ff', 12, 19, 8, 1); R(g, '#8a95a3', 15, 3, 2, 5); circ(g, RED, 16, 3, 2); R(g, '#8a95a3', 4, 13, 3, 6); R(g, '#8a95a3', 25, 13, 3, 6); R(g, '#8a95a3', 11, 23, 10, 5); },
   badge(g) { circ(g, GOLD, 16, 13, 9); circ(g, '#f6d77a', 16, 13, 6); poly(g, BLUE, [[10, 19], [14, 21], [12, 30], [9, 27]]); poly(g, BLUE, [[22, 19], [18, 21], [20, 30], [23, 27]]); poly(g, '#b8860b', [[16, 8], [17.5, 12], [21, 12], [18, 14.5], [19, 18], [16, 16], [13, 18], [14, 14.5], [11, 12], [14.5, 12]]); },
+  tvball(g) { MOTIF.tv(g); R(g, '#3d8a35', 7, 11, 14, 12); for (let x = 9; x < 21; x += 3) R(g, '#fff', x, 11, 1, 12); g.fillStyle = '#7a3b1e'; g.beginPath(); g.ellipse(14, 17, 5, 3, -0.4, 0, Math.PI * 2); g.fill(); R(g, '#fff', 12, 16, 4, 1); },
+  coinsmed(g) { for (let i = 0; i < 4; i++) { R(g, '#b8860b', 5, 22 - i * 4, 12, 4); R(g, GOLD, 5, 22 - i * 4, 12, 2); } for (let i = 0; i < 3; i++) { R(g, '#b8860b', 16, 23 - i * 4, 12, 4); R(g, GOLD, 16, 23 - i * 4, 12, 2); }
+    circ(g, '#fff', 22, 8, 6); R(g, RED, 20.5, 4, 3, 8); R(g, RED, 18, 6.5, 8, 3); },
+  puzzle(g) { // two pieces sliding together
+    const [r0, g0, b0] = g.getImageData(4, 28, 1, 1).data; R(g, RED, 21, 8, 9, 17); circ(g, `rgb(${r0},${g0},${b0})`, 21, 16.5, 3.4);
+    R(g, BLUE, 2, 8, 12, 17); circ(g, BLUE, 15.5, 16.5, 3); R(g, '#1f4a88', 2, 23, 12, 2); R(g, '#9a0c22', 21, 23, 9, 2);
+    line(g, '#fff', 1.3, [[6, 4], [12, 4]]); poly(g, '#fff', [[12, 2], [15, 4], [12, 6]]); line(g, '#fff', 1.3, [[26, 28], [20, 28]]); poly(g, '#fff', [[20, 26], [17, 28], [20, 30]]);
+  },
+  crosscoins(g) { for (let i = 0; i < 3; i++) { R(g, '#b8860b', 3, 24 - i * 4, 11, 4); R(g, GOLD, 3, 24 - i * 4, 11, 2); } for (let i = 0; i < 2; i++) { R(g, '#b8860b', 19, 24 - i * 4, 11, 4); R(g, GOLD, 19, 24 - i * 4, 11, 2); } R(g, '#f4efe0', 14, 3, 4, 22); R(g, '#f4efe0', 9, 8, 14, 4); R(g, '#d8cfb0', 17, 3, 1, 22); },
+  buildings(g) { const b = (x, y, s) => { poly(g, '#d8cfb6', [[x - 1, y + 4 * s], [x + 5 * s, y], [x + 10 * s + 1, y + 4 * s]]); for (let i = 0; i < 3; i++) R(g, PAPER, x + 1 + i * 3 * s, y + 4 * s, 1.5 * s, 6 * s); R(g, '#bdb39a', x, y + 10 * s, 10 * s, 1.5); };
+    b(3, 6, 1); b(19, 6, 1); b(3, 18, 1); b(19, 18, 1); },
+  bigbuilding(g) { poly(g, '#d8cfb6', [[1, 11], [16, 2], [31, 11]]); R(g, '#e9e2cf', 2, 11, 28, 3); circ(g, GOLD, 16, 8, 1.5); for (let i = 0; i < 7; i++) R(g, PAPER, 3.5 + i * 3.8, 14, 2.4, 12); R(g, '#bdb39a', 1, 26, 30, 2); R(g, '#a89f86', 0, 28, 32, 2); },
   exchange(g) { // two arrows trading places
     R(g, PAPER, 3, 5, 9, 9); R(g, '#9a8f7d', 5, 8, 5, 1); R(g, '#9a8f7d', 5, 10, 4, 1); R(g, PAPER, 20, 18, 9, 9); R(g, '#9a8f7d', 22, 21, 5, 1); R(g, '#9a8f7d', 22, 23, 4, 1);
     line(g, BLUE, 2.5, [[13, 9], [24, 9], [24, 15]]); poly(g, BLUE, [[20, 14], [28, 14], [24, 18]]);
@@ -70,14 +82,14 @@ const MOTIF = {
 };
 const TECH_MOTIF = {
   gibill: 'diploma', fedresearch: 'flask', alumni: 'people', greatbooks: 'book', bridges: 'bridge', masterplan: 'blueprint',
-  openadmissions: 'door', coeducation: 'pair', affirmative: 'handshake', newdepts: 'building', becomeuniv: 'building',
+  openadmissions: 'door', coeducation: 'pair', affirmative: 'handshake', newdepts: 'buildings', becomeuniv: 'bigbuilding',
   enrollmgmt: 'chart', adjunctification: 'briefcase', tvcontracts: 'tv', branding: 'megaphone', intlagents: 'globe', opm: 'laptop',
   moocs: 'play', endowment: 'coins', testoptional: 'test', hyflex: 'webcam', genai: 'robot', adultlearners: 'badge',
-  progprior: 'checklist', hedgefund: 'stocks', regional: 'pin', legacy: 'crest', earlydecision: 'envelope', workforce: 'gear',
+  progprior: 'checklist', hedgefund: 'stocks', regional: 'puzzle', legacy: 'crest', earlydecision: 'envelope', workforce: 'gear',
   dualenroll: 'bus', realignment: 'arrows', stadiumbubble: 'stadium', unified: 'network', transferguarantee: 'exchange', flagship: 'flag',
   extension: 'barn', jesuit: 'cross', sistermerger: 'merge', nationallab: 'atom', outofstate: 'pin', football: 'football',
-  dropdenom: 'nocross', denomfunding: 'cross', onlineministry: 'play', defenselab: 'rocket', incubator: 'bulb', superbowl: 'tv',
-  windfall: 'coins', leadgen: 'phone', ninetyten: 'ninety', ivycovered: 'ivy', alumnirescue: 'lifebuoy', title3: 'scroll', megadonor: 'gift'
+  dropdenom: 'nocross', denomfunding: 'crosscoins', onlineministry: 'play', defenselab: 'rocket', incubator: 'bulb', superbowl: 'tvball',
+  windfall: 'coinsmed', leadgen: 'phone', ninetyten: 'ninety', ivycovered: 'ivy', alumnirescue: 'lifebuoy', title3: 'scroll', megadonor: 'gift'
 };
 export const TECH_MOTIFS = TECH_MOTIF;
 
