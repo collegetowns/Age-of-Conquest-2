@@ -407,3 +407,5 @@ html.small-note, html.small-note body { overflow: auto; }
 [data-bhover].hl { background: #fff3c4; box-shadow: inset 3px 0 0 #f2c230; }
 .cs-opt.barred { opacity: .6; filter: grayscale(.8); cursor: not-allowed; }
 .cs-opt.barred b { text-decoration: line-through; }
+
+.cs .title .long-name { font-size: .7em; font-weight: normal; opacity: .85; letter-spacing: 0; text-transform: none; }

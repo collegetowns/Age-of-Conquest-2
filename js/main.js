@@ -339,7 +339,7 @@ async function start() {
     const cp = game.campusAt(c, r);
     const roadTxt = (game.hasRoad(c, r) && !cp ? (game.interstateSet.has(c + ',' + r) && game.state.year >= 1956 ? ' · Interstate' : ' · Feeder Road') : '') + (game.isLandscaped(c, r) ? ' · Landscaped' : '');
     box.innerHTML = `
-      ${cp ? `<b>${esc(cp.name)}</b> <span class="muted">(${esc(CIVS[cp.civ].name)}, size ${cp.size})</span><br>${cp.civ !== game.state.player && fog[r][c] === 2 ? `<span class="small">${game.enemyUnitsAt(game.state.player, c, r).length ? `Defended by ${game.enemyUnitsAt(game.state.player, c, r).length} unit(s)` : '<b>Undefended</b>'}</span><br>` : ''}` : ''}
+      ${cp ? `<b>${esc(cp.name)}</b>${game.longName(cp) ? ` <i>${esc(game.longName(cp))}</i>` : ''} <span class="muted">(${esc(CIVS[cp.civ].name)}, size ${cp.size})</span><br>${cp.civ !== game.state.player && fog[r][c] === 2 ? `<span class="small">${game.enemyUnitsAt(game.state.player, c, r).length ? `Defended by ${game.enemyUnitsAt(game.state.player, c, r).length} unit(s)` : '<b>Undefended</b>'}</span><br>` : ''}` : ''}
       ${(() => { const i = game.hutAt(c, r); if (i < 0) return ''; const h = game.state.huts[i]; return `<b>${esc(h[2] || 'Independent College')}</b> <span class="muted">(${h[2] ? 'Independent College, ' : ''}move a staffer here)</span>${h[3] ? `<div class="small muted">From ${esc(h[3])}</div>` : ''}<br>`; })()}
       <b>${info.name}</b>${feature && d !== 'W' ? ` · ${feature}` : ''}${roadTxt}
       <div class="yields"><span>Students <b>${y.s}</b></span><span>Funding <b>${y.g}</b></span><span>Philanthropy <b>${y.d}</b></span></div>

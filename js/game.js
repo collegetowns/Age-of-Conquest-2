@@ -19,7 +19,7 @@ export const CIVS = {
     pitch: 'Old, rich, and single-digit admission rates. Wins on Prestige and endowment, not enrollment.',
     intro: 'You run <b>{home}</b>, three centuries old and very aware of it. Stay selective, stay rich, stay on top.' },
   cc: { name: 'Community Colleges', color: '#0f766e',
-    campusNames: ['Tri-County', 'Gateway', 'Lakeland', 'Valley View', 'Prairie Ridge', 'Riverbend', 'Twin Oaks', 'Mid-State', 'Cedar Valley', 'Harbor'],
+    campusNames: ['Tri-County', 'Gateway', 'Lakeland', 'Valley View', 'Prairie Ridge', 'Riverbend', 'Twin Oaks', 'Mid-State', 'Cedar Valley', 'Harbor', 'Heartland', 'Northshore', 'Three Rivers Valley', 'Pine Ridge', 'Westfield', 'Lakeshore', 'Bluestem', 'Crossroads'], namesThen: 'place',
     pitch: 'The backbone of access, everywhere. Three campuses to start, campuses in every county, huge enrollment and little Prestige.',
     intro: 'You run <b>{home}</b> and two sister junior colleges. Open doors, low tuition, everywhere at once.' },
   ff: { name: 'Football Factory', color: '#c2410c',
@@ -39,7 +39,7 @@ export const CIVS = {
     pitch: 'Small, steady and loyal. Capped at size 16 unless they start a football program.',
     intro: 'You run <b>{home}</b>, a small Catholic academy in Indiana. The nuns run a tight budget.' },
   hbcu: { name: 'HBCUs', color: '#be185d',
-    campusNames: ['Jubilee', 'Excelsior', 'Freedom Hill', 'Tidewater', 'Piedmont', 'Magnolia', 'Uplift', 'Sea Islands'],
+    campusNames: ['Jubilee', 'Excelsior', 'Freedom Hill', 'Tidewater', 'Piedmont', 'Magnolia', 'Uplift', 'Sea Islands', 'Delta', 'Lowcountry', 'Bayou', 'Morning Star', 'Mount Zion', 'Liberty Hill', 'Harmony', 'Hilltop'], namesThen: 'place',
     pitch: 'Historically Black colleges in the South. Underfunded early, strong Prestige and a late Mega-Donor wave.',
     intro: 'You run <b>{home}</b> in Atlanta, a normal and industrial institute that states fund far less than they should.' },
   protestant: { name: 'Protestant Colleges', color: '#78350f',
@@ -47,7 +47,7 @@ export const CIVS = {
     pitch: 'Small Christian colleges on hopeful Texas hilltops. Capped at size 16 unless they start a football program.',
     intro: 'You run <b>{home}</b>, a small Bible college on a Texas hilltop.' },
   tech: { name: 'Tech Institutes', color: '#dc2626',
-    campusNames: ['Three Rivers', 'Steel Valley', 'Ohio Valley', 'Iron Range', 'Rust Belt', 'Allegheny Plateau', 'Great Lakes', 'Coal Hollow'],
+    campusNames: ['Three Rivers', 'Steel Valley', 'Ohio Valley', 'Iron Range', 'Rust Belt', 'Allegheny Plateau', 'Great Lakes', 'Coal Hollow', 'Monongahela', 'Cuyahoga', 'Kanawha', 'Wabash', 'Lackawanna', 'Susquehanna', 'Erie', 'Genesee'], namesThen: 'place',
     pitch: 'Engineering schools that start as polytechnics and end as three- and four-letter brands. Start with two campuses; each Science Building adds +2 Prestige a turn.',
     intro: 'You run <b>{home}</b>, a polytechnic in Pittsburgh where the steel mills still smoke, and a second campus in the hills to the south. Your labs are your reputation: every Science Building adds +2 Prestige a turn.' },
   online: { name: 'Online Mega U', label: 'Online Mega U', color: '#06b6d4',
@@ -294,6 +294,12 @@ export function createGame(world, opts = {}) {
     for (const pre of ['', 'Upper ', 'Lower ', 'Greater ', 'Far ', 'New ']) if (!used.includes(pre + base)) return pre + base;
     return base + ' ' + state.year;
   }
+  // The long form behind a Tech Institutes acronym (MIT → Monongahela Institute of Technology); null when the name is already spelled out.
+  function longName(cp) {
+    if (!cp.base || cp.civ !== 'tech') return null;
+    const long = `${cp.base} Institute of Technology`;
+    return cp.name !== long && !cp.name.includes(cp.base) ? long : null;
+  }
   function fullName(cp) {
     if (!cp.base) return cp.name;
     const c = state.civs[cp.civ];
@@ -325,7 +331,7 @@ export function createGame(world, opts = {}) {
       for (const n of mix) if (!used.has(n)) return take(n);
     }
     const words = list.map(n => n.split(' '));
-    for (let i = 0; i < list.length; i++) for (let j = 0; j < list.length; j++) {
+    if (then !== 'place') for (let i = 0; i < list.length; i++) for (let j = 0; j < list.length; j++) {
       if (i === j || words[i].length < 2 || words[j].length < 2) continue;
       const n = [...words[i].slice(0, -1), words[j][words[j].length - 1]].join(' ');
       if (!used.has(n) && !list.includes(n)) return take(n);
@@ -1758,7 +1764,7 @@ export function createGame(world, opts = {}) {
   updateFog();
   const api = { barredOptions, hire, canHire, hireCost, personnelOptions, campusSecurity, firstProject, giftAmount, summerMelt, hasRetention, atWar, relOf, declare, propose, proposals, answer, checkContact, strengthOf, repWord, attitudeWord, STATUS,
     state, world, siteOk, ring: ringHexes, moodOf, setGov, senateVote, rankScores, adjacentRivals, attack, canAttack, attackOdds, enemyUnitsAt, defenseOf, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
-    campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, interstateLinks, findPath, advance, setGoto, pathTurns, passable, canFound, found, startRoad, startLandscape, landscapeWhy, isLandscaped, landSet,
+    campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, interstateLinks, findPath, advance, setGoto, pathTurns, passable, canFound, found, longName, startRoad, startLandscape, landscapeWhy, isLandscaped, landSet,
     endTurn, startTurnUnits, updateFog, moveCost, buildOptions, buildInfo, buyPrice, sellBuilding, availableTechs, setResearch, knows, ownsWonder
   };
   if (!opts.saved && state.startYear > 1946) fastForward(state.startYear);

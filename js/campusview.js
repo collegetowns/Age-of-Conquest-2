@@ -239,7 +239,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
     host.innerHTML = `
     <div class="cs" role="dialog" aria-label="${esc(cp.name)}">
       <header class="titlebar" style="background:${CIVS[cp.civ].color}">
-        <span class="title">${esc(cp.name)}</span>
+        <span class="title">${esc(cp.name)}${game.longName(cp) ? `<span class="long-name"> · ${esc(game.longName(cp))}</span>` : ''}</span>
         <span class="title-info">${esc(CIVS[cp.civ].name)} · ${game.campusType(cp)} · size ${cp.size} of ${cap >= 99 ? 'no cap' : cap} · ${game.state.year}</span>
         <span class="cs-nav"><button class="btn small" data-cs="prev" aria-label="Previous campus">◀</button><button class="btn small" data-cs="next" aria-label="Next campus">▶</button><button class="btn small" data-cs="close">Close <kbd>Esc</kbd></button></span>
       </header>
