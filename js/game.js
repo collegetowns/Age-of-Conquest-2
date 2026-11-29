@@ -26,7 +26,7 @@ export const CIVS = {
     campusNames: ['The Nittany Tide', 'The Crimson Buckeyes', 'The Boomer Horns', 'The Thundering Gators', 'The Golden Wolverines', 'The Mighty Hurricanes', 'The Fighting Bears', 'The Rolling Badgers'],
     pitch: 'A state college in the Deep South that is really a football team. Philanthropy and aggression.',
     intro: 'You run <b>{home}</b>, a sleepy state college with a very loud football coach.' },
-  uc: { name: 'California Colleges and Universities', color: '#2563eb',
+  uc: { name: 'California Collective', color: '#2563eb',
     campusNames: ['Barstow', 'Needles', 'Weed', 'Lodi', 'Blythe', 'Truckee', 'Eureka', 'Yreka', 'Coalinga'],
     pitch: 'California public higher ed. Grows fast with the Master Plan; the name changes as it goes.',
     intro: 'You run <b>{home}</b>, one of California\'s small state colleges. A Master Plan is coming.' },
@@ -94,9 +94,9 @@ const STAGES = {
   forprofit: [[1946, 'Secretarial School', '{b} Secretarial School'], [1966, 'Career Institute', '{b} Career Institute'], [1982, 'University', '{b} University'], [2010, 'Global University', '{b} Global University']],
   darkacademia: [[1946, 'College', '{b} College']]
 };
-// The UC civ itself is renamed as it goes: California Colleges and Universities → Kerr's Master Plan → UC System.
+// The UC civ itself is renamed as it goes: California Collective → Kerr's Master Plan → UC System.
 const CIV_NAMES = {
-  uc: [[1946, 'California Colleges and Universities'], [1960, "Kerr's Master Plan"], [1970, 'UC System']],
+  uc: [[1946, 'California Collective'], [1960, "Kerr's Master Plan"], [1970, 'UC System']],
   online: [[1946, 'Sleepy Little Regional College'], [1982, 'College of Continuing Education'], [2000, 'Online Mega U']],
   forprofit: [[1946, 'Secretarial and Trade Schools'], [1966, 'Career Institutes'], [1982, 'For-Profit U'], [2010, 'Global University']]
 };
@@ -531,7 +531,8 @@ export function createGame(world, opts = {}) {
     if (knows(civ, 'ndea')) { t.research += 1; if (cp.buildings.includes('science')) t.s += 1; }
     if (knows(civ, 'promise')) t.s += 2;
     if (state.flags.nil && cp.buildings.includes('stadium')) t.g += 2;
-    if (state.flags.tvrights && cp.buildings.includes('stadium')) t.d += 1; // TV and NIL money (more upkeep is in the economy)
+    if (state.flags.tvrights && cp.buildings.includes('stadium')) t.d += 1;
+    if (civ === 'protestant' && cp.buildings.includes('gradschool')) { t.d -= 2; t.prestige -= 1; } // mission drift: the denomination and its donors object // TV and NIL money (more upkeep is in the economy)
     if ((civ === 'online' || civ === 'megau') && state.year >= 2000) t.s += 4 + cp.size * 4; // online students need no dorms, dining halls or nearby towns, and come from everywhere
     if (civ === 'forprofit' && state.year >= 1982 && state.year < 2016) t.s += 3; // federal aid floods in until the crackdown
     t.s += fx(civ, 'sAll'); t.g += fx(civ, 'gAll'); t.d += fx(civ, 'dAll'); t.research += fx(civ, 'researchAll');
@@ -573,7 +574,8 @@ export function createGame(world, opts = {}) {
   const NOT_FOR = {
     online: { 'u:faculty': 'Online Mega U doesn\'t do tenure. Courses are taught by whoever is logged in.', 'b:quonset': 'No dorms. The students live wherever their Wi-Fi is.', 'b:tower': 'No dorms. The students live wherever their Wi-Fi is.', 'b:stadium': 'The team plays esports in a Discord server.', 'b:parking': 'Nobody drives here. Nobody comes here.', 'b:recwall': 'The rec center is a fitness app with a 7-day free trial.' },
     forprofit: { 'u:faculty': 'For-Profit U doesn\'t do tenure. Faculty are "learning facilitators" on one-term contracts.', 'b:stadium': 'Shareholders vetoed the football team.' },
-    darkacademia: { 'b:online': 'Dark Academia refuses to teach anything over Zoom.', 'b:parking': 'Bicycles and long, brooding walks only.', 'b:stadium': 'Sports? There is a rowing club and a croquet lawn.', 'b:tower': 'Brutalism is beneath us.' },
+    darkacademia: { 'b:gradschool': 'Dark Academia is for undergraduates: candlelit seminars, no MBAs.', 'b:online': 'Dark Academia refuses to teach anything over Zoom.', 'b:parking': 'Bicycles and long, brooding walks only.', 'b:stadium': 'Sports? There is a rowing club and a croquet lawn.', 'b:tower': 'Brutalism is beneath us.' },
+    catholic: { 'b:gradschool': 'The Catholic Colleges keep to the undergraduate liberal arts.' },
     megau: { 'u:faculty': 'Online Mega U doesn\'t do tenure.' }
   };
   const notFor = (civ, key) => (NOT_FOR[civ] || {})[key] || null;
@@ -588,6 +590,7 @@ export function createGame(world, opts = {}) {
       if (b.needs && !b.needs.every(n => cp.buildings.includes(n))) return;
       if (b.notUrban && campusType(cp) === 'Urban Campus') return;
       if (b.needsCity && !area(cp).some(h => world.devAt(...h) === 'C')) return;
+      if (b.minSize && cp.size < b.minSize) return;
       out.push({ key: 'b:' + id, kind: 'building', name: b.name, cost: costOf(civ, b.cost), upkeep: b.upkeep, about: b.about });
     });
     Object.entries(WONDERS).forEach(([id, w]) => {
@@ -1180,6 +1183,7 @@ export function createGame(world, opts = {}) {
     const tuitionTotal = Object.keys(state.civs).reduce((a, id) => { const c = state.civs[id]; return a + (c.dead ? 0 : c.budget.tuition); }, 0) / Object.keys(state.civs).length;
     const enrolled = state.campuses.reduce((a, c) => a + c.size, 0);
     state.debt += enrolled * tuitionTotal / 100 * 0.6;
+    state.debt += state.campuses.filter(c => c.buildings.includes('gradschool')).length * 0.8; // Grad PLUS: graduate borrowing has no cap
     if (state.debtCrisis > 0) state.debtCrisis--;
     if (state.debt >= 500 && !state.debtCrisis) {
       state.debtCrisis = 4; state.debt = 250;
@@ -1548,7 +1552,7 @@ export function createGame(world, opts = {}) {
     once('prop13', 1978, () => {
       state.flags.stateCut = { until: 1986, pct: 0.2 };
       return { title: 'The Tax Revolt', brief: 'Proposition 13 and the tax revolt: public universities lose state money until 1986.',
-        text: '<p>California voters pass <b>Proposition 13</b>, capping property taxes, and other states follow. State budgets tighten, and public universities start shifting costs onto tuition.</p><p>Public systems (Land-Grant, Directionals, California Colleges and Universities, Community Colleges, HBCUs and Tech Institutes) lose <b>20% of their Funding</b> until 1986. Raising tuition in the budget makes up some of it.</p>' };
+        text: '<p>California voters pass <b>Proposition 13</b>, capping property taxes, and other states follow. State budgets tighten, and public universities start shifting costs onto tuition.</p><p>Public systems (Land-Grant, Directionals, California Collective, Community Colleges, HBCUs and Tech Institutes) lose <b>20% of their Funding</b> until 1986. Raising tuition in the budget makes up some of it.</p>' };
     }, publicHit);
     once('tvrights', 1984, () => (state.flags.tvrights = true, { title: 'NCAA v. Board of Regents', brief: 'The Supreme Court lets schools sell their own football TV rights.',
       text: '<p>The Supreme Court ends the NCAA\'s control of football on TV. Big programs sell their own games, and the money flows.</p><p>Football Stadiums now give <b>+1 Philanthropy</b> more.</p>' }), () => alive(['ff', ...new Set(state.campuses.filter(c => c.buildings.includes('stadium')).map(c => c.civ))]));

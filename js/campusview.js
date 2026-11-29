@@ -38,6 +38,7 @@ const LOOK = {
   'w:lazyriver': { w: 2.2, d: 2.2, h: 0, c: '#3b9ad6', roof: 'river' },
   'w:starchitect': { w: 2.2, d: 2, h: 70, c: '#b9c4cf', roof: 'wavy', win: '#2f3b4a' },
   'w:bigendowment': { w: 1.6, d: 1.6, h: 110, c: '#1f2a36', roof: 'flat', win: '#e2b93b' },
+  gradschool: { w: 2, d: 1.6, h: 48, c: '#5a5f7a', roof: 'gable', win: '#f3e3b0' },
   clearance: { w: 2, d: 1.6, h: 34, c: '#c9b48a', roof: 'flat', win: '#f3e3b0' },
   innovation: { w: 1.8, d: 1.6, h: 70, c: '#7fb3e6', roof: 'flat', win: '#e8f4ff' },
   luxapts: { w: 2.1, d: 1.6, h: 58, c: '#e9e2cf', roof: 'flat', win: '#4d6a8a' },

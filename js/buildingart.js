@@ -55,6 +55,9 @@ const ART = {
     g.strokeStyle = '#1f2933'; g.lineWidth = 1.5; [3, 6].forEach(r => { g.beginPath(); g.arc(16, 19, r, -Math.PI * .8, -Math.PI * .2); g.stroke(); }); circ(g, '#1f2933', 16, 19, 1.2); },
   investment(g) { R(g, '#cfe0ef', 0, 0, S, S); R(g, '#2f3b4a', 8, 2, 16, 28); for (let y = 4; y < 28; y += 3) R(g, '#8fbbe2', 10, y, 12, 1.5);
     R(g, 'rgba(20,24,31,.85)', 1, 10, 14, 10); line(g, '#4ade80', 1.2, [[2, 18], [5, 15], [8, 16], [11, 12], [14, 11]]); circ(g, GOLD, 25, 25, 4); R(g, '#8a6508', 24.3, 22.5, 1.4, 5); },
+  gradschool(g) { backdrop(g); R(g, '#5a5f7a', 4, 10, 24, 14); poly(g, '#3f4359', [[2, 10], [16, 3], [30, 10]]); win(g, LIT, 6, 13, 6, 2, 3.8, 5, 2, 3); R(g, '#2a2622', 14, 18, 4, 6);
+    poly(g, INK, [[8, 26], [16, 23], [24, 26], [16, 29]]); R(g, INK, 13, 27, 6, 3); R(g, GOLD, 23, 26, 1, 4); // a mortarboard on the lawn
+    R(g, '#e8f5e0', 22, 1, 9, 6); g.fillStyle = GREEN; g.font = 'bold 6px monospace'; g.textBaseline = 'top'; g.fillText('$', 24.5, 1.2); },
   clearance(g) { R(g, '#a9cde8', 0, 0, S, 22); R(g, '#8c8577', 0, 22, S, 10); R(g, '#c9b48a', 16, 6, 14, 16); win(g, LIT, 18, 8, 3, 3, 4, 4, 2, 2);
     [[2, 16], [8, 18]].forEach(([x, y]) => { R(g, '#a8a090', x, y, 5, 6); poly(g, '#7d7468', [[x - 1, y], [x + 2.5, y - 3], [x + 6, y]]); }); R(g, '#f2b705', 2, 24, 10, 4); R(g, INK, 1, 28, 12, 2); R(g, '#c8102e', 13, 20, 2, 8); R(g, '#fff', 13, 22, 2, 1); },
   innovation(g) { R(g, '#cfe0ef', 0, 0, S, S); R(g, '#6fa84d', 0, 28, S, 4); R(g, '#7fb3e6', 3, 8, 9, 20); R(g, '#9fd3f4', 13, 3, 9, 25); R(g, '#5f8fb8', 23, 12, 7, 16);
