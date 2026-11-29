@@ -139,7 +139,7 @@ const STAGE_NOTES = {
 
 // Where each civ starts: [u, v, size]. Places in data/map.json are used where they exist.
 export const START_SPOTS = {
-  uc: [[13.4, 25.2, 2]],
+  uc: [[13.4, 25.2, 2], [15.2, 29.2, 2]], // a northern and a southern flagship from the start
   landgrant: [[42.4, 21.5, 2]],
   catholic: [[54.3, 22.7, 2]],
   hbcu: [[59.3, 31.5, 2]],
@@ -904,6 +904,7 @@ export function createGame(world, opts = {}) {
   // Can this civ's Groundskeepers landscape here? Land, inside its own Recruitment Territory, not a campus, not done already.
   function landscapeWhy(civ, c, r) {
     if (!world.inside(c, r) || world.isWater(c, r)) return 'Groundskeepers can only landscape land.';
+    if (world.devAt(c, r) === 'C') return 'City tiles are all pavement and high-rises: there is nothing to landscape.';
     if (campusAt(c, r)) return 'Campuses keep their own grounds. Landscape a tile in the Recruitment Territory around one.';
     if (landSet.has(c + ',' + r)) return 'This tile is already landscaped.';
     if (!state.campuses.some(cp => cp.civ === civ && world.distHex(cp.hex, [c, r]) <= campusRadius(cp) + 0.05)) return 'Groundskeepers only landscape tiles in your own Recruitment Territory.';
