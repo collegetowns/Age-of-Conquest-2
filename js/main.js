@@ -809,22 +809,29 @@ async function start() {
   function endScreen() {
     audio.playMusic('end');
     const o = game.state.over; if (!o) return;
-    const st = game.state, report = game.fiscalReport(), alive = st.campuses.some(c => c.civ === st.player);
+    const st = game.state, report = game.fiscalReport(), alive = st.campuses.some(c => c.civ === st.player), quit = !!o.resigned;
     recordGameEnd(st, report); save();
-    showEvents([{ title: alive ? (st.won.length ? 'Commencement' : 'Accredited through ' + st.year) : 'Your system has closed', wide: true, sound: alive ? 'takeover' : 'bad',
-      text: diplomaHTML({ state: st, report, kind: alive ? 'end' : 'closed' }) + `<details class="dip-details"><summary>Final standings</summary>${reportTable()}</details><details class="dip-details"><summary>Read the articles behind the game</summary><div class="reading-list">${readingLinks()}</div></details><p class="small muted">Screenshot this to share it. Your result is saved in the Hall of Fame.</p>`,
+    showEvents([{ title: quit ? 'Resignation accepted' : alive ? (st.won.length ? 'Commencement' : 'Accredited through ' + st.year) : 'Your system has closed', wide: true, sound: quit ? 'event' : alive ? 'takeover' : 'bad',
+      text: diplomaHTML({ state: st, report, kind: quit ? 'resigned' : alive ? 'end' : 'closed' }) + `<details class="dip-details"><summary>Final standings</summary>${reportTable()}</details><details class="dip-details"><summary>Read the articles behind the game</summary><div class="reading-list">${readingLinks()}</div></details><p class="small muted">Screenshot this to share it. Your result is saved in the Hall of Fame.</p>`,
       onOpen: el => paintDiplomaSeals(el),
       buttons: [{ label: 'Share card', act: () => setTimeout(shareCardDialog, 0) }, { label: 'Hall of Fame', act: () => hallDialog() }, { label: 'New game', act: () => newGameDialog(true) }, { label: 'Title screen', act: () => openTitle() }, { label: 'Keep looking at the map' }] }]);
 
   }
 
+  // ----- resign as president: end the game now and see where things stand -----
+  function resignDialog() {
+    const st = game.state; if (ui.title || st.over) return;
+    showEvents([{ title: 'Resign as president?', sound: 'none',
+      text: `<p>The game ends now, in <b>${st.year}</b>, and you'll see where your <b>${esc(sysLabel(st.player))}</b> stands: rank, students, campuses, endowment and score. It counts in your Hall of Fame history.</p><p class="small muted">This can't be undone. To stop for now and come back later, just close the page: the game saves itself.</p>`,
+      buttons: [{ label: 'Resign', act: () => { st.over = { title: 'Resignation accepted', text: '', resigned: true }; save(); setTimeout(endScreen, 0); } }, { label: 'Keep working' }] }]);
+  }
   // ----- the end-of-game share card -----
   function shareCardData() {
     const st = game.state, P = st.player, report = game.fiscalReport().filter(r => r.id !== 'barb'), me = report.find(r => r.id === P) || { campuses: 0, enrollment: 0, prestige: 0, treasury: 0, score: 0 };
     const alive = st.campuses.some(c => c.civ === P), mine = new Set(st.campuses.filter(c => c.civ === P).map(c => c.id));
     const wonders = Object.keys(st.wonders).filter(w => mine.has(st.wonders[w]));
     const home = st.campuses.find(c => c.civ === P);
-    const d = { over: !!st.over, civ: P, systemName: sysLabel(P), home: home ? home.name : '', levelName: (LEVELS[st.level] || {}).name || '', startYear: st.startYear || 1946, year: st.year,
+    const d = { over: !!st.over, resigned: !!(st.over && st.over.resigned), civ: P, systemName: sysLabel(P), home: home ? home.name : '', levelName: (LEVELS[st.level] || {}).name || '', startYear: st.startYear || 1946, year: st.year,
       alive, won: (st.won || []).length > 0, rank: report.findIndex(r => r.id === P) + 1, of: report.length, score: me.score, campuses: me.campuses, students: me.enrollment, endowment: me.treasury, wonders };
     d.verdict = verdict({ ...d, system: sysLabel(P), takeovers: (st.stats || {}).takeovers || 0, lazyRiver: wonders.includes('lazyriver'), peakCampuses: (st.stats || {}).peakCampuses || 0 });
     return d;
@@ -1300,6 +1307,7 @@ async function start() {
       <tr><th>Research</th><td>Advisors → Provost picks what to research. Administration → Budget splits revenue between Tuition, Financial Aid and Research.</td></tr></table>`),
     feedback: () => feedbackDialog(),
     sharecard: () => shareCardDialog(),
+    resign: () => resignDialog(),
     tutorial: () => { if (ui.title) return; prefs.tutorialDone = false; savePrefs(); tutStart(); },
     credits: () => dialog('About and credits', `
       <p><b>Higher Ed: Age of Conquest II</b>, a Civ II–inspired strategy game about American higher education, from <a href="https://www.collegetowns.org" target="_blank" rel="noopener">College Towns</a>.</p>

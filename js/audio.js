@@ -50,7 +50,7 @@ export const TRACKS = {
   gaudeamus: { title: 'Gaudeamus igitur', school: null, credit: 'Traditional student song, 18th century', file: 'music/gaudeamus.mp3' },
   pomp: { title: 'Pomp and Circumstance', school: null, credit: 'Edward Elgar, 1901: the graduation march', file: 'music/pomp.mp3' },
   victors: { title: 'The Victors', school: 'University of Michigan', credit: 'Louis Elbel, 1898', file: 'music/victors.mp3' },
-  boomer: { title: 'Boomer Sooner', school: 'University of Oklahoma', credit: 'Words Arthur M. Alden, 1905, to "Yale Boola" by A. M. Hirsh, 1901', file: 'music/boomer.mp3' },
+  boomer: { title: 'Boomer Sooner', school: 'University of Oklahoma', credit: 'Words Arthur M. Alden, 1905, to "Yale Boola" by A. M. Hirsh, 1901, with the "Sooner Born" tag', file: 'music/boomer.mp3' },
   wisconsin: { title: 'On, Wisconsin!', school: 'University of Wisconsin', credit: 'W. T. Purdy, 1909', file: 'music/wisconsin.mp3' },
   notredame: { title: 'Notre Dame Victory March', school: 'University of Notre Dame', credit: 'Michael J. and John F. Shea, 1908', file: 'music/notredame.mp3' },
   ramblin: { title: "Ramblin' Wreck from Georgia Tech", school: 'Georgia Tech', credit: 'Frank Roman, 1929, on the older "Son of a Gambolier"', file: 'music/ramblin.mp3' },

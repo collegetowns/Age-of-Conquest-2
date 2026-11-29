@@ -41,7 +41,7 @@ export function recordVictory(state, id) {
 export function recordGameEnd(state, report) {
   if (state.flags.hallFinal) return; state.flags.hallFinal = true;
   const alive = state.campuses.some(c => c.civ === state.player);
-  if (alive) recordVictory(state, 'survived');
+  if (alive && !(state.over && state.over.resigned)) recordVictory(state, 'survived');
   const h = loadHall(), st = state.stats || {};
   h.games++; h.battles += st.battles || 0; h.battlesWon += st.battlesWon || 0; h.takeovers += st.takeovers || 0;
   Object.entries(st.trained || {}).forEach(([k, v]) => { h.trained[k] = (h.trained[k] || 0) + v; });
@@ -171,6 +171,17 @@ export function diplomaHTML({ state, report, kind, victory }) {
       <div><b>${me.campuses || 0}</b><span>campus${me.campuses === 1 ? '' : 'es'}</span></div>
       <div><b>${money(me.treasury || 0)}</b><span>endowment</span></div>
       <div><b>${me.score || 0}</b><span>score</span></div></div>`;
+  if (kind === 'resigned') {
+    return `<div class="diploma notice">
+      <div class="dip-head">Resignation Accepted</div>
+      <p class="dip-small">Office of the Board of Trustees · ${state.year}</p>
+      <p class="dip-body">The Board of Trustees of the <b>${esc(sysName(P))}</b> accepts, with thanks, the resignation of its President, effective immediately. The President leaves to "spend more time with family" and will join the faculty after one year of paid leave.</p>
+      <p class="dip-small">Where the system stood on the way out</p>
+      ${stats}
+      <p class="dip-body small">Played at the <b>${esc(level)}</b> level, ${state.startYear || 1946}–${state.year}. A search committee has been formed.</p>
+      <div class="dip-sign"><div><span class="sig">Chair, Board of Trustees</span><i>Office of the Board</i></div><canvas class="dip-seal" data-civ="${P}"></canvas></div>
+    </div>`;
+  }
   if (kind === 'closed') {
     return `<div class="diploma notice">
       <div class="dip-head">Notice of Teach-Out Agreement</div>

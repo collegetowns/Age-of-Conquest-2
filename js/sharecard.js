@@ -6,8 +6,9 @@ const W = 1200, H = 630;
 export const GAME_URL = 'ageofconquest.collegetowns.org';
 
 // one or two funny lines about how the game went, from what actually happened
-export function verdict({ alive, rank, of, campuses, wonders, takeovers, lazyRiver, year, system, closedRivals, peakCampuses }) {
+export function verdict({ alive, rank, of, campuses, wonders, takeovers, lazyRiver, year, system, closedRivals, peakCampuses, resigned }) {
   const lines = [];
+  if (resigned) lines.push(`Resigned in ${year} to ‘spend more time with family.’`);
   if (!alive) lines.push(`Closed its last campus in ${year}. The quad is now luxury lofts.`);
   if (alive && rank === 1) lines.push('Finished #1. Expect a strongly worded op-ed from everyone else.');
   if (lazyRiver) lines.push('Built a lazy river and never looked back.');
@@ -41,7 +42,7 @@ export async function drawShareCard(canvas, d) {
   g.fillStyle = '#14286e'; g.fillRect(24, 24, W - 48, 74);
   g.fillStyle = '#fff'; g.font = '34px Versa, Tahoma, sans-serif'; g.textBaseline = 'middle';
   g.fillText('HIGHER ED: AGE OF CONQUEST II', 52, 62);
-  g.fillStyle = '#f2c230'; g.font = 'bold 18px Tahoma, sans-serif'; g.textAlign = 'right'; g.fillText(!d.over ? `IN PROGRESS · ${d.year}` : d.alive ? (d.won ? 'COMMENCEMENT' : `ACCREDITED THROUGH ${d.year}`) : 'CLOSED', W - 52, 62); g.textAlign = 'left';
+  g.fillStyle = '#f2c230'; g.font = 'bold 18px Tahoma, sans-serif'; g.textAlign = 'right'; g.fillText(!d.over ? `IN PROGRESS · ${d.year}` : d.resigned ? `RESIGNED · ${d.year}` : d.alive ? (d.won ? 'COMMENCEMENT' : `ACCREDITED THROUGH ${d.year}`) : 'CLOSED', W - 52, 62); g.textAlign = 'left';
   // seal
   const seal = document.createElement('canvas'); drawSeal(seal, d.civ, { size: 210, dpr: 1 });
   g.drawImage(seal, 60, 130, 210, 210);
