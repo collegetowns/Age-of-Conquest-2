@@ -35,7 +35,19 @@ const LOOK = {
   'w:commonapp': { w: 2, d: 1.4, h: 40, c: '#e6e6e6', roof: 'flat', win: '#2f6aa3' },
   'w:lazyriver': { w: 2.2, d: 2.2, h: 0, c: '#3b9ad6', roof: 'river' },
   'w:starchitect': { w: 2.2, d: 2, h: 70, c: '#b9c4cf', roof: 'wavy', win: '#2f3b4a' },
-  'w:bigendowment': { w: 1.6, d: 1.6, h: 110, c: '#1f2a36', roof: 'flat', win: '#e2b93b' }
+  'w:bigendowment': { w: 1.6, d: 1.6, h: 110, c: '#1f2a36', roof: 'flat', win: '#e2b93b' },
+  'w:regionalhub': { w: 2.2, d: 1.6, h: 46, c: '#c9c2b0', roof: 'flat', win: '#4d5966' },
+  'w:legacygate': { w: 2, d: 0.8, h: 34, c: '#8b3a2b', roof: 'gable', win: '#1e1e22' },
+  'w:transferpipeline': { w: 2, d: 1.2, h: 24, c: '#f2b705', roof: 'flat', win: '#cfe8fa' },
+  'w:megastadium': { w: 2.4, d: 2.4, h: 34, c: '#9aa0a8', roof: 'stadium' },
+  'w:extension': { w: 2, d: 1.4, h: 30, c: '#a8322a', roof: 'gable', win: '#f4f0e6' },
+  'w:grotto': { w: 1.6, d: 1.4, h: 24, c: '#7d7468', roof: 'dome', win: '#ffd24a' },
+  'w:homecomingyard': { w: 2.2, d: 2.2, h: 0, c: '#4f8a3a', roof: 'river' },
+  'w:prayertower': { w: 1, d: 1, h: 120, c: '#d8dde3', roof: 'spire', win: '#3d6fb0' },
+  'w:accelerator': { w: 2.2, d: 2, h: 30, c: '#e6e8ec', roof: 'dome', win: '#4d6a8a' },
+  'w:serverfarm': { w: 2.2, d: 1.6, h: 26, c: '#2b3240', roof: 'flat', win: '#4ade80' },
+  'w:callcenter': { w: 2, d: 1.4, h: 30, c: '#d9d4c7', roof: 'flat', win: '#c8102e' },
+  'w:secretsociety': { w: 1.4, d: 1.4, h: 36, c: '#4a4640', roof: 'gable', win: '#4a4640' }
 };
 const OLD_MAIN_BY_CIV = { directional: 'Normal Hall', ivy: 'Old Hall', cc: 'Main Building', ff: 'Old Main', uc: 'Founders Hall', landgrant: 'Old Main', catholic: 'Founders Hall', hbcu: 'Founders Hall', protestant: 'Chapel Hall', tech: 'Machine Shop Hall', online: 'Administration Building', forprofit: 'Strip Mall Suite', darkacademia: 'The Old Library', ivyplus: 'Old Hall' };
 const oldMain = civ => OLD_MAIN_BY_CIV[civ] || 'Old Main';
@@ -179,9 +191,9 @@ function drawArea(canvas, cp, game, sprites) {
   });
 }
 
-export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, onSwitch, onActivate, onPick, onHire }) {
+export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, onSwitch, onActivate, onPick, onHire, startPicking }) {
   const civ = game.state.civs[cp.civ];
-  let picking = false; // false | 'capital' | 'personnel'
+  let picking = startPicking || false; // false | 'capital' | 'personnel'
   const statusOf = u => u.task === 'road' ? 'Building a road' : u.goal ? 'On a Go To' : u.sentry ? 'Holding office hours' : u.moves > 0 ? 'Ready for orders' : 'Done this turn';
   function render() {
     const y = game.campusYield(cp), need = growthNeed(cp.size), cap = game.campusCap(cp);
@@ -232,15 +244,15 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
         </div></section>
         <section class="panel"><div class="wtitle">Personnel</div><div class="pad">
           ${cp.hired === game.state.turn
-            ? `<div class="build-name">Hired this turn</div><div class="small">${cp.hiredType && UNITS[cp.hiredType] ? `${esc(UNITS[cp.hiredType].name)} is on campus, ready for orders.` : 'Someone new is on campus.'} You can hire again next turn.</div>`
-            : `<div class="build-name">Ready to hire</div><div class="small">One hire a turn at each campus, paid from the endowment. They start work right away.</div>`}
+            ? `<div class="build-name">Waiting for HR paperwork to clear…</div><div class="small">${cp.pendingHire && UNITS[cp.pendingHire] ? `Your new ${esc(UNITS[cp.pendingHire].name)} reports for work next turn.` : 'Your new hire reports for work next turn.'} You can hire again next turn.</div>`
+            : `<div class="build-name">Ready to hire</div><div class="small">One hire a turn at each campus, paid from the endowment. New hires report for work next turn, once HR paperwork clears.</div>`}
           <div class="orders"><button class="btn" id="cs-hire" ${cp.hired === game.state.turn ? 'disabled' : ''}>Hire personnel…</button></div>
           <div class="small muted">Endowment ${money(civ.treasury)}</div>
-          <div class="small muted">Campus Security: defense <b>${game.campusSecurity(cp)}</b> (grows with size and improvements).</div>
+          <div class="small muted">Campus Security: Retention Power <b>${game.campusSecurity(cp)}</b> (grows with size and improvements).</div>
         </div></section></div>
         <section class="panel cs-oncampus"><div class="wtitle">On campus</div><div class="pad list">
           ${units.length ? units.map((u, i) => { const t = UNITS[u.type]; return `<div class="cs-unit"><canvas class="cs-ico" data-ico="${t.sprite}" width="28" height="28"></canvas>
-            <div class="cs-utext"><b>${esc(t.name)}</b> <span class="muted small">A${t.attack} D${t.defense} M${t.moves}</span><div class="small muted">${statusOf(u)}</div></div>
+            <div class="cs-utext"><b>${esc(t.name)}</b> <span class="muted small" title="Recruitment Power · Retention Power · Moves">Recruit ${t.attack} · Retain ${t.defense} · Moves ${t.moves}</span><div class="small muted">${statusOf(u)}</div></div>
             ${onActivate ? `<button class="btn small" data-act-unit="${i}" title="Close the campus screen and give this unit orders">Activate</button>` : ''}</div>`; }).join('') : '<div class="muted">No units here. Campus Security still defends it.</div>'}
           <div class="small muted" style="margin-top:8px">Every size uses 2 Students a turn. Financial Aid (in the budget) adds growth and keeps students content. Campus Security defends every campus; units holding office hours add to it.</div>
           <div class="small warn" id="cs-msg"></div>
@@ -251,10 +263,10 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
           return `<button class="cs-opt${o.key === cp.build ? ' on' : ''}" data-pick="${o.key}">
             <span class="cs-glyph ${k}">${k === 'wonder' ? '★' : k === 'campaign' ? '$' : esc(o.name[0])}</span>
             <span class="cs-otext"><b>${esc(o.name)}</b> <span class="muted small">${k === 'campaign' ? `+${money(y.g * 0.01)} a turn` : `${o.cost} Funding · ${turnsTo} turn${turnsTo === 1 ? '' : 's'}${o.upkeep ? ` · ${money(o.upkeep)}/turn upkeep` : ''}`}</span><span class="small">${esc(o.about || '')}</span></span></button>`; }).join('')}` : ''; }).join('')
-        : `<p class="small muted">Hire one person or team a turn at each campus. They're paid from the endowment (${money(civ.treasury)}) and start work right away.${cp.hired === game.state.turn ? ' <b>This campus has already hired someone this turn.</b>' : ''}</p>` + game.personnelOptions(cp).map(o => { const chk = game.canHire(cp, o.id);
+        : `<p class="small muted">Hire one person or team a turn at each campus. They're paid from the endowment (${money(civ.treasury)}) and report for work next turn, once HR paperwork clears.${cp.hired === game.state.turn ? ' <b>This campus has already hired someone this turn.</b>' : ''}</p>` + game.personnelOptions(cp).map(o => { const chk = game.canHire(cp, o.id);
           return `<button class="cs-opt" data-hire="${o.id}" ${chk.ok ? '' : `disabled title="${esc(chk.why)}"`}>
             <canvas class="cs-ico" data-ico="${o.unit.sprite}" width="28" height="28"></canvas>
-            <span class="cs-otext"><b>${esc(o.name)}</b> <span class="muted small">${money(o.cost)} · Attack ${o.unit.attack} · Defense ${o.unit.defense} · Moves ${o.unit.moves}</span><span class="small">${esc(o.about || '')}</span>${chk.ok ? '' : `<span class="small warn">${esc(chk.why)}</span>`}</span></button>`; }).join('')}
+            <span class="cs-otext"><b>${esc(o.name)}</b> <span class="muted small">${money(o.cost)} · Recruitment Power ${o.unit.attack} · Retention Power ${o.unit.defense} · Moves ${o.unit.moves}</span><span class="small">${esc(o.about || '')}</span>${chk.ok ? '' : `<span class="small warn">${esc(chk.why)}</span>`}</span></button>`; }).join('')}
         </div><div class="dbtns"><button class="btn" id="cs-pick-cancel">Cancel</button></div></div>` : ''}
     </div>`;
     host.querySelectorAll('canvas[data-ico]').forEach(c => { const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#ece7d6'; g.fillRect(0, 0, 28, 28); g.drawImage(sprites.get(c.dataset.ico, CIVS[cp.civ].color), 0, 0, 28, 28); });

@@ -111,7 +111,8 @@ const EMBLEMS = {
     ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(0, 0.24, 0.07, 0, Math.PI * 2); ctx.fill();
   },
   hbcu(ctx, ink, light) { torch(ctx, ink, light, 0, 0, 1); }, // the torch of learning
-  ivyplus(ctx, ink, light) { star(ctx, 0, 0, 0.85, ink); }
+  ivyplus(ctx, ink, light) { star(ctx, 0, 0, 0.85, ink); },
+  megau(ctx, ink, light) { EMBLEMS.online(ctx, ink, light); }
 };
 function book(ctx, ink, light, x, y, s) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);

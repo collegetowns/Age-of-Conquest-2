@@ -316,3 +316,14 @@ html.small-note, html.small-note body { overflow: auto; }
 #now-playing.np-show { opacity: 1; }
 #now-playing .np-note { color: #f2c230; }
 #now-playing .np-credit { font-size: 11px; opacity: .75; }
+
+.dlg-ico { width: 24px; height: 24px; image-rendering: pixelated; vertical-align: middle; margin-right: 4px; background: #ece7d6; border: 1px solid #999; }
+/* Wonder bulletin */
+.wonder-bulletin { text-align: center; }
+.wonder-bulletin .wonder-art { width: 480px; max-width: 100%; height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; border: 3px solid #2b2b2b; box-shadow: 0 0 0 2px #c9a227; display: block; margin: 0 auto 8px; }
+.wonder-bulletin h3 { margin: 6px 0; font-family: Versa, Tahoma, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.note-list { list-style: none; padding: 0; margin: 0; }
+.note-list li { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px dotted rgba(0,0,0,.15); }
+.note-list li .dlg-ico { flex: none; }
+#advice { min-width: 330px; }
+#advice .adv-btns button { white-space: nowrap; }

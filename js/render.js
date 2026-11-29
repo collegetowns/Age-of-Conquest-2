@@ -11,7 +11,7 @@ const FOG_STALE = 'rgba(0,0,0,0.5)';
 const UNIT_SPRITE = { committee: 'committee', recruiter: 'recruiter', groundskeepers: 'groundskeepers', adjuncts: 'adjuncts', vocational: 'diplomamill', bootcamp: 'bootcamp', mooc: 'mooc', canadian: 'canadian', faculty: 'faculty', mtf: 'mtf', pe: 'pe', transfer: 'transfer' };
 
 // Each university system has a texture as well as a color, so systems with similar colors (and colorblind players) can tell them apart.
-export const TEXTURES = { directional: 'diagonal', ivy: 'dots', cc: 'horizontal', ff: 'checks', uc: 'vertical', landgrant: 'crosshatch', catholic: 'waves', hbcu: 'diamonds', protestant: 'plus', tech: 'grid', online: 'zigzag', forprofit: 'bricks', darkacademia: 'rings', ivyplus: 'stars' };
+export const TEXTURES = { directional: 'diagonal', ivy: 'dots', cc: 'horizontal', ff: 'checks', uc: 'vertical', landgrant: 'crosshatch', catholic: 'waves', hbcu: 'diamonds', protestant: 'plus', tech: 'grid', online: 'zigzag', forprofit: 'bricks', darkacademia: 'rings', ivyplus: 'stars', megau: 'zigzag' };
 const textureCache = {};
 export function textureTile(civ, color, size = 10) {
   const key = civ + color + size; if (textureCache[key]) return textureCache[key];
@@ -135,9 +135,12 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
   }
 
   // Interstate chains as simplified polylines (hex lists), computed once.
-  let _polys = null, _polysFor = null;
+  let _polys = null, _polysFor = null, _forceKey = null;
   function interstatePolys() {
-    if (_polysFor === game.interstateLinks) return _polys;
+    // hexes the line must pass through exactly: campuses on the interstate and on-ramps (a feeder road or campus next door)
+    const forceKey = state.roads.length + '|' + state.campuses.length;
+    if (_polysFor === game.interstateLinks && _forceKey === forceKey) return _polys;
+    const near = (c, r) => !!game.campusAt(c, r) || world.neighbors(c, r).some(([a, b]) => game.roadSet.has(a + ',' + b) || !!game.campusAt(a, b));
     const key = h => h[0] + ',' + h[1], adj = new Map(), hexOf = new Map();
     game.interstateLinks.forEach(([a, b]) => { [[a, b], [b, a]].forEach(([x, y]) => { hexOf.set(key(x), x); if (!adj.has(key(x))) adj.set(key(x), []); adj.get(key(x)).push(key(y)); }); });
     const used = new Set(), ek = (x, y) => x < y ? x + '|' + y : y + '|' + x, chains = [];
@@ -146,12 +149,18 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       return ch; };
     [...adj.keys()].filter(k => adj.get(k).length !== 2).forEach(k => adj.get(k).forEach(n => { if (!used.has(ek(k, n))) chains.push(walk(k, n)); }));
     adj.forEach((ns, k) => ns.forEach(n => { if (!used.has(ek(k, n))) chains.push(walk(k, n)); })); // loops
-    const P = k => world.uv(...hexOf.get(k)), EPS = 0.4;
+    const P = k => world.uv(...hexOf.get(k)), EPS = 0.3;
     const rdp = pts => { if (pts.length < 3) return pts; const [ax, ay] = P(pts[0]), [bx, by] = P(pts[pts.length - 1]); const L = Math.hypot(bx - ax, by - ay) || 1;
       let iMax = 0, dMax = 0; for (let i = 1; i < pts.length - 1; i++) { const [px, py] = P(pts[i]); const d = Math.abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / L; if (d > dMax) { dMax = d; iMax = i; } }
       return dMax <= EPS * unitW ? [pts[0], pts[pts.length - 1]] : [...rdp(pts.slice(0, iMax + 1)).slice(0, -1), ...rdp(pts.slice(iMax))]; };
     const [x0] = world.uv(0, 0), [x1] = world.uv(1, 0), unitW = Math.abs(x1 - x0); // one hex width in uv units
-    _polys = chains.map(ch => rdp(ch).map(k => hexOf.get(k))); _polysFor = game.interstateLinks;
+    const forced = k => { const h = hexOf.get(k); return near(h[0], h[1]); };
+    const simplify = ch => { // split at forced hexes, simplify each piece
+      const out = [ch[0]]; let start = 0;
+      for (let i = 1; i < ch.length; i++) if (i === ch.length - 1 || forced(ch[i])) { out.push(...rdp(ch.slice(start, i + 1)).slice(1)); start = i; }
+      return out;
+    };
+    _polys = chains.map(ch => simplify(ch).map(k => hexOf.get(k))); _polysFor = game.interstateLinks; _forceKey = forceKey;
     return _polys;
   }
   // ----- water: wave crests on open ocean, surf along coasts and lake shores -----

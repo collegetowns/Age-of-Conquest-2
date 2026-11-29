@@ -121,7 +121,7 @@ function startLivingMap(canvas, yearEl, world, tileColor, starts) {
     const year = Math.round(1946 + Math.max(0, 3.2 - s1946) * 22 + (bd > 18 ? 12 : 0) + ((u * 7 + v * 13) % 9));
     seeds.push({ hex: h, civ: best.civ, year: Math.min(2030, year), size: sNow });
   });
-  (world.map.ivyPlus || []).forEach(([name, u, v]) => { const h = world.hexOf(u, v); if (h) seeds.push({ hex: h, civ: 'ivyplus', year: IVY_PLUS_YEAR[name] || 1966, size: 3, star: true }); });
+  (world.map.ivyPlus || []).forEach(([name, u, v]) => { const h = world.hexOf(u, v); if (h) seeds.push({ hex: h, civ: name === 'Lone Star Global University' ? 'megau' : 'ivyplus', year: IVY_PLUS_YEAR[name] || 1966, size: 3, star: true }); });
   // flash once to each era, showing the map as it stands at the era's end; stop on The Cliff
   const ERAS_SHOWN = [['Postwar Boom', 1946, 1965], ['Access Era', 1966, 1981], ['Loan Era', 1982, 1999], ['Arms Race Era', 2000, 2019], ['COVID Era', 2020, 2025], ['The Cliff', 2026, 2040]];
   const HOLD = 3500, FLASH = 350, t0 = performance.now();

@@ -8,7 +8,7 @@ export const TECHS = [
   { id: 'alumni', name: 'Alumni Association', year: 1946, cost: 10, req: [], text: 'Organize your graduates into a giving machine. Unlocks Alumni Hall.' },
   { id: 'greatbooks', name: 'Great Books Core', year: 1946, cost: 12, req: [], text: 'A shared canon. +1 Prestige every turn.' },
   { id: 'bridges', name: 'Bridge Programs', year: 1946, cost: 10, req: [], text: 'Summer bridge programs for incoming students (and, yes, actual bridges). +1 Students at every campus.' },
-  { id: 'masterplan', name: 'The Master Plan', year: 1950, cost: 18, req: ['fedresearch'], text: 'A statewide plan for public higher ed. Unlocks the Master Plan Wonder.' },
+  { id: 'masterplan', name: 'The Master Plan', year: 1950, cost: 18, req: ['fedresearch'], text: 'A statewide plan for public higher ed. Unlocks the Master Plan Wonder (UC System only).' },
   // Access Era
   { id: 'openadmissions', name: 'Open Admissions', year: 1966, cost: 20, req: ['greatbooks'], text: 'Anyone with a diploma gets in. Unlocks the Brutalist Concrete Tower.' },
   { id: 'coeducation', name: 'Coeducation', year: 1966, cost: 22, req: [], text: 'Admit everyone. +1 Students at every campus.' },
@@ -90,10 +90,23 @@ export const BUILDINGS = {
 };
 
 export const WONDERS = {
-  masterplan: { name: 'The Master Plan', cost: 90, tech: 'masterplan', effects: { foundSize: 2 }, about: 'Opens a brand-new campus nearby right away (size 2, with Adjuncts), and new campuses you found start at size 2.' },
+  masterplan: { name: 'The Master Plan', civ: 'uc', cost: 90, tech: 'masterplan', effects: { foundSize: 2 }, about: 'UC System only. Opens a brand-new campus nearby right away (size 2, with Adjuncts), and new campuses you found start at size 2.' },
   gothicquad: { name: 'The Gothic Quad', cost: 120, tech: 'greatbooks', effects: { prestige: 3 }, about: 'Prestige from looking 300 years old. +3 Prestige every turn.' },
   commonapp: { name: 'The Common App', cost: 135, tech: 'openadmissions', year: 1975, effects: { sAll: 2 }, about: 'Everyone applies everywhere. +2 Students at every one of your campuses.' },
   lazyriver: { name: 'The Lazy River', cost: 150, tech: 'enrollmgmt', effects: { s: 6 }, about: 'Huge Student draw, no academic value. +6 Students here.' },
   starchitect: { name: 'The Starchitect Library', cost: 165, tech: 'branding', effects: { prestige: 5 }, about: 'Enormous Prestige; nobody can find the books. +5 Prestige every turn.' },
-  bigendowment: { name: 'The $50 Billion Endowment', cost: 225, tech: 'endowment', effects: { dFlat: 2 }, about: '+$2.0M every turn.' }
+  bigendowment: { name: 'The $50 Billion Endowment', cost: 225, tech: 'endowment', effects: { dFlat: 2 }, about: '+$2.0M every turn.' },
+  // one Wonder that only each university system can build
+  regionalhub: { name: 'The Regional Comprehensive Center', civ: 'directional', cost: 110, year: 1966, effects: { sAll: 1, gAll: 1 }, about: 'Directional Us only. Every campus becomes "the university" for its corner of the state. +1 Students and +1 Funding at every campus.' },
+  legacygate: { name: 'The Legacy Gate', civ: 'ivy', cost: 120, effects: { prestige: 3, dFlat: 0.5 }, about: 'Ivy League only. Wrought iron, class years and a waiting list. +3 Prestige and +$0.5M every turn.' },
+  transferpipeline: { name: 'The Transfer Pipeline', civ: 'cc', cost: 100, year: 1966, effects: { sAll: 2 }, about: 'Community Colleges only. Guaranteed transfer to the flagship. +2 Students at every campus.' },
+  megastadium: { name: 'The 100,000-Seat Stadium', civ: 'ff', cost: 130, year: 1960, effects: { prestige: 2, dFlat: 0.8, s: 4 }, about: 'Football Factory only. Saturday TV money and a sea of season tickets. +2 Prestige and +$0.8M every turn, +4 Students here.' },
+  extension: { name: 'The Extension Network', civ: 'landgrant', cost: 115, year: 1950, effects: { gAll: 2 }, about: 'Land-Grant Flagships only. An office in every county. +2 Funding at every campus.' },
+  grotto: { name: 'The Grotto', civ: 'catholic', cost: 100, effects: { prestige: 2, sAll: 1 }, about: 'Catholic Colleges only. Candles, quiet and campus tours that always stop here. +2 Prestige every turn and +1 Students at every campus.' },
+  homecomingyard: { name: 'Homecoming on the Yard', civ: 'hbcu', cost: 110, year: 1960, effects: { dAll: 2, prestige: 1 }, about: 'HBCUs only. The biggest homecoming in the country: bands, step shows, alumni from everywhere. +2 Philanthropy at every campus and +1 Prestige every turn.' },
+  prayertower: { name: 'The Prayer Tower', civ: 'protestant', cost: 110, year: 1966, effects: { prestige: 1.5, dFlat: 0.5 }, about: 'Protestant Colleges only. A gleaming tower the faithful drive in to see. +1.5 Prestige and +$0.5M every turn.' },
+  accelerator: { name: 'The Particle Accelerator', civ: 'tech', cost: 140, year: 1960, effects: { researchAll: 2, prestige: 1 }, about: 'Tech Institutes only. A ring of magnets under the cornfields. +2 research at every campus and +1 Prestige every turn.' },
+  serverfarm: { name: 'The Server Farm', civ: 'online', cost: 130, year: 2000, effects: { sAll: 3 }, about: 'Online Mega U only. Racks of blinking lights instead of dorms. +3 Students at every campus.' },
+  callcenter: { name: 'The 24-Hour Call Center', civ: 'forprofit', cost: 100, year: 1982, effects: { sAll: 2 }, about: 'For-Profit U only. Admissions reps on the phone around the clock. +2 Students at every campus.' },
+  secretsociety: { name: 'The Secret Society Tomb', civ: 'darkacademia', cost: 110, effects: { prestige: 4 }, about: 'Dark Academia only. Windowless, ivy-covered and never explained. +4 Prestige every turn.' }
 };

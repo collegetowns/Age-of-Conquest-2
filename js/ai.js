@@ -19,6 +19,7 @@ export const PERSONALITY = {
   darkacademia: { aggression: 0.2, attackUnit: 'mtf', maxCampuses: 3, foundAt: 4, recruiters: 1, priority: ['library', 'alumnihall', 'culture', 'w:gothicquad', 'bursar', 'brandoffice', 'investment', 'w:starchitect'], research: ['ivycovered', 'greatbooks', 'alumni', 'newdepts', 'endowment', 'testoptional', 'alumnirescue'] },
   // Ivy Plus never expands or attacks: it researches, keeps its Faculty and builds toward the top of the rankings
   ivyplus: { aggression: 0, attackUnit: 'mtf', maxCampuses: 1, foundAt: 99, recruiters: 0, priority: ['science', 'culture', 'brandoffice', 'techtransfer', 'intlcenter', 'w:starchitect', 'investment', 'w:gothicquad', 'parking', 'recwall'], research: ['fedresearch', 'greatbooks', 'alumni', 'branding', 'endowment', 'testoptional', 'intlagents', 'newdepts'] },
+  megau: { aggression: 0, attackUnit: 'mtf', maxCampuses: 1, foundAt: 99, recruiters: 0, priority: ['online', 'brandoffice', 'finaid', 'zoom', 'bursar', 'recruitoffice', 'parking'], research: ['opm', 'branding', 'hyflex', 'adultlearners'] },
   hbcu: { aggression: 0.3, attackUnit: 'mtf', maxCampuses: 6, foundAt: 3, recruiters: 1, priority: ['library', 'bursar', 'culture', 'alumnihall', 'finaid', 'recruitoffice', 'stadium', 'brandoffice', 'parking'], research: ['gibill', 'title3', 'newdepts', 'alumni', 'coeducation', 'affirmative', 'branding', 'megadonor'] }
 };
 
@@ -56,7 +57,7 @@ export function runAI(api, civId, notes) {
   const threatened = cp => state.units.some(u => u.civ !== civId && api.atWar(u.civ, civId) && unitDef(u.type).attack >= 2 && world.distHex(u.hex, cp.hex) <= 4);
   mine.forEach(cp => {
     // Personnel: at most one hire per campus per turn, paid from the endowment (keeping a small reserve)
-    if (civId !== 'ivyplus') {
+    if (!['ivyplus', 'megau'].includes(civId)) {
       const avail = t => api.personnelOptions(cp).some(o => o.id === t);
       const atk = [pers.attackUnit, 'pe', 'mtf', 'transfer'].find(avail);
       const wantAttackers = Math.ceil(mine.length * pers.aggression * (state.year >= 1982 ? 1 : 0.5));
@@ -75,7 +76,7 @@ export function runAI(api, civId, notes) {
     const [kind] = cp.build.split(':');
     const opts = api.buildOptions(cp);
     if ((kind === 'b' || kind === 'w') && cp.store > 0 && opts.some(o => o.key === cp.build)) return; // keep building what was started
-    if (civId === 'ivyplus' && !garrison(cp)) { cp.build = 'u:adjuncts'; return; }
+    if (['ivyplus', 'megau'].includes(civId) && !garrison(cp)) { cp.build = 'u:adjuncts'; return; }
     let choice = null;
     if (cp.size >= 6 && !cp.buildings.includes('recruitoffice')) choice = opts.find(o => o.key === 'b:bursar' || o.key === 'b:recruitoffice')?.key;
     if (!choice) for (const p of pers.priority) { const key = p.startsWith('w:') ? p : 'b:' + p; if (opts.some(o => o.key === key)) { choice = key; break; } }
