@@ -185,6 +185,7 @@ export const poss = n => /s$/.test(n) ? n + "'" : n + "'s";
 export const unitDef = t => UNITS[t] || BARB_UNITS[t];
 export const civColor = id => (CIVS[id] || BARB).color;
 export const END_YEAR = 2040;
+export const LANDSCAPE_CAP = 2;
 
 // Governance (Civ II's governments). Switching means a turn under an Interim President.
 export const GOVS = {
@@ -907,7 +908,10 @@ export function createGame(world, opts = {}) {
     if (world.devAt(c, r) === 'C') return 'City tiles are all pavement and high-rises: there is nothing to landscape.';
     if (campusAt(c, r)) return 'Campuses keep their own grounds. Landscape a tile in the Recruitment Territory around one.';
     if (landSet.has(c + ',' + r)) return 'This tile is already landscaped.';
-    if (!state.campuses.some(cp => cp.civ === civ && world.distHex(cp.hex, [c, r]) <= campusRadius(cp) + 0.05)) return 'Groundskeepers only landscape tiles in your own Recruitment Territory.';
+    const near = state.campuses.filter(cp => cp.civ === civ && world.distHex(cp.hex, [c, r]) <= campusRadius(cp) + 0.05);
+    if (!near.length) return 'Groundskeepers only landscape tiles in your own Recruitment Territory.';
+    // a side feature: each campus can have at most LANDSCAPE_CAP landscaped tiles around it
+    if (near.every(cp => state.landscaped.filter(h => world.distHex(cp.hex, h) <= campusRadius(cp) + 0.05).length >= LANDSCAPE_CAP)) return `Each campus can have at most ${LANDSCAPE_CAP} landscaped tiles around it, and this one is done.`;
     return null;
   }
   function startLandscape(u) {

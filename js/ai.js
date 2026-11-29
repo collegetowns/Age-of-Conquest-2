@@ -102,6 +102,12 @@ export function runAI(api, civId, notes) {
   const raidsWithRecruiters = !favored || favored === 'recruiter' || state.year >= 1982;
   const attackers = units.reduce((n, u) => n + (u.type === 'pe' ? 1.5 : ['mtf', 'transfer'].includes(u.type) || (raidsWithRecruiters && u.type === 'recruiter' && state.year >= 1960) ? 1 : 0), 0); // a Private Equity Firm hits harder, so it counts as 1.5
   let comm = committees, recs = recruiters, atks = attackers;
+  // when each shared Wonder first became buildable, for this rival and for the player
+  const seen = state.wonderSeen || (state.wonderSeen = {});
+  const canBuild = (id, who) => { const w = WONDERS[id]; return !state.wonders[id] && !w.civ && (!w.tech || api.knows(who, w.tech)) && (!w.year || state.year >= w.year); };
+  Object.keys(WONDERS).forEach(id => [civId, state.player].forEach(who => { const k = who + ':' + id; if (seen[k] == null && canBuild(id, who)) seen[k] = state.turn; }));
+  const wonderReady = id => { if (WONDERS[id].civ) return true; const me = seen[civId + ':' + id], pl = seen[state.player + ':' + id];
+    return me != null && ((pl != null && state.turn - pl >= 2) || state.turn - me >= 6); };
   // tiles worth landscaping: worked tiles first, then anything else in the territory
   let _spots = null;
   const landscapeSpots = () => _spots || (_spots = (() => {
@@ -122,7 +128,7 @@ export function runAI(api, civId, notes) {
       else if (atk && state.year >= 1966 && atks < wantAttackers && cp.size >= 5) want = atk;
       else if (api.summerMelt(cp) >= ((STYLE[civId] || {}).melt || 2) && avail('retention') && !units.some(u => u.type === 'retention' && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1])) want = 'retention';
       else if (recs < pers.recruiters && state.year >= 1952) want = 'recruiter';
-      else if (gks < Math.min(2, Math.ceil(mine.length / 3)) && state.year >= 1950 && cp.size >= 3 && landscapeSpots().length) want = 'groundskeepers';
+      else if (gks < 1 && state.year >= 1950 && cp.size >= 3 && landscapeSpots().length) want = 'groundskeepers';
       if (want && civ.treasury - api.hireCost(civId, want) >= reserve) {
         const r = api.hire(cp, want);
         if (r.ok) { if (want === 'committee') comm++; if (want === 'recruiter') recs++; if (want === 'groundskeepers') gks++; if (want === atk) atks += want === 'pe' ? 1.5 : 1; }
@@ -138,8 +144,9 @@ export function runAI(api, civId, notes) {
     if (['ivyplus', 'megau'].includes(civId) && !garrison(cp)) { cp.build = 'u:adjuncts'; return; }
     let choice = null;
     if (!choice && cp.size >= 6 && !cp.buildings.includes('recruitoffice')) choice = opts.find(o => o.key === 'b:bursar' || o.key === 'b:recruitoffice')?.key;
-    if (!choice) for (const p of pers.priority) { const key = p.startsWith('w:') ? p : 'b:' + p; if (opts.some(o => o.key === key)) { choice = key; break; } }
-    const wonder = opts.find(o => o.kind === 'wonder');
+    if (!choice) for (const p of pers.priority) { const key = p.startsWith('w:') ? p : 'b:' + p; if (opts.some(o => o.key === key) && (!p.startsWith('w:') || wonderReady(p.slice(2)))) { choice = key; break; } }
+    // shared Wonders: rivals give the player a head start (2 turns after the player can build it, or 6 after the rival could)
+    const wonder = opts.find(o => o.kind === 'wonder' && wonderReady(o.key.slice(2)));
     if (!choice && wonder && cp.size >= 5 && !mine.some(c => c !== cp && c.build.startsWith('w:'))) choice = wonder.key;
     if (choice && !choice.startsWith('w:') && wonder && cp.size >= 7 && cp === mine.slice().sort((a, b) => b.size - a.size)[0] && !mine.some(c => c.build.startsWith('w:'))) choice = wonder.key;
     if (!choice) choice = (opts.find(o => o.kind === 'building') || opts.find(o => o.kind === 'campaign')).key;
