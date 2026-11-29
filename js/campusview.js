@@ -224,7 +224,7 @@ function drawArea(canvas, cp, game, sprites) {
 export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, onSwitch, onActivate, onPick, onHire, startPicking }) {
   const civ = game.state.civs[cp.civ];
   let picking = startPicking || false; // false | 'capital' | 'personnel'
-  const statusOf = u => u.task === 'road' ? 'Building a road' : u.goal ? 'On a Go To' : u.sentry ? 'Holding office hours' : u.moves > 0 ? 'Ready for orders' : 'Done this turn';
+  const statusOf = u => u.task === 'landscape' ? 'Landscaping' : u.task === 'road' ? 'Building a road' : u.goal ? 'On a Go To' : u.sentry ? 'Holding office hours' : u.moves > 0 ? 'Ready for orders' : 'Done this turn';
   function render() {
     const y = game.campusYield(cp), need = growthNeed(cp.size), cap = game.campusCap(cp);
     const econ = game.civEconomy(cp.civ), pc = econ.perCampus.find(p => p.cp === cp);

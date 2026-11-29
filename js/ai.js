@@ -94,6 +94,7 @@ export function runAI(api, civId, notes) {
   // production
   const committees = units.filter(u => u.type === 'committee').length;
   const recruiters = units.filter(u => u.type === 'recruiter').length;
+  let gks = units.filter(u => u.type === 'groundskeepers').length;
   const eraCap = Math.min(pers.maxCampuses, 2 + Math.floor((state.year - 1946) / 8));
   const garrison = cp => state.units.filter(u => u.civ === civId && DEFENDERS.includes(u.type) && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1]).length;
   const favored = styleUnit(civId, state.year);
@@ -101,6 +102,13 @@ export function runAI(api, civId, notes) {
   const raidsWithRecruiters = !favored || favored === 'recruiter' || state.year >= 1982;
   const attackers = units.reduce((n, u) => n + (u.type === 'pe' ? 1.5 : ['mtf', 'transfer'].includes(u.type) || (raidsWithRecruiters && u.type === 'recruiter' && state.year >= 1960) ? 1 : 0), 0); // a Private Equity Firm hits harder, so it counts as 1.5
   let comm = committees, recs = recruiters, atks = attackers;
+  // tiles worth landscaping: worked tiles first, then anything else in the territory
+  let _spots = null;
+  const landscapeSpots = () => _spots || (_spots = (() => {
+    const out = [], seen = new Set();
+    mine.forEach(cp => [...(cp._worked || []).slice(1), ...api.area(cp)].forEach(h => { const k = h.join(','); if (!seen.has(k)) { seen.add(k); if (!api.landscapeWhy(civId, ...h) && !state.units.some(o => o !== null && o.task === 'landscape' && o.hex[0] === h[0] && o.hex[1] === h[1])) out.push(h); } }));
+    return out;
+  })());
   const threatened = cp => state.units.some(u => u.civ !== civId && api.atWar(u.civ, civId) && unitDef(u.type).attack >= 2 && world.distHex(u.hex, cp.hex) <= 4);
   mine.forEach(cp => {
     // Personnel: at most one hire per campus per turn, paid from the endowment (keeping a small reserve)
@@ -114,9 +122,10 @@ export function runAI(api, civId, notes) {
       else if (atk && state.year >= 1966 && atks < wantAttackers && cp.size >= 5) want = atk;
       else if (api.summerMelt(cp) >= ((STYLE[civId] || {}).melt || 2) && avail('retention') && !units.some(u => u.type === 'retention' && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1])) want = 'retention';
       else if (recs < pers.recruiters && state.year >= 1952) want = 'recruiter';
+      else if (gks < Math.min(2, Math.ceil(mine.length / 3)) && state.year >= 1950 && cp.size >= 3 && landscapeSpots().length) want = 'groundskeepers';
       if (want && civ.treasury - api.hireCost(civId, want) >= reserve) {
         const r = api.hire(cp, want);
-        if (r.ok) { if (want === 'committee') comm++; if (want === 'recruiter') recs++; if (want === atk) atks += want === 'pe' ? 1.5 : 1; }
+        if (r.ok) { if (want === 'committee') comm++; if (want === 'recruiter') recs++; if (want === 'groundskeepers') gks++; if (want === atk) atks += want === 'pe' ? 1.5 : 1; }
       }
     }
     // Capital projects
@@ -153,6 +162,13 @@ export function runAI(api, civId, notes) {
       u.path = api.findPath(u, u.target);
       api.advance(u);
       if (u.hex[0] === u.target[0] && u.hex[1] === u.target[1]) api.found(u);
+    } else if (u.type === 'groundskeepers') {
+      if (u.task) return;
+      if (!api.landscapeWhy(civId, ...u.hex) && !state.units.some(o => o !== u && o.task === 'landscape' && o.hex[0] === u.hex[0] && o.hex[1] === u.hex[1])) { api.startLandscape(u); return; }
+      const t = (u.target && !api.landscapeWhy(civId, ...u.target)) ? u.target : landscapeSpots().filter(h => !state.units.some(o => o !== u && o.target && o.target[0] === h[0] && o.target[1] === h[1])).sort((a, b) => world.distHex(a, u.hex) - world.distHex(b, u.hex))[0];
+      if (!t) return;
+      u.target = t; u.path = api.findPath(u, t); api.advance(u);
+      if (u.hex[0] === t[0] && u.hex[1] === t[1] && u.moves > 0) api.startLandscape(u);
     } else if (DEFENDERS.includes(u.type) && !u._raider) {
       // defenders garrison the nearest campus that needs one
       const here = mine.find(c => c.hex[0] === u.hex[0] && c.hex[1] === u.hex[1]);

@@ -31,6 +31,7 @@ const CONCEPTS = `<table>
   <tr><th>Campus Security</th><td>Every campus defends itself, even with no personnel on it: Retention Power 2, plus 0.3 per size, plus a little for each capital project. Attackers fight your personnel first (+50% on campus), then Campus Security. Each failed attack wears Security down for the rest of the turn. Raiders that beat it cost the campus a size.</td></tr>
   <tr><th>Capital projects and Personnel</th><td>Campuses build capital projects and Wonders with their Funding (capital projects); when there's nothing worth building, a Capital Campaign sends the Funding to the endowment. People are hired, not built: each campus can hire one staffer a turn, paid from the endowment, and it starts work right away. Open a campus and use Hire personnel.</td></tr>
   <tr><th>Summer Melt</th><td>From 2014, admitted students who never show up in the fall. Every campus of size 5 or more loses a little growth each turn (more at bigger campuses). A Retention Specialist (from 1990) on a campus stops it there and halves what rival recruiters poach.</td></tr>
+  <tr><th>Landscaping</th><td>Groundskeepers (<kbd>L</kbd>) turn a tile in your Recruitment Territory into lawns, hedges and flower beds: 2 turns, or 3 on hills, forest and mountains. A landscaped tile gives +1 Students when a campus works it, and campuses prefer those tiles. The interstates (from 1956) handle fast travel.</td></tr>
   <tr><th>Consultant Advice</th><td>Like Civ II's Instant Advice: a short tip pops up when a choice looks risky (an undefended campus, long odds, no research, high tuition). Turn it off from the tip or the View menu.</td></tr>
   <tr><th>Battle</th><td>Odds are attack ÷ (attack + defense). Campuses give defenders +50%, standing guard +25%, hills +25%. Every fight leaves the whole garrison Shaken: −1 defense each for the rest of the turn, so attack in waves. Attackers: Transfer Recruiting Team (1960), Merger Task Force (1982), Private Equity Firm (2000).</td></tr>
   <tr><th>Raiders</th><td>Civ II's barbarians. <b>Diploma Mills</b> (from 1966) sell degrees with no classes and lure students away; <b>Coding Bootcamps</b> (from 2012) raid campuses near cities with promises of twelve-week tech jobs; in 2012 a <b>MOOC Wave</b> sweeps the whole map for two turns, skimming a few students everywhere; <b>Canadian Recruiters</b> cross the border with cheap tuition once international recruiting opens. All of them leave after a few turns. Keep defenders on your campuses.</td></tr>
@@ -266,11 +267,11 @@ async function start() {
       box.innerHTML = `
         <div class="unit-row"><canvas id="sel-sprite" width="32" height="32"></canvas><div>
           <div><b>Moves left:</b> ${moves} of ${t.moves} · <b>Recruitment Power</b> ${t.attack} · <b>Retention Power</b> ${t.defense}</div>
-          <div class="muted">${u.task === 'road' ? `Building a Feeder Road (${u.taskLeft} turns left)` : u.goal ? `<b>Go To:</b> about ${game.pathTurns(u, u.path || [])} turn(s) to go` : u.path ? 'Moving to a destination' : u.sentry ? 'Holding office hours' : esc(t.about)}</div>
+          <div class="muted">${u.task === 'landscape' ? `Landscaping (${u.taskLeft} turn${u.taskLeft === 1 ? '' : 's'} left)` : u.task === 'road' ? `Building a Feeder Road (${u.taskLeft} turns left)` : u.goal ? `<b>Go To:</b> about ${game.pathTurns(u, u.path || [])} turn(s) to go` : u.path ? 'Moving to a destination' : u.sentry ? 'Holding office hours' : esc(t.about)}</div>
         </div></div>
         <div class="orders">
           ${u.type === 'committee' ? `<button class="btn" data-ord="found" ${found.ok ? '' : `title="${esc(found.why)}"`}>Found campus <kbd>B</kbd></button>` : ''}
-          ${u.type === 'groundskeepers' ? '<button class="btn" data-ord="road">Build road <kbd>R</kbd></button>' : ''}
+          ${u.type === 'groundskeepers' ? '<button class="btn" data-ord="landscape">Landscape <kbd>L</kbd></button>' : ''}
           ${u.type === 'recruiter' && game.adjacentRivals(u).length ? `<button class="btn" data-ord="poach">Poach students <kbd>P</kbd></button>` : ''}
           ${u.task ? '' : ui.gotoMode ? '<button class="btn on" data-ord="gotocancel">Cancel Go To <kbd>Esc</kbd></button>' : `<button class="btn" data-ord="goto">Go to <kbd>G</kbd></button>${u.goal ? '<button class="btn" data-ord="gotocancel">Stop Go To</button>' : ''}`}
           <button class="btn" data-ord="gotocampus">Go to campus… <kbd>H</kbd></button>
@@ -335,7 +336,7 @@ async function start() {
     const feature = d === 'W' ? (p === '~' ? 'Lake' : 'Ocean') : PHYS_NAMES[p];
     const y = game.tileYield(c, r), sp = game.specialAt(c, r);
     const cp = game.campusAt(c, r);
-    const roadTxt = game.hasRoad(c, r) && !cp ? (game.interstateSet.has(c + ',' + r) && game.state.year >= 1956 ? ' · Interstate' : ' · Feeder Road') : '';
+    const roadTxt = (game.hasRoad(c, r) && !cp ? (game.interstateSet.has(c + ',' + r) && game.state.year >= 1956 ? ' · Interstate' : ' · Feeder Road') : '') + (game.isLandscaped(c, r) ? ' · Landscaped (+1 Students)' : '');
     box.innerHTML = `
       ${cp ? `<b>${esc(cp.name)}</b> <span class="muted">(${esc(CIVS[cp.civ].name)}, size ${cp.size})</span><br>${cp.civ !== game.state.player && fog[r][c] === 2 ? `<span class="small">${game.enemyUnitsAt(game.state.player, c, r).length ? `Defended by ${game.enemyUnitsAt(game.state.player, c, r).length} unit(s)` : '<b>Undefended</b>'}</span><br>` : ''}` : ''}
       ${(() => { const i = game.hutAt(c, r); if (i < 0) return ''; const h = game.state.huts[i]; return `<b>${esc(h[2] || 'Independent College')}</b> <span class="muted">(${h[2] ? 'Independent College, ' : ''}move a staffer here)</span>${h[3] ? `<div class="small muted">From ${esc(h[3])}</div>` : ''}<br>`; })()}
@@ -354,8 +355,10 @@ async function start() {
       sfx('found');
       showEvents([{ sound: 'none', title: 'A new campus', text: `<p><b>${esc(res.campus.name)}</b> opens its doors (${game.campusType(res.campus)}).</p>` }]);
       ui.active = null; afterAction();
-    } else if (kind === 'road') {
-      const res = game.startRoad(u); if (!res.ok) { setStatus(res.why); return; }
+    } else if (kind === 'landscape' || kind === 'road') {
+      if (u.type !== 'groundskeepers') { setStatus('Only Groundskeepers landscape.'); return; }
+      const res = game.startLandscape(u); if (!res.ok) { setStatus(res.why); return; }
+      setStatus(`Groundskeepers start landscaping (${u.taskLeft} turns). The tile will give +1 Students when a campus works it.`);
       ui.active = null; afterAction();
     } else if (kind === 'poach') {
       if (u.type !== 'recruiter') { setStatus('Only Admissions Recruiters poach students.'); return; }
@@ -552,7 +555,7 @@ async function start() {
   function moveActive(target) {
     target = [...target];
     const u = ui.active; if (!u) return;
-    if (u.task) { setStatus('These Groundskeepers are busy building a road.'); return; }
+    if (u.task) { setStatus(u.task === 'landscape' ? 'These Groundskeepers are busy landscaping.' : 'These Groundskeepers are busy building a road.'); return; }
     u.goal = null;
     const rival = game.campusAt(...target), foes = game.enemyUnitsAt(u.civ, ...target);
     if ((rival && rival.civ !== u.civ) || foes.length) {
@@ -1236,7 +1239,7 @@ async function start() {
     else if (['q', 'w', 'e', 'a', 'd', 'z', 'x'].includes(k)) moveDir(k === 'q' ? 'a' : k);
     else if (k === 'b') order('found');
     else if (k === 'p') order('poach');
-    else if (k === 'r') order('road');
+    else if (k === 'l' || k === 'r') order('landscape');
     else if (k === 's' || k === 'f') order('sentry');
     else if (k === 'g') order('goto');
     else if (k === 'k') cycleHints();
@@ -1272,7 +1275,7 @@ async function start() {
       <tr><td><kbd>Space</kbd></td><td>Done with this staffer for the turn</td></tr>
       <tr><td><kbd>F</kbd> or <kbd>S</kbd></td><td>Office hours: stay on campus and defend until activated</td></tr>
       <tr><td><kbd>A</kbd> (nothing selected) or <kbd>Shift</kbd>+<kbd>A</kbd></td><td>Go to a staffer in the field that can still move</td></tr>
-      <tr><td><kbd>B</kbd> · <kbd>R</kbd> · <kbd>P</kbd></td><td>Found campus · Build feeder road · Poach students</td></tr>
+      <tr><td><kbd>B</kbd> · <kbd>L</kbd> · <kbd>P</kbd></td><td>Found campus · Landscape (Groundskeepers) · Poach students</td></tr>
       <tr><td><kbd>Shift</kbd>+<kbd>D</kbd></td><td>Retire staffer</td></tr>
       <tr><th colspan="2">Advisors and reports</th></tr>
       <tr><td><kbd>1</kbd></td><td>Dean of Admissions (campus list)</td></tr>
@@ -1320,13 +1323,13 @@ async function start() {
     'pedia-concepts': () => dialog('Collegiopedia: how higher ed works here', CONCEPTS), report: () => showEvents([{ title: 'Fiscal Year Report', tip: safeTip('report'), text: reportTable() + `<p class="small muted">The game ends in ${END_YEAR}. Score = students ÷ 250 + Prestige + 2 × endowment ($M) + 5 per campus.</p>` }]), budget: () => budgetDialog(), wonders: () => wondersDialog(),
     'pedia-buildings': () => showEvents([{ title: 'Collegiopedia: capital projects', wide: true, sound: 'none', onOpen: paintArt, buttons: [{ label: 'Close' }], text: `<table>${Object.entries(BUILDINGS).map(([id, b]) => `<tr><th><canvas class="tech-art small" data-bart="${id}"></canvas> ${esc(b.name)}</th><td class="small">${b.cost} Funding · ${money(b.upkeep)}/turn. ${esc(b.about)}</td></tr>`).join('')}</table>` }]),
     'pedia-techs': () => showEvents([{ title: 'Collegiopedia: advancements', wide: true, sound: 'none', onOpen: paintArt, buttons: [{ label: 'Close' }], text: `<table>${TECHS.map(t => `<tr><th>${techArtHTML(t.id, 'tech-art small')} ${esc(t.name)}</th><td class="small">${t.year} · ${t.cost} points. ${esc(t.text)}</td></tr>`).join('')}</table>` }]),
-    found: () => order('found'), road: () => order('road'), goto: () => order('goto'), gotocampus: () => order('gotocampus'), nextunit: () => { if (ui.active) order('next'); else nextUnit(); }, officehours: () => order('sentry'), activate: () => goToActiveUnit(), disband: () => order('disband'),
+    found: () => order('found'), road: () => order('landscape'), landscape: () => order('landscape'), goto: () => order('goto'), gotocampus: () => order('gotocampus'), nextunit: () => { if (ui.active) order('next'); else nextUnit(); }, officehours: () => order('sentry'), activate: () => goToActiveUnit(), disband: () => order('disband'),
     help: () => dialog('How to play', `<table>
       <tr><th>Select</th><td>Click a staffer to select it. Click your campus to open its campus screen, even with personnel inside; they are listed there with an Activate button. Personnel waiting for orders blink.</td></tr>
       <tr><th>Move</th><td>Click any hex to send the active staffer there (right-click to move onto your own campus), use the <kbd>arrow keys</kbd> (Shift + arrows scrolls the map), or the keys: <kbd>W</kbd>/<kbd>E</kbd> up-left/up-right, <kbd>A</kbd>/<kbd>D</kbd> left/right, <kbd>Z</kbd>/<kbd>X</kbd> down-left/down-right.</td></tr>
       <tr><th>Six directions</th><td>Hexes have six neighbors. With a staffer selected, point at your staffer and lines light up to its six neighbors with their keys, red where an enemy is (<kbd>K</kbd> switches to a corner compass, small letters, or off): <kbd>W</kbd> <kbd>E</kbd> up-left/up-right, <kbd>A</kbd> <kbd>D</kbd> left/right, <kbd>Z</kbd> <kbd>X</kbd> down-left/down-right. Arrow keys work too: press <kbd>↑</kbd>+<kbd>←</kbd> together for up-left, and so on; <kbd>↑</kbd> alone zigzags straight up. The number pad works like Civ II (7 9 4 6 1 3).</td></tr>
       <tr><th>Go To</th><td>Press <kbd>G</kbd> (or Orders → Go to), then click anywhere on the map. A yellow line shows the route and how many turns it takes. The staffer walks there by itself over the next turns, rerouting around anything in the way. <kbd>H</kbd> picks one of your campuses from a list. <kbd>Esc</kbd> cancels.</td></tr>
-      <tr><th>Orders</th><td><kbd>B</kbd> found campus, <kbd>R</kbd> build road, <kbd>Space</kbd> done for this turn, <kbd>F</kbd> office hours (stay and defend), <kbd>N</kbd> or <kbd>Tab</kbd> next staffer, <kbd>A</kbd> (with nothing selected) go to a staffer in the field that can still move. Press <kbd>?</kbd> for every key.</td></tr>
+      <tr><th>Orders</th><td><kbd>B</kbd> found campus, <kbd>L</kbd> landscape (Groundskeepers), <kbd>Space</kbd> done for this turn, <kbd>F</kbd> office hours (stay and defend), <kbd>N</kbd> or <kbd>Tab</kbd> next staffer, <kbd>A</kbd> (with nothing selected) go to a staffer in the field that can still move. Press <kbd>?</kbd> for every key.</td></tr>
       <tr><th>Turn</th><td><kbd>Enter</kbd> ends the turn (two years pass).</td></tr>
       <tr><th>Map</th><td>Drag or arrow keys to scroll, wheel or <kbd>+</kbd>/<kbd>−</kbd> to zoom, <kbd>C</kbd> to center.</td></tr>
       <tr><th>Campuses</th><td>Each works its center plus one Recruitment Territory tile per size. Every size uses 2 Students a turn; the rest grows it. Funding builds. Double-click a campus (or select it and press Enter) for the campus screen.</td></tr>

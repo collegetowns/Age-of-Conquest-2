@@ -157,7 +157,7 @@ export const UNITS = {
   recruiter: { name: 'Admissions Recruiter', cost: 20, moves: 3, vision: 2, attack: 1, defense: 1, sprite: 'recruiter',
     about: 'Fast explorer. Can poach students (P) or make light raids.' },
   groundskeepers: { name: 'Groundskeepers', cost: 20, moves: 1, vision: 1, attack: 0, defense: 1, sprite: 'groundskeepers',
-    about: 'Builds Feeder Roads, which triple movement along them.' },
+    about: 'Landscapes tiles in your Recruitment Territory: lawns, hedges and flower beds for curb appeal. A landscaped tile gives +1 Students when a campus works it.' },
   adjuncts: { name: 'Adjuncts', cost: 10, moves: 1, vision: 1, attack: 1, defense: 2, sprite: 'adjuncts',
     about: 'Cheap and everywhere. Garrison them on campuses to defend against takeovers and poaching.' },
   faculty: { name: 'Tenured Faculty', cost: 30, moves: 1, vision: 1, attack: 1, defense: 4, sprite: 'faculty',
@@ -258,7 +258,7 @@ export function createGame(world, opts = {}) {
   const H = p => world.hexOf(...p);
   const state = {
     v: 1, year: 1946, turn: 1, nextId: 1, player: PLAYABLE.includes(opts.civ) ? opts.civ : 'directional', startYear: opts.startYear || 1946, level: LEVELS[opts.level] ? opts.level : 'adjunct',
-    civs: {}, campuses: [], units: [], roads: [], huts: [], fog: [], log: [], seenEvents: [], wonders: {}, ruins: [], flags: {}, over: null, won: [], stats: { battles: 0, battlesWon: 0, takeovers: 0, trained: {}, bestRank: null, peakEndowment: 0, peakCampuses: 0 }, debt: 0, debtCrisis: 0, rankings: { national: [], global: [] }
+    civs: {}, campuses: [], units: [], roads: [], landscaped: [], huts: [], fog: [], log: [], seenEvents: [], wonders: {}, ruins: [], flags: {}, over: null, won: [], stats: { battles: 0, battlesWon: 0, takeovers: 0, trained: {}, bestRank: null, peakEndowment: 0, peakCampuses: 0 }, debt: 0, debtCrisis: 0, rankings: { national: [], global: [] }
   };
   const newCiv = id => {
     const money = { ivy: 2.0, uc: 0.8, landgrant: 0.6 }, pres = { ivy: 8, catholic: 3, hbcu: 2, landgrant: 2 };
@@ -347,6 +347,7 @@ export function createGame(world, opts = {}) {
     if (!state.diplo) { state.diplo = {}; Object.keys(state.civs).forEach(id => { if (id !== state.player && !['barb', ...INDEPENDENT].includes(id)) state.diplo[id] = { met: true, status: 'competition', since: state.year, attitude: 0, lastTalk: state.year, ceaseLeft: 0, demanded: 0 }; }); } // games saved before diplomacy
     state.systems = state.systems || Object.keys(state.civs).filter(id => !INDEPENDENT.includes(id)); // games saved before random rivals
     state.stats = state.stats || { battles: 0, battlesWon: 0, takeovers: 0, trained: {}, bestRank: null, peakEndowment: 0, peakCampuses: 0 };
+    state.landscaped = state.landscaped || [];
     state.wonders = state.wonders || {}; state.ruins = state.ruins || []; state.flags = state.flags || {}; state.won = state.won || [];
     state.debt = state.debt || 0; state.debtCrisis = state.debtCrisis || 0; state.rankings = state.rankings || { national: [], global: [] };
     Object.values(state.civs).forEach(c => { c.gov = c.gov || 'founder'; c.interim = c.interim || 0; c.rankPolicy = c.rankPolicy || 'honest'; c.rankBan = c.rankBan || 0; c.rankStreak = c.rankStreak || 0; });
@@ -439,6 +440,10 @@ export function createGame(world, opts = {}) {
   });
   const interstatesOpen = () => state.year >= 1956;
   const hasRoad = (c, r) => roadSet.has(c + ',' + r) || (state.year >= 1956 && interstateSet.has(c + ',' + r)) || !!campusAt(c, r);
+  // landscaped tiles (Groundskeepers): +1 Students when worked
+  const landSet = new Set((state.landscaped || []).map(([c, r]) => c + ',' + r));
+  const isLandscaped = (c, r) => landSet.has(c + ',' + r);
+  const addLandscape = (c, r) => { const k = c + ',' + r; if (!landSet.has(k)) { landSet.add(k); state.landscaped.push([c, r]); } };
   const addRoad = (c, r) => { const k = c + ',' + r; if (!roadSet.has(k)) { roadSet.add(k); state.roads.push([c, r]); } };
 
   // ----- lookups -----
@@ -506,6 +511,7 @@ export function createGame(world, opts = {}) {
     if (p === 'h' && d !== 'C') y.g += 1;
     const sp = specialAt(c, r);
     if (sp) { if (sp.t === 'G') y.g += 2; else y.d += 2; }
+    if (landSet.has(c + ',' + r)) y.s += 1; // curb appeal
     if (state.year < 1956 && (d === 'S' || d === 'C')) y.s += 1; // GI Bill boom
     if (state.flags.cliff && (d === 'S' || d === 'C')) { const [u, v] = world.uv(c, r); if (u >= 40 && v <= 21) y.s = Math.max(0, y.s - 1); } // the enrollment cliff hits the Northeast and Midwest
     return y;
@@ -894,6 +900,21 @@ export function createGame(world, opts = {}) {
     if (!best) return null;
     const nc = addCampus(src.civ, best, 2); addUnit(src.civ, 'adjuncts', best); updateFog();
     return nc;
+  }
+  // Can this civ's Groundskeepers landscape here? Land, inside its own Recruitment Territory, not a campus, not done already.
+  function landscapeWhy(civ, c, r) {
+    if (!world.inside(c, r) || world.isWater(c, r)) return 'Groundskeepers can only landscape land.';
+    if (campusAt(c, r)) return 'Campuses keep their own grounds. Landscape a tile in the Recruitment Territory around one.';
+    if (landSet.has(c + ',' + r)) return 'This tile is already landscaped.';
+    if (!state.campuses.some(cp => cp.civ === civ && world.distHex(cp.hex, [c, r]) <= campusRadius(cp) + 0.05)) return 'Groundskeepers only landscape tiles in your own Recruitment Territory.';
+    return null;
+  }
+  function startLandscape(u) {
+    if (u.type !== 'groundskeepers') return { ok: false, why: 'Only Groundskeepers landscape.' };
+    const why = landscapeWhy(u.civ, ...u.hex); if (why) return { ok: false, why };
+    if (u.moves <= 0) return { ok: false, why: 'No moves left this turn.' };
+    u.task = 'landscape'; u.taskLeft = moveCost(...u.hex) >= 6 ? 3 : 2; u.moves = 0; u.path = null; u.goal = null;
+    return { ok: true };
   }
   function startRoad(u) {
     if (u.type !== 'groundskeepers') return { ok: false, why: 'Only Groundskeepers build roads.' };
@@ -1469,6 +1490,7 @@ export function createGame(world, opts = {}) {
     });
     Object.keys(state.civs).forEach(id => { const c = state.civs[id]; if (!c.dead && !civAlive(id)) { c.dead = true; state.units = state.units.filter(u => u.civ !== id); if (id !== state.player) events.push({ title: `${CIVS[id].name} is gone`, text: `<p>The last ${CIVS[id].name} campus has closed or been absorbed.</p>` }); } });
     state.units.forEach(u => {
+      if (u.task === 'landscape') { u.taskLeft--; if (u.taskLeft <= 0) { addLandscape(...u.hex); u.task = null; if (u.civ === state.player) notes.push('Groundskeepers finish landscaping a tile: +1 Students when it is worked.'); } }
       if (u.task === 'road') { u.taskLeft--; if (u.taskLeft <= 0) { addRoad(...u.hex); u.task = null; if (u.civ === state.player) notes.push('Groundskeepers finish a Feeder Road.'); } }
     });
     state.year += 2; state.turn += 1;
@@ -1717,7 +1739,7 @@ export function createGame(world, opts = {}) {
   updateFog();
   const api = { barredOptions, hire, canHire, hireCost, personnelOptions, campusSecurity, firstProject, giftAmount, summerMelt, hasRetention, atWar, relOf, declare, propose, proposals, answer, checkContact, strengthOf, repWord, attitudeWord, STATUS,
     state, world, siteOk, ring: ringHexes, moodOf, setGov, senateVote, rankScores, adjacentRivals, attack, canAttack, attackOdds, enemyUnitsAt, defenseOf, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
-    campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, interstateLinks, findPath, advance, setGoto, pathTurns, passable, canFound, found, startRoad,
+    campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, interstateLinks, findPath, advance, setGoto, pathTurns, passable, canFound, found, startRoad, startLandscape, landscapeWhy, isLandscaped, landSet,
     endTurn, startTurnUnits, updateFog, moveCost, buildOptions, buildInfo, buyPrice, sellBuilding, availableTechs, setResearch, knows, ownsWonder
   };
   if (!opts.saved && state.startYear > 1946) fastForward(state.startYear);

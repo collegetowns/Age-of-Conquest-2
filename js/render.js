@@ -308,6 +308,14 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       ctx.moveTo(...corner(dir)); ctx.lineTo(...corner(dir + 1));
     });
     ctx.stroke(); ctx.setLineDash([]);
+    // 2a. landscaped tiles: a trimmed lawn with hedges and flower beds
+    (state.landscaped || []).forEach(([c, r]) => {
+      if (r < r0 - 1 || r > r1 + 1 || c < c0 - 1 || c > c1 + 1 || fog[r][c] === 0) return;
+      const [cx, cy] = toScreen(...world.uv(c, r)), k = hw / 30;
+      ctx.fillStyle = 'rgba(120,200,90,.35)'; ctx.beginPath(); ctx.ellipse(cx, cy + 2 * k, 20 * k, 13 * k, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2f6b2a'; [[-14, -4], [-14, 6], [10, -4], [10, 6]].forEach(([x, y]) => { ctx.fillRect(cx + x * k, cy + y * k, 5 * k, 4 * k); });
+      [[-3, -6, '#e8508a'], [3, -6, '#f2d04a'], [-3, 9, '#f2d04a'], [3, 9, '#e8508a'], [0, 1.5, '#ffffff']].forEach(([x, y, col]) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(cx + x * k, cy + y * k, Math.max(1, 1.8 * k), 0, Math.PI * 2); ctx.fill(); });
+    });
     // 2b. roads, drawn hex center to hex center so they match how units move (Civ II style)
     const vis = (c, r) => r >= r0 - 1 && r <= r1 + 1 && c >= c0 - 1 && c <= c1 + 1 && fog[r][c] !== 0;
     const seg = (a, b) => { const [ax, ay] = toScreen(...world.uv(...a)), [bx, by] = toScreen(...world.uv(...b)); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); };
@@ -429,7 +437,7 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       ctx.beginPath(); ctx.ellipse(fx, fy - sc, w * 0.32, Math.max(2, sc * 1.6), 0, 0, Math.PI * 2); ctx.fill();
       if (list.length > 1) { const g2 = sprites.outlined((UNIT_SPRITE[list.find(u => u !== top).type] || list.find(u => u !== top).type), civColor(top.civ)); ctx.globalAlpha = 0.85; ctx.drawImage(g2, Math.round(fx - w / 2 + 4 * sc), Math.round(fy - h + 1 * sc - 3 * sc), w, h); ctx.globalAlpha = 1; }
       ctx.drawImage(img, Math.round(fx - w / 2), Math.round(fy - h + 3 * sc), w, h);
-      const tag = top.task === 'road' ? 'R' : top.goal ? 'G' : top.sentry ? 'O' : list.length > 1 ? '+' + (list.length - 1) : '';
+      const tag = top.task === 'landscape' ? 'L' : top.task === 'road' ? 'R' : top.goal ? 'G' : top.sentry ? 'O' : list.length > 1 ? '+' + (list.length - 1) : '';
       if (tag) {
         const bx = Math.round(fx + w * 0.22), by = Math.round(fy - h * 0.72), bs = Math.max(11, sc * 6);
         ctx.fillStyle = tag.startsWith('+') ? '#fff' : civColor(top.civ); ctx.fillRect(bx, by, bs, bs); ctx.strokeStyle = tag.startsWith('+') ? '#000' : '#fff'; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, bs - 1, bs - 1);
