@@ -12,6 +12,7 @@ import { drawSeal } from './seals.js';
 import { drawWonderArt, drawEraArt } from './wonderart.js';
 import { drawTechArt } from './techart.js';
 import { drawBuildingArt } from './buildingart.js';
+import { drawShareCard, verdict, GAME_URL } from './sharecard.js';
 import { BASE } from './render.js';
 
 const SAVE_KEY = 'aoc2-save-v1';
@@ -81,7 +82,9 @@ async function start() {
     const home = myCampuses()[0];
     R.centerOn(...home.hex);
     refreshStatus(); setStatus('');
+    if (tut) tutEnd(false);
     if (quiet) { soundButtons(); return; } // loaded behind the title screen
+    if (!savedState && ui.tutWanted) { ui.tutWanted = false; setTimeout(tutStart, 0); }
     audio.setEra(game.state.year, game.state.player); audio.playMusic('game'); soundButtons();
     if (!savedState) {
       const st = game.state, P = st.player, era = eraOf(st.year).name;
@@ -116,6 +119,7 @@ async function start() {
   const SORTED_SYSTEMS = () => [...PLAYABLE].sort((a, b) => sysLabel(a).localeCompare(sysLabel(b)));
   function startGame(pick) {
     try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    ui.tutWanted = !prefs.tutorialDone; // a player's first game gets the guided first turns
     closeTitle();
     if (pick.startYear > 1946) {
       setTimeout(() => {
@@ -125,12 +129,12 @@ async function start() {
     } else boot(null, pick);
   }
   // Quick Game: pick a system (or be surprised) and start in 2020 at the easiest level: about 10 turns, one class period
-  const QUICK = { startYear: 2020, level: 'adjunct' };
+  const QUICK = { startYear: 2000, level: 'adjunct' };
   function quickGameDialog() {
     const pick = { civ: 'directional', ...QUICK };
     const rows = SORTED_SYSTEMS().map(id => `<label class="radio level-row civ-row compact" style="--civ:${CIVS[id].color};--tex:url(${textureTile(id, CIVS[id].color, 10).toDataURL()})"><input type="radio" name="qciv" value="${id}" ${id === pick.civ ? 'checked' : ''}> <b>${esc(sysLabel(id))}</b> <span class="small muted">${esc((CIVS[id].pitch || '').split('.')[0])}</span></label>`).join('');
     showEvents([{ title: 'Quick Game', wide: true,
-      text: `<p>Start in <b>2020</b>, the COVID Era, at the <b>${esc(LEVELS[QUICK.level].name)}</b> level. About <b>10 turns</b> to 2040: one class period. History has already played out, so you take over a grown system.</p><p>Pick your university system:</p><div class="level-list">${rows}</div>`,
+      text: `<p>Start in <b>2000</b>, the Arms Race Era, at the <b>${esc(LEVELS[QUICK.level].name)}</b> level. About <b>20 turns</b> to 2040. History has already played out, so you take over a grown system just as the lazy rivers, online programs and the COVID years arrive.</p><p>Pick your university system:</p><div class="level-list">${rows}</div>`,
       onOpen: el => el.querySelectorAll('input[name="qciv"]').forEach(r => r.addEventListener('change', () => { pick.civ = r.value; })),
       buttons: [{ label: 'Start', act: () => startGame(pick) },
         { label: 'Surprise me', act: () => startGame({ ...pick, civ: PLAYABLE[Math.floor(Math.random() * PLAYABLE.length)] }) },
@@ -197,7 +201,42 @@ async function start() {
   const myUnits = () => game.state.units.filter(u => u.civ === game.state.player);
 
   // ----- status panel -----
+  // ----- guided first turns: a small coach card that walks a new player through one full turn -----
+  const TUT_STEPS = [
+    { title: 'Welcome, President', text: st => `This is <b>${esc((myCampuses()[0] || {}).name || 'your campus')}</b>, the first campus of your ${esc(sysLabel(st.player))}. Each turn is two years. Grow enrollment, Funding and Prestige, and outlast your rivals until the game ends. This short guide walks you through one turn.`, manual: 'Show me' },
+    { title: '1 · Pick research', text: () => 'Your Provost needs something to study. Advancements unlock new Capital Projects, personnel and Wonders.', done: st => !!st.civs[st.player].research, act: ['Choose research', () => actions.research()] },
+    { title: '2 · Open your campus', text: () => 'Double-click your campus on the map (or press <b>C</b>) to open the campus screen. That\'s where you build and hire.', done: () => tutFlags.openedCampus, act: ['Open campus', () => openCampus(myCampuses()[0])] },
+    { title: '3 · Build or hire', text: () => 'In the campus screen, click <b>Change capital project…</b> to choose what Funding builds, or <b>Hire personnel…</b> to hire a staffer from the endowment (they report next turn). Pick one, then close the campus (<b>Esc</b>).', done: st => tutFlags.picked || myCampuses().some(c => c.pendingHire), act: ['Open campus', () => openCampus(myCampuses()[0])] },
+    { title: '4 · Move a staffer', text: () => 'Your personnel are the figures on the map. Click one (or press <b>N</b>), then click a nearby hex or use the arrow keys to move. Admissions Recruiters explore and poach students; a Founding Committee founds a new campus with <b>B</b>.', done: () => tutMoved(), act: ['Select a staffer', () => nextUnit()] },
+    { title: '5 · End the turn', text: () => 'When you\'re done, press <b>Enter</b> or click <b>End turn</b> at the bottom right. Two years pass and your rivals move.', done: st => st.turn > tut.turn0 },
+    { title: 'You\'ve got it', text: () => 'That\'s the whole loop: research, build and hire, move your personnel, end the turn. Your <b>Advisors</b> (keys <b>1–9</b>) each have a tip at the top, and Consultant Advice pops up when something needs you. Good luck!', manual: 'Finish' }
+  ];
+  let tut = null; const tutFlags = {};
+  const tutFlag = k => { if (tut) { tutFlags[k] = true; tutTick(); } };
+  const tutMoved = () => game.state.units.some(u => u.civ === game.state.player && tut.pos[u.id] && (tut.pos[u.id][0] !== u.hex[0] || tut.pos[u.id][1] !== u.hex[1]));
+  function tutStart() {
+    const st = game.state; Object.keys(tutFlags).forEach(k => delete tutFlags[k]);
+    tut = { step: 0, turn0: st.turn, pos: Object.fromEntries(st.units.filter(u => u.civ === st.player).map(u => [u.id, [...u.hex]])) };
+    tutTick();
+  }
+  function tutEnd(done = true) { tut = null; const c = $('coach'); if (c) c.hidden = true; if (done) { prefs.tutorialDone = true; savePrefs(); } }
+  function tutTick() {
+    const box = $('coach'); if (!tut || !box || !game) return;
+    const st = game.state;
+    while (tut.step < TUT_STEPS.length && TUT_STEPS[tut.step].done && TUT_STEPS[tut.step].done(st)) tut.step++;
+    if (tut.step === 5 && st.turn === tut.turn0) tut.pos = tut.pos; // waiting on End turn
+    const s = TUT_STEPS[Math.min(tut.step, TUT_STEPS.length - 1)];
+    box.hidden = false;
+    box.innerHTML = `<div class="coach-head"><span class="coach-step">${tut.step === 0 ? 'Guided first turn' : tut.step >= TUT_STEPS.length - 1 ? 'Done' : `Step ${tut.step} of ${TUT_STEPS.length - 2}`}</span><button class="coach-x" data-coach="skip" title="Skip the guide">Skip guide ✕</button></div>
+      <h4>${s.title}</h4><p>${s.text(st)}</p>
+      <div class="coach-btns">${s.manual ? `<button class="btn small" data-coach="next">${s.manual}</button>` : ''}${s.act ? `<button class="btn small" data-coach="act">${s.act[0]}</button>` : ''}</div>
+      <div class="coach-dots">${TUT_STEPS.slice(1, -1).map((_, i) => `<i class="${i + 1 < tut.step ? 'done' : i + 1 === tut.step ? 'now' : ''}"></i>`).join('')}</div>`;
+    box.querySelector('[data-coach="skip"]').onclick = () => tutEnd(true);
+    const nx = box.querySelector('[data-coach="next"]'); if (nx) nx.onclick = () => { if (tut.step >= TUT_STEPS.length - 1) tutEnd(true); else { tut.step++; tutTick(); } };
+    const ac = box.querySelector('[data-coach="act"]'); if (ac) ac.onclick = () => userAction(s.act[1]);
+  }
   function refreshStatus() {
+    setTimeout(tutTick, 0);
     const st = game.state, s = game.civSummary(st.player), home = myCampuses()[0];
     $('status-title').textContent = `${st.year} · Turn ${st.turn} · ${eraOf(st.year).name}`;
     $('title-info').textContent = ui.title ? '' : `${home ? home.name : ''} · ${CIVS[st.player].name}`; // nothing on the title screen: no game has been chosen yet
@@ -775,10 +814,33 @@ async function start() {
     showEvents([{ title: alive ? (st.won.length ? 'Commencement' : 'Accredited through ' + st.year) : 'Your system has closed', wide: true, sound: alive ? 'takeover' : 'bad',
       text: diplomaHTML({ state: st, report, kind: alive ? 'end' : 'closed' }) + `<details class="dip-details"><summary>Final standings</summary>${reportTable()}</details><details class="dip-details"><summary>Read the articles behind the game</summary><div class="reading-list">${readingLinks()}</div></details><p class="small muted">Screenshot this to share it. Your result is saved in the Hall of Fame.</p>`,
       onOpen: el => paintDiplomaSeals(el),
-      buttons: [{ label: 'Hall of Fame', act: () => hallDialog() }, { label: 'New game', act: () => newGameDialog(true) }, { label: 'Title screen', act: () => openTitle() }, { label: 'Keep looking at the map' }] }]);
+      buttons: [{ label: 'Share card', act: () => setTimeout(shareCardDialog, 0) }, { label: 'Hall of Fame', act: () => hallDialog() }, { label: 'New game', act: () => newGameDialog(true) }, { label: 'Title screen', act: () => openTitle() }, { label: 'Keep looking at the map' }] }]);
 
   }
 
+  // ----- the end-of-game share card -----
+  function shareCardData() {
+    const st = game.state, P = st.player, report = game.fiscalReport().filter(r => r.id !== 'barb'), me = report.find(r => r.id === P) || { campuses: 0, enrollment: 0, prestige: 0, treasury: 0, score: 0 };
+    const alive = st.campuses.some(c => c.civ === P), mine = new Set(st.campuses.filter(c => c.civ === P).map(c => c.id));
+    const wonders = Object.keys(st.wonders).filter(w => mine.has(st.wonders[w]));
+    const home = st.campuses.find(c => c.civ === P);
+    const d = { over: !!st.over, civ: P, systemName: sysLabel(P), home: home ? home.name : '', levelName: (LEVELS[st.level] || {}).name || '', startYear: st.startYear || 1946, year: st.year,
+      alive, won: (st.won || []).length > 0, rank: report.findIndex(r => r.id === P) + 1, of: report.length, score: me.score, campuses: me.campuses, students: me.enrollment, endowment: me.treasury, wonders };
+    d.verdict = verdict({ ...d, system: sysLabel(P), takeovers: (st.stats || {}).takeovers || 0, lazyRiver: wonders.includes('lazyriver'), peakCampuses: (st.stats || {}).peakCampuses || 0 });
+    return d;
+  }
+  function shareCardDialog() {
+    const d = shareCardData(), file = `age-of-conquest-${d.systemName.toLowerCase().replace(/[^a-z]+/g, '-')}-${d.year}.png`;
+    showEvents([{ title: 'Share your result', wide: true, sound: 'none',
+      text: `<p>Download this card and post it anywhere. The link at the bottom brings people to the game.</p><canvas class="share-card" id="share-card"></canvas>
+        <div class="share-btns"><a class="btn" id="share-dl" download="${file}">Download image</a> <button class="btn" id="share-copy">Copy game link</button> <span class="small muted" id="share-msg"></span></div>`,
+      onOpen: async el => {
+        const c = el.querySelector('#share-card'); await drawShareCard(c, d);
+        el.querySelector('#share-dl').href = c.toDataURL('image/png');
+        el.querySelector('#share-copy').onclick = async () => { try { await navigator.clipboard.writeText('https://' + GAME_URL); el.querySelector('#share-msg').textContent = 'Link copied.'; } catch (e) { el.querySelector('#share-msg').textContent = 'https://' + GAME_URL; } };
+      },
+      buttons: [{ label: 'Back', act: () => setTimeout(endScreen, 0) }, { label: 'Close' }] }]);
+  }
   // ----- rankings -----
   const RANK_NAMES = { national: 'American Bulletin & National Report Ranking', global: 'Opportune British World University Rankings' };
   function rankTable(top) {
@@ -895,11 +957,11 @@ async function start() {
   let cs = null;
   function openCampus(cp, opts = {}) {
     if (!cp || cp.civ !== game.state.player) return;
-    ui.campus = cp;
+    ui.campus = cp; tutFlag('openedCampus');
     cs = openCampusScreen({ host: csHost, cp, game, sprites, startPicking: opts.pick ? 'capital' : false,
       onChange: () => { refreshStatus(); save(); renderSelection(); R.draw(); },
       onClose: closeCampus,
-      onPick: (c, key) => productionAdvice(c, key),
+      onPick: (c, key) => { tutFlag('picked'); productionAdvice(c, key); },
       onHire: (c, r) => { if (!r.ok) { setStatus(r.why); return; } setStatus(`${c.name} hires a ${UNITS[r.type].name} for $${r.cost.toFixed(2)}M. Waiting for HR paperwork to clear: they report for work next turn.`); hireAdvice(c, r.type); },
       onActivate: u => { closeCampus(); u.sentry = false; u._skipOnce = false; ui.active = u; ui.campus = null; setStatus(`${UNITS[u.type].name} awaiting orders.`); renderSelection(); R.draw(); },
       onSwitch: d => { const mine = myCampuses(); const i = mine.indexOf(cp); closeCampus(); openCampus(mine[(i + d + mine.length) % mine.length]); } });
@@ -1237,6 +1299,8 @@ async function start() {
       <tr><th>Conquest</th><td><b>Attack</b> like Civ: move a staffer into a rival staffer or campus. Odds are Recruitment Power ÷ (Recruitment Power + Retention Power); defenders on a campus get +50%. Beat the last defender, or walk into an undefended campus, and you take it over. Merger Task Forces (1982) and Private Equity Firms (2000) are the strong attackers; Tenured Faculty defend best. <b>Or poach</b>: move an Admissions Recruiter next to a rival campus and press <kbd>P</kbd>. Drain it to size 1 and it becomes Distressed; then choose a Merger, a Teach-Out, or let it die. Adjuncts stationed on a campus defend it.</td></tr>
       <tr><th>Research</th><td>Advisors → Provost picks what to research. Administration → Budget splits revenue between Tuition, Financial Aid and Research.</td></tr></table>`),
     feedback: () => feedbackDialog(),
+    sharecard: () => shareCardDialog(),
+    tutorial: () => { if (ui.title) return; prefs.tutorialDone = false; savePrefs(); tutStart(); },
     credits: () => dialog('About and credits', `
       <p><b>Higher Ed: Age of Conquest II</b>, a Civ II–inspired strategy game about American higher education, from <a href="https://www.collegetowns.org" target="_blank" rel="noopener">College Towns</a>.</p>
       <p><b>The articles behind the game</b></p><div class="reading-list ts-reading-inline">${readingLinks()}</div>

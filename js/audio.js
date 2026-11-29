@@ -12,6 +12,7 @@ C3G,G,4C4 | A,3A,A,8 | B,2C2D4B,4 | C2E2C4z4 |
 B,3CD4D4 | E2C2D4D4 | B,3CD4D4 | E2C2D4D4 |
 C3B,A,4F2D2 | C4B,4C4 | C3B,A,4F2D2 | C4B,4C4 |` },
   // Anchors Aweigh, Charles A. Zimmermann, 1906 (melody line from a folktunefinder.com transcription).
+  semper: { title: 'Semper Fidelis', school: 'U.S. Marine Corps', credit: 'John Philip Sousa, 1888 (trio and final strain, from the U.S. Marine Band edition)', file: 'music/semper.mp3' },
   anchors: { title: 'Anchors Aweigh', credit: 'Charles A. Zimmermann, 1906', tempo: 112, abc: `
 M:2/4
 L:1/4
@@ -38,10 +39,11 @@ L:1/8
 K:G
 |:G2 B2 d2 B2|c2 e2 d4|B2 G2 A2 B2|A6 D2|G2 B2 d2 g2|f2 e2 d2 c2|B2 A2 G2 F2|G6 z2:|` }
 };
-export const PLAYLIST = ['anchors', 'victors', 'boomer', 'wisconsin', 'notredame', 'ramblin', 'quad', 'committee', 'gaudeamus'];
+export const PLAYLIST = ['anchors', 'victors', 'boomer', 'wisconsin', 'semper', 'notredame', 'ramblin', 'quad', 'committee', 'gaudeamus'];
 // Band recordings made for this game (synthesized pep-band arrangements of public-domain melodies, in music/).
 // school: the college a song belongs to, shown in the now-playing note.
 export const TRACKS = {
+  semper: { title: 'Semper Fidelis', school: 'U.S. Marine Corps', credit: 'John Philip Sousa, 1888 (trio and final strain, from the U.S. Marine Band edition)', file: 'music/semper.mp3' },
   anchors: { title: 'Anchors Aweigh', school: 'U.S. Naval Academy', credit: 'Charles A. Zimmermann, 1906', file: 'music/anchors.mp3' },
   quad: { title: 'Quad March', school: null, credit: 'Original, for this game', file: 'music/quad.mp3' },
   committee: { title: 'Committee Meeting', school: null, credit: 'Original, for this game', file: 'music/committee.mp3' },

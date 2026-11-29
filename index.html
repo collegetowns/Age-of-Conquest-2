@@ -9,11 +9,14 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="description" content="A Civ II-style strategy game about American higher education, 1946 to 2040. Play as a university system: grow campuses, chase rankings, survive the enrollment cliff. From College Towns.">
 <meta property="og:title" content="Higher Ed: Age of Conquest II">
-<meta property="og:description" content="A Civ II-style strategy game about American higher education, 1946 to 2040. From College Towns.">
+<meta property="og:description" content="A Civ II-style strategy game about American higher ed, from the GI Bill to the enrollment cliff. Build lazy rivers. Poach students. Survive. Free, in beta, from College Towns.">
 <meta property="og:image" content="https://ageofconquest.collegetowns.org/share.png">
 <meta property="og:url" content="https://ageofconquest.collegetowns.org/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ageofconquest.collegetowns.org/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <!-- Private visitor counter (GoatCounter). Only the account owner can see the dashboard. -->
 <script>window.goatcounter = { path: function(p){ return location.host + p } };</script>
 <script data-goatcounter="https://collegetowns.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
@@ -33,6 +36,8 @@
         <button data-act="hall">Hall of Fame</button>
         <button data-act="help">How to play</button><button data-act="keys">Keyboard shortcuts <kbd>?</kbd></button>
         <button data-act="credits">About and credits</button>
+        <button data-act="sharecard">Share card…</button>
+        <button data-act="tutorial">Replay the guided first turn</button>
         <button data-act="feedback">Send feedback / report a bug…</button>
       </div>
     </div>
@@ -74,6 +79,7 @@
       <canvas id="map" aria-label="Game map of North America"></canvas>
       <div id="tile-info" class="tile-float" hidden></div>
       <div id="advice" class="advice" role="status" aria-live="polite" hidden></div>
+      <div id="coach" class="coach" role="complementary" aria-label="Guided first turn" hidden></div>
       <div class="zoom-ctl">
         <button class="btn icon" data-act="zoom-in" aria-label="Zoom in">+</button>
         <button class="btn icon" data-act="zoom-out" aria-label="Zoom out">−</button>

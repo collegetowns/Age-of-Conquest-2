@@ -112,6 +112,12 @@ def chord_at_windows():
     return out, nwin
 
 chords, nwin = chord_at_windows()
+# a tune can fix its harmony bar by bar ("chords": ["I", "I", "V7", ...]); other bars keep the automatic choice
+if tune.get('chords'):
+    per = int(round(beats_per_bar / span))
+    for b, name in enumerate(tune['chords']):
+        if name and name in REL:
+            for k in range(per): chords[b * per + k] = name
 def chord_of(beat):  # beat from tune start
     if beat < pickup: return chords.get(-1, 'I')
     return chords.get(min(nwin - 1, int((beat - pickup) // span)), 'I')

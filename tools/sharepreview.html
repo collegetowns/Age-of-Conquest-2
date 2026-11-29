@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>share preview</title>
+<style>
+  @font-face { font-family: Versa; src: url(../fonts/Versa.woff) format('woff'); }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body { background: #14286e; font-family: Tahoma, Verdana, 'DejaVu Sans', sans-serif; position: relative; }
+  .paper { position: absolute; inset: 16px; background: #efe6cf; border: 3px solid #c9a227; }
+  #seal { position: absolute; left: 40px; top: 46px; width: 200px; height: 200px; }
+  h1 { position: absolute; left: 262px; top: 40px; margin: 0; font: 56px/1.02 Versa, Tahoma, sans-serif; color: #14286e; letter-spacing: .02em; width: 560px; }
+  .beta { position: absolute; left: 266px; top: 172px; font: 20px Versa, sans-serif; letter-spacing: .12em; color: #14286e; background: #f2c230; border: 2px solid #8a6508; padding: 2px 10px; }
+  .tag { position: absolute; left: 40px; top: 272px; width: 520px; font: italic 27px/1.35 Georgia, serif; color: #2a2622; }
+  .url { position: absolute; left: 40px; bottom: 62px; font: 26px Versa, sans-serif; letter-spacing: .02em; color: #14286e; }
+  .by { position: absolute; left: 40px; bottom: 34px; font: 17px 'DejaVu Sans', Tahoma, sans-serif; color: #6b6455; }
+  .art { position: absolute; image-rendering: pixelated; border: 4px solid #2b2b2b; box-shadow: 0 0 0 3px #c9a227, 6px 8px 14px rgba(0,0,0,.35); }
+  #a1 { left: 600px; top: 228px; width: 400px; height: 225px; transform: rotate(-3deg); }
+  #a2 { left: 880px; top: 70px; width: 272px; height: 153px; transform: rotate(4deg); }
+  #a3 { left: 860px; top: 380px; width: 296px; height: 166px; transform: rotate(-1.5deg); }
+  .sprites { position: absolute; left: 600px; top: 484px; display: flex; gap: 6px; }
+  .sprites canvas { width: 48px; height: 48px; image-rendering: pixelated; }
+</style></head>
+<body>
+<div class="paper"></div>
+<canvas id="seal"></canvas>
+<h1>HIGHER ED: AGE OF CONQUEST II</h1>
+<div class="beta">BETA</div>
+<div class="tag">A Civ II–style strategy game about American higher ed, from the GI Bill to the enrollment cliff. Build lazy rivers. Poach students. Survive.</div>
+<div class="url">Play free at ageofconquest.collegetowns.org</div>
+<div class="by">A College Towns project</div>
+<canvas class="art" id="a1"></canvas><canvas class="art" id="a2"></canvas><canvas class="art" id="a3"></canvas>
+<div class="sprites" id="sp"></div>
+<script type="module">
+  import { drawSeal } from '../js/seals.js';
+  import { drawWonderArt, drawEraArt } from '../js/wonderart.js';
+  import { loadSprites } from '../js/sprites.js';
+  drawSeal(document.getElementById('seal'), 'title', { size: 200, dpr: 2 });
+  drawWonderArt(document.getElementById('a1'), 'lazyriver');
+  drawWonderArt(document.getElementById('a2'), 'megastadium');
+  drawEraArt(document.getElementById('a3'), 'The Cliff');
+  const sprites = await loadSprites('../data/sprites.json');
+  ['committee', 'recruiter', 'faculty', 'diplomamill', 'bootcamp', 'retention'].forEach((n, i) => {
+    const c = document.createElement('canvas'), sp = sprites.get(n, ['#c2410c', '#1f4fa8', '#7a1f3d', null, null, '#3f8a35'][i] || undefined);
+    c.width = sp.width; c.height = sp.height; c.getContext('2d').drawImage(sp, 0, 0); document.getElementById('sp').appendChild(c);
+  });
+  await document.fonts.ready; document.body.dataset.ready = '1';
+</script>
+</body></html>

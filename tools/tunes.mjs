@@ -29,5 +29,11 @@ E|E2EE2F|G2GGFE|FGFE2D|E3-E2F|GGGG2A|BBBB2B|BBFF2F|F3-F2B|cBAcBA|ce2edc|BAGBAG|B
     abc: `M:4/4
 L:1/4
 K:D
-FFGA|AGFE|DDEF|F3/2E/2E2|FFGA|AGFE|DDEF|E3/2D/2D2|EEFD|EF/G/FD|EF/G/FE|DEA,2|FFGA|AGFE|DDEF|E3/2D/2D2|` }
+FFGA|AGFE|DDEF|F3/2E/2E2|FFGA|AGFE|DDEF|E3/2D/2D2|EEFD|EF/G/FD|EF/G/FE|DEA,2|FFGA|AGFE|DDEF|E3/2D/2D2|` },
+  semper: { title: 'Semper Fidelis', school: 'U.S. Marine Corps', credit: 'John Philip Sousa, 1888 (Solo B-flat Cornet part, U.S. Marine Band edition, public domain); written pitch, played a step lower', tempo: 170, style: 'march', pickup: 0,
+    chords: ['I', 'I', 'I', 'I', 'I', 'I', 'V7', 'V7', 'I', 'I', 'I', 'I', 'V7', 'V7', 'I', 'I'],
+    abc: `M:6/8
+L:1/8
+K:G
+B6-|BGB d2B|d6|B6|G6-|GDG B2G|D6-|D3 D2D|B6-|BGB d2B|d6|B6|D6-|DGB d2D|G6-|G3 z2 z|f3 e3|E3 F3|B2A G3-|G2B d2g|fze c3-|c2A c2f|ezd B3-|B2B d2g|f3 e3|E3 F3|B2A G3-|G3 G2A|B2g B3-|B2c A2B|G6-|G3 z3|` }
 };

@@ -368,3 +368,30 @@ html.small-note, html.small-note body { overflow: auto; }
 @supports (-moz-appearance: none) { * { scrollbar-width: auto; scrollbar-color: #a8a8a8 #e0e0e0; } }
 /* lists that can scroll always reserve their bar, so the cue never flickers in and out */
 .dialog .dbody, .cs-pick-body, .cs-oncampus .list, .cs-scroll .list, .cs-mid .panel, .panel.grow, .side > .panel.grow { scrollbar-gutter: stable; }
+/* title screen: the music button */
+.ts-band { position: absolute; left: 3.5%; top: calc(6% + 455px); width: 474px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; cursor: pointer; text-align: left;
+  background: #14286e; color: #fff; border: 3px solid; border-color: #6d7fc0 #0a1440 #0a1440 #6d7fc0; box-shadow: 4px 6px 10px rgba(0,0,0,.25); font: 14px Tahoma, sans-serif; }
+.ts-band b { display: block; font: 16px Versa, Tahoma, sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #f2c230; }
+.ts-band small { display: block; font-size: 12px; opacity: .85; }
+.ts-band .tb-note { font-size: 28px; line-height: 1; color: #f2c230; animation: tb-bob 1.1s ease-in-out infinite; }
+.ts-band.on { background: #23367d; }
+.ts-band.on .tb-note { animation-duration: .5s; }
+.ts-band:hover { filter: brightness(1.12); }
+@keyframes tb-bob { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-4px) rotate(8deg); } }
+@media (prefers-reduced-motion: reduce) { .ts-band .tb-note { animation: none; } }
+@media (max-height: 760px) { .ts-band { top: auto; bottom: 34px; } }
+/* guided first turn */
+.coach { position: absolute; left: 12px; top: 12px; width: 340px; z-index: 6; background: #fffbe8; border: 2px solid #14286e; box-shadow: 3px 3px 0 rgba(0,0,0,.35); padding: 8px 12px 10px; font: 13px/1.45 Tahoma, sans-serif; color: #23201b; }
+.coach-head { display: flex; justify-content: space-between; align-items: center; margin: -2px 0 4px; }
+.coach-step { font: 11px Versa, Tahoma, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #14286e; background: #f2c230; padding: 1px 6px; }
+.coach-x { background: none; border: 0; color: #6b6455; font-size: 11px; cursor: pointer; text-decoration: underline; padding: 0; }
+.coach h4 { margin: 4px 0; font: 16px Versa, Tahoma, sans-serif; letter-spacing: .04em; color: #14286e; }
+.coach p { margin: 0 0 8px; }
+.coach-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.coach-dots { display: flex; gap: 5px; margin-top: 8px; }
+.coach-dots i { width: 22px; height: 5px; background: #d8d1bb; }
+.coach-dots i.done { background: #3f8a35; }
+.coach-dots i.now { background: #14286e; }
+.share-card { width: 100%; max-width: 720px; height: auto; aspect-ratio: 1200 / 630; display: block; margin: 8px auto; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+.share-btns { display: flex; gap: 8px; align-items: center; justify-content: center; }
+.share-btns a.btn { text-decoration: none; }

@@ -78,6 +78,7 @@ export function showTitle(env) {
       <div class="ts-btns"><button class="btn" id="ts-ok">OK</button></div>
     </div>
     <div class="ts-reading"><h4>Read the articles behind the game</h4>${readingLinks()}</div>
+    <button class="ts-band" id="ts-band" type="button"></button>
     <div class="ts-foot">${FOOTER_HTML} &middot; <span id="ts-sound"></span></div>`;
   host.appendChild(el);
   const mb = host.querySelector('#menubar'); if (mb) el.style.top = (mb.offsetTop + mb.offsetHeight) + 'px';
@@ -85,8 +86,13 @@ export function showTitle(env) {
   const choose = () => { const v = el.querySelector('input[name="ts"]:checked').value; onChoose(v); };
   el.querySelector('#ts-ok').addEventListener('click', choose);
   el.querySelectorAll('.ts-item').forEach(l => l.addEventListener('dblclick', choose));
-  const soundLine = () => { el.querySelector('#ts-sound').innerHTML = `<button class="link" id="ts-music">${env.prefs.music ? '♪ Music on' : '♪ Turn music on'}</button>`; el.querySelector('#ts-music').addEventListener('click', () => { audio.setMusic(!env.prefs.music); if (env.prefs.music) audio.playMusic('title'); soundLine(); env.onSoundChange && env.onSoundChange(); }); };
+  const soundLine = () => { el.querySelector('#ts-sound').innerHTML = `<button class="link" id="ts-music">${env.prefs.music ? '♪ Music on' : '♪ Turn music on'}</button>`; el.querySelector('#ts-music').addEventListener('click', () => { audio.setMusic(!env.prefs.music); if (env.prefs.music) audio.playMusic('title'); soundLine(); typeof bandLine === 'function' && bandLine(); env.onSoundChange && env.onSoundChange(); }); };
+  const band = el.querySelector('#ts-band');
+  const bandLine = () => { const on = env.prefs.music; band.classList.toggle('on', !!on);
+    band.innerHTML = on ? `<span class="tb-note">♪</span><span><b>The band is playing</b><small>Click to turn the music off</small></span>` : `<span class="tb-note">♪</span><span><b>Strike up the band!</b><small>Click to turn on the music</small></span>`; };
+  band.addEventListener('click', () => { audio.setMusic(!env.prefs.music); if (env.prefs.music) audio.playMusic('title'); bandLine(); soundLine(); env.onSoundChange && env.onSoundChange(); });
   soundLine();
+  bandLine();
   const keys = e => {
     if (!document.body.contains(el)) { window.removeEventListener('keydown', keys, true); return; }
     if (env.isBlocked && env.isBlocked()) return;

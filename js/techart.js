@@ -45,6 +45,7 @@ const MOTIF = {
   buildings(g) { const b = (x, y, s) => { poly(g, '#d8cfb6', [[x - 1, y + 4 * s], [x + 5 * s, y], [x + 10 * s + 1, y + 4 * s]]); for (let i = 0; i < 3; i++) R(g, PAPER, x + 1 + i * 3 * s, y + 4 * s, 1.5 * s, 6 * s); R(g, '#bdb39a', x, y + 10 * s, 10 * s, 1.5); };
     b(3, 6, 1); b(19, 6, 1); b(3, 18, 1); b(19, 18, 1); },
   bigbuilding(g) { poly(g, '#d8cfb6', [[1, 11], [16, 2], [31, 11]]); R(g, '#e9e2cf', 2, 11, 28, 3); circ(g, GOLD, 16, 8, 1.5); for (let i = 0; i < 7; i++) R(g, PAPER, 3.5 + i * 3.8, 14, 2.4, 12); R(g, '#bdb39a', 1, 26, 30, 2); R(g, '#a89f86', 0, 28, 32, 2); },
+  steeple(g) { MOTIF.laptop(g); R(g, '#9fd3f4', 8, 9, 16, 10); R(g, '#fff', 13, 12, 6, 7); poly(g, '#fff', [[12, 12], [16, 8.5], [20, 12]]); R(g, '#fff', 15.5, 5, 1, 4); R(g, '#fff', 14.5, 6, 3, 1); R(g, '#c9a227', 15, 15, 2, 4); R(g, '#7fb0e6', 13.5, 13, 1, 2); R(g, '#7fb0e6', 17.5, 13, 1, 2); },
   exchange(g) { // two arrows trading places
     R(g, PAPER, 3, 5, 9, 9); R(g, '#9a8f7d', 5, 8, 5, 1); R(g, '#9a8f7d', 5, 10, 4, 1); R(g, PAPER, 20, 18, 9, 9); R(g, '#9a8f7d', 22, 21, 5, 1); R(g, '#9a8f7d', 22, 23, 4, 1);
     line(g, BLUE, 2.5, [[13, 9], [24, 9], [24, 15]]); poly(g, BLUE, [[20, 14], [28, 14], [24, 18]]);
@@ -88,7 +89,7 @@ const TECH_MOTIF = {
   progprior: 'checklist', hedgefund: 'stocks', regional: 'puzzle', legacy: 'crest', earlydecision: 'envelope', workforce: 'gear',
   dualenroll: 'bus', realignment: 'arrows', stadiumbubble: 'stadium', unified: 'network', transferguarantee: 'exchange', flagship: 'flag',
   extension: 'barn', jesuit: 'cross', sistermerger: 'merge', nationallab: 'atom', outofstate: 'pin', football: 'football',
-  dropdenom: 'nocross', denomfunding: 'crosscoins', onlineministry: 'play', defenselab: 'rocket', incubator: 'bulb', superbowl: 'tvball',
+  dropdenom: 'nocross', denomfunding: 'crosscoins', onlineministry: 'steeple', defenselab: 'rocket', incubator: 'bulb', superbowl: 'tvball',
   windfall: 'coinsmed', leadgen: 'phone', ninetyten: 'ninety', ivycovered: 'ivy', alumnirescue: 'lifebuoy', title3: 'scroll', megadonor: 'gift'
 };
 export const TECH_MOTIFS = TECH_MOTIF;
