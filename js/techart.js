@@ -33,6 +33,15 @@ const MOTIF = {
   webcam(g) { MOTIF.laptop(g); circ(g, INK, 16, 5, 2); person(g, 16, 11, BLUE); },
   robot(g) { R(g, '#b8c4d0', 7, 8, 18, 15); R(g, '#3d4a57', 9, 11, 14, 7); circ(g, '#7ad6ff', 13, 14, 2); circ(g, '#7ad6ff', 19, 14, 2); R(g, '#7ad6ff', 12, 19, 8, 1); R(g, '#8a95a3', 15, 3, 2, 5); circ(g, RED, 16, 3, 2); R(g, '#8a95a3', 4, 13, 3, 6); R(g, '#8a95a3', 25, 13, 3, 6); R(g, '#8a95a3', 11, 23, 10, 5); },
   badge(g) { circ(g, GOLD, 16, 13, 9); circ(g, '#f6d77a', 16, 13, 6); poly(g, BLUE, [[10, 19], [14, 21], [12, 30], [9, 27]]); poly(g, BLUE, [[22, 19], [18, 21], [20, 30], [23, 27]]); poly(g, '#b8860b', [[16, 8], [17.5, 12], [21, 12], [18, 14.5], [19, 18], [16, 16], [13, 18], [14, 14.5], [11, 12], [14.5, 12]]); },
+  exchange(g) { // two arrows trading places
+    R(g, PAPER, 3, 5, 9, 9); R(g, '#9a8f7d', 5, 8, 5, 1); R(g, '#9a8f7d', 5, 10, 4, 1); R(g, PAPER, 20, 18, 9, 9); R(g, '#9a8f7d', 22, 21, 5, 1); R(g, '#9a8f7d', 22, 23, 4, 1);
+    line(g, BLUE, 2.5, [[13, 9], [24, 9], [24, 15]]); poly(g, BLUE, [[20, 14], [28, 14], [24, 18]]);
+    line(g, RED, 2.5, [[19, 23], [8, 23], [8, 17]]); poly(g, RED, [[4, 18], [12, 18], [8, 14]]);
+  },
+  checklist(g) { R(g, PAPER, 6, 3, 20, 26); R(g, '#9a8f7d', 13, 2, 6, 3);
+    [0, 1, 2, 3, 4].forEach(i => { const y = 7 + i * 4.5; R(g, '#fff', 8, y, 4, 4); g.strokeStyle = INK; g.lineWidth = 1; g.strokeRect(8.5, y + .5, 3, 3); R(g, '#9a8f7d', 14, y + 1.5, 9 - (i % 2) * 3, 1);
+      if (i < 3) line(g, GREEN, 1.5, [[8.5, y + 2], [10, y + 3.5], [13, y - 0.5]]); else if (i === 3) line(g, RED, 1.3, [[8.5, y + .5], [11.5, y + 3.5]]); });
+  },
   scissors(g) { circ(g, RED, 9, 23, 4); circ(g, RED, 23, 23, 4); circ(g, PAPER, 9, 23, 2); circ(g, PAPER, 23, 23, 2); line(g, '#8a95a3', 3, [[11, 20], [22, 4]]); line(g, '#aab4c0', 3, [[21, 20], [10, 4]]); },
   stocks(g) { R(g, '#14181f', 3, 4, 26, 24); line(g, '#4ade80', 1.5, [[5, 22], [10, 17], [14, 19], [19, 10], [23, 12], [27, 6]]); for (let i = 0; i < 4; i++) R(g, '#3a4352', 5, 8 + i * 5, 22, 1); circ(g, GOLD, 24, 22, 3.5); R(g, '#8a6508', 23.3, 20, 1.4, 4); },
   pin(g) { R(g, '#cfe3b0', 3, 5, 26, 22); line(g, '#c9a94a', 1, [[3, 14], [29, 18]]); line(g, '#9ab8d8', 2, [[12, 5], [16, 27]]); circ(g, RED, 20, 11, 5); poly(g, RED, [[16, 13], [24, 13], [20, 22]]); circ(g, '#fff', 20, 11, 2); },
@@ -64,8 +73,8 @@ const TECH_MOTIF = {
   openadmissions: 'door', coeducation: 'pair', affirmative: 'handshake', newdepts: 'building', becomeuniv: 'building',
   enrollmgmt: 'chart', adjunctification: 'briefcase', tvcontracts: 'tv', branding: 'megaphone', intlagents: 'globe', opm: 'laptop',
   moocs: 'play', endowment: 'coins', testoptional: 'test', hyflex: 'webcam', genai: 'robot', adultlearners: 'badge',
-  progprior: 'scissors', hedgefund: 'stocks', regional: 'pin', legacy: 'crest', earlydecision: 'envelope', workforce: 'gear',
-  dualenroll: 'bus', realignment: 'arrows', stadiumbubble: 'stadium', unified: 'network', transferguarantee: 'bus', flagship: 'flag',
+  progprior: 'checklist', hedgefund: 'stocks', regional: 'pin', legacy: 'crest', earlydecision: 'envelope', workforce: 'gear',
+  dualenroll: 'bus', realignment: 'arrows', stadiumbubble: 'stadium', unified: 'network', transferguarantee: 'exchange', flagship: 'flag',
   extension: 'barn', jesuit: 'cross', sistermerger: 'merge', nationallab: 'atom', outofstate: 'pin', football: 'football',
   dropdenom: 'nocross', denomfunding: 'cross', onlineministry: 'play', defenselab: 'rocket', incubator: 'bulb', superbowl: 'tv',
   windfall: 'coins', leadgen: 'phone', ninetyten: 'ninety', ivycovered: 'ivy', alumnirescue: 'lifebuoy', title3: 'scroll', megadonor: 'gift'

@@ -8,7 +8,7 @@ export const TECHS = [
   { id: 'alumni', name: 'Alumni Association', year: 1946, cost: 10, req: [], text: 'Organize your graduates into a giving machine. Unlocks Alumni Hall.' },
   { id: 'greatbooks', name: 'Great Books Core', year: 1946, cost: 12, req: [], text: 'A shared canon. +1 Prestige every turn.' },
   { id: 'bridges', name: 'Bridge Programs', year: 1946, cost: 10, req: [], text: 'Summer bridge programs for incoming students (and, yes, actual bridges). +1 Students at every campus.' },
-  { id: 'masterplan', name: 'The Master Plan', year: 1950, cost: 18, req: ['fedresearch'], text: 'A statewide plan for public higher ed. Unlocks the Master Plan Wonder (UC System only).' },
+  { id: 'masterplan', name: 'System Alignment', year: 1950, cost: 18, req: ['fedresearch'], text: 'A statewide plan for public higher ed. Unlocks the Master Plan Wonder (UC System only).' },
   // Access Era
   { id: 'openadmissions', name: 'Open Admissions', year: 1966, cost: 20, req: ['greatbooks'], text: 'Anyone with a diploma gets in. Unlocks the Brutalist Concrete Tower.' },
   { id: 'coeducation', name: 'Coeducation', year: 1966, cost: 22, req: [], text: 'Admit everyone. +1 Students at every campus.' },
@@ -99,7 +99,7 @@ export const WONDERS = {
   // one Wonder that only each university system can build
   regionalhub: { name: 'The Regional Comprehensive Center', civ: 'directional', cost: 110, year: 1966, effects: { sAll: 1, gAll: 1 }, about: 'Directional Us only. Every campus becomes "the university" for its corner of the state. +1 Students and +1 Funding at every campus.' },
   legacygate: { name: 'The Legacy Gate', civ: 'ivy', cost: 120, effects: { prestige: 3, dFlat: 0.5 }, about: 'Ivy League only. Wrought iron, class years and a waiting list. +3 Prestige and +$0.5M every turn.' },
-  transferpipeline: { name: 'The Transfer Pipeline', civ: 'cc', cost: 100, year: 1966, effects: { sAll: 2 }, about: 'Community Colleges only. Guaranteed transfer to the flagship. +2 Students at every campus.' },
+  transferpipeline: { name: 'The Transfer Guarantee', civ: 'cc', cost: 100, year: 1966, effects: { sAll: 2 }, about: 'Community Colleges only. Guaranteed transfer to the flagship. +2 Students at every campus.' },
   megastadium: { name: 'The 100,000-Seat Stadium', civ: 'ff', cost: 130, year: 1960, effects: { prestige: 2, dFlat: 0.8, s: 4 }, about: 'Football Factory only. Saturday TV money and a sea of season tickets. +2 Prestige and +$0.8M every turn, +4 Students here.' },
   extension: { name: 'The Extension Network', civ: 'landgrant', cost: 115, year: 1950, effects: { gAll: 2 }, about: 'Land-Grant Flagships only. An office in every county. +2 Funding at every campus.' },
   grotto: { name: 'The Grotto', civ: 'catholic', cost: 100, effects: { prestige: 2, sAll: 1 }, about: 'Catholic Colleges only. Candles, quiet and campus tours that always stop here. +2 Prestige every turn and +1 Students at every campus.' },

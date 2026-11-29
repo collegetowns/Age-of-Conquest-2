@@ -9,6 +9,7 @@ function ctxOf(canvas) {
 }
 const R = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
 const poly = (g, c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); };
+const line = (g, c, w, pts) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
 const circ = (g, c, x, y, r) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
 const windows = (g, c, x, y, cols, rows, dx, dy, w = 2, h = 3) => { for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) R(g, c, x + i * dx, y + j * dy, w, h); };
 function sky(g, top = '#5aa0e0', bottom = '#bfe0f5', ground = '#4f8a3a', gy = 68) {
@@ -22,13 +23,22 @@ function shade(h, d) { const A = hex2rgb(h).map(v => Math.max(0, Math.min(255, v
 function tree(g, x, y, s = 1) { R(g, '#5a3b1e', x - 1, y - 2 * s, 2, 4 * s); circ(g, '#2f6b2a', x, y - 5 * s, 4 * s); circ(g, '#3f8a35', x - 1, y - 6 * s, 2.5 * s); }
 
 const ART = {
-  masterplan(g) { // a blueprint of a whole university system
+  masterplan(g) {
+    // a blueprint of the three tiers: a few research campuses on top, more state campuses, a wide base of community colleges
     R(g, '#1d4f91', 0, 0, W, H);
-    g.globalAlpha = 0.25; for (let x = 0; x < W; x += 8) R(g, '#cfe3ff', x, 0, 1, H); for (let y = 0; y < H; y += 8) R(g, '#cfe3ff', 0, y, W, 1); g.globalAlpha = 1;
-    g.strokeStyle = '#e8f1ff'; g.lineWidth = 1;
-    [[20, 20, 30, 18], [62, 14, 36, 26], [110, 22, 30, 16], [30, 52, 24, 18], [100, 52, 40, 20]].forEach(([x, y, w, h]) => { g.strokeRect(x + .5, y + .5, w, h); windows(g, '#e8f1ff', x + 4, y + 4, Math.floor(w / 6), Math.floor(h / 7), 6, 7, 2, 2); });
-    g.beginPath(); g.moveTo(50, 29); g.lineTo(62, 27); g.moveTo(98, 27); g.lineTo(110, 30); g.moveTo(42, 52); g.lineTo(70, 40); g.lineTo(110, 52); g.stroke();
-    R(g, '#e8f1ff', 6, 78, 60, 1); R(g, '#e8f1ff', 6, 74, 1, 8); R(g, '#e8f1ff', 66, 74, 1, 8);
+    g.globalAlpha = 0.22; for (let x = 0; x < W; x += 8) R(g, '#cfe3ff', x, 0, 1, H); for (let y = 0; y < H; y += 8) R(g, '#cfe3ff', 0, y, W, 1); g.globalAlpha = 1;
+    const tiers = [[2, 14, 22, 16], [5, 42, 16, 12], [10, 66, 10, 9]]; // count, y, building w, h
+    const spots = tiers.map(([n, y, w, h]) => Array.from({ length: n }, (_, i) => [Math.round(W / 2 + (i - (n - 1) / 2) * (W - 16) / Math.max(n, 3.2)), y, w, h]));
+    g.strokeStyle = 'rgba(232,241,255,.55)'; g.lineWidth = 1;
+    for (let t = 1; t < 3; t++) spots[t].forEach(([x2, y2]) => { const [x, y, , h] = spots[t - 1].reduce((a, b) => Math.abs(b[0] - x2) < Math.abs(a[0] - x2) ? b : a); g.beginPath(); g.moveTo(x + .5, y + h); g.lineTo(x + .5, (y + h + y2) / 2); g.lineTo(x2 + .5, (y + h + y2) / 2); g.lineTo(x2 + .5, y2); g.stroke(); });
+    g.strokeStyle = '#e8f1ff';
+    spots.forEach((row, t) => row.forEach(([x, y, w, h]) => {
+      g.fillStyle = '#1d4f91'; g.fillRect(x - w / 2, y, w, h); g.strokeRect(x - w / 2 + .5, y + .5, w, h);
+      if (t === 0) { poly(g, '#e8f1ff', [[x - w / 2 - 2, y], [x, y - 7], [x + w / 2 + 2, y]]); }
+      else if (t === 1) R(g, '#e8f1ff', x - w / 2, y - 2, w, 2);
+      windows(g, '#e8f1ff', x - w / 2 + 3, y + 3, Math.max(1, Math.floor((w - 4) / 5)), Math.max(1, Math.floor((h - 4) / 5)), 5, 5, 2, 2);
+    }));
+    R(g, '#e8f1ff', 6, 84, 40, 1);
   },
   gothicquad(g) {
     sky(g, '#6d8fb5', '#d9e4ee', '#5d8f3e', 70);
@@ -46,12 +56,17 @@ const ART = {
     for (let i = 0; i < 7; i++) { const x = 10 + i * 22, y = 8 + (i % 3) * 9; R(g, '#f4efe0', x, y, 12, 8); poly(g, '#d8cfb0', [[x, y], [x + 6, y + 4], [x + 12, y]]); }
   },
   lazyriver(g) {
-    sky(g, '#4aa3e8', '#bde5fb', '#d9c894', 60);
-    g.fillStyle = '#2fb0d8'; g.beginPath(); g.ellipse(80, 74, 66, 13, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#d9c894'; g.beginPath(); g.ellipse(80, 74, 40, 6, 0, 0, Math.PI * 2); g.fill();
-    [[30, 72, '#ff6b5b'], [66, 84, '#ffd24a'], [112, 80, '#7ad66b'], [128, 70, '#ff8fd0']].forEach(([x, y, c]) => { circ(g, c, x, y, 3.5); circ(g, '#2fb0d8', x, y, 1.5); });
-    [[14, 60], [146, 60]].forEach(([x, y]) => { R(g, '#8a5a2b', x, y - 28, 2, 28); for (let a = -2; a <= 2; a++) poly(g, '#2f8a3a', [[x + 1, y - 28], [x + 1 + a * 6, y - 22 + Math.abs(a)], [x + 1 + a * 5, y - 26]]); });
-    R(g, '#f4f4f4', 70, 34, 20, 14); R(g, '#ff6b5b', 68, 30, 24, 5); // lifeguard stand
+    sky(g, '#4aa3e8', '#bde5fb', '#6fa84d', 46);
+    // dorms and halls all around the pool
+    [[4, 20, 30, 26, '#c9b48a'], [36, 14, 26, 32, '#b87a4b'], [98, 16, 28, 30, '#c9b48a'], [128, 22, 30, 24, '#b87a4b']].forEach(([x, y, w, h, c]) => { R(g, c, x, y, w, h); R(g, shade(c, -25), x, y, w, 2); windows(g, '#f3e3b0', x + 3, y + 5, Math.floor((w - 4) / 5), Math.floor((h - 8) / 6), 5, 6, 2, 3); });
+    R(g, '#e9e2cf', 64, 8, 32, 38); poly(g, '#d0c7ae', [[62, 8], [80, 0], [98, 8]]); windows(g, '#4d5966', 68, 14, 5, 4, 5, 7, 3, 4); // the rec center
+    R(g, '#d9cfb6', 0, 46, W, 44); // pool deck
+    g.fillStyle = '#2fb0d8'; g.beginPath(); g.ellipse(80, 68, 70, 16, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#d9cfb6'; g.beginPath(); g.ellipse(80, 68, 44, 7, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#5ec8ea'; for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; R(g, '#7fd8f2', 80 + Math.cos(a) * 58, 68 + Math.sin(a) * 12, 3, 1); }
+    [[24, 64, '#ff6b5b'], [60, 80, '#ffd24a'], [104, 80, '#7ad66b'], [136, 66, '#ff8fd0'], [82, 56, '#ffffff']].forEach(([x, y, c]) => { circ(g, c, x, y, 3.5); circ(g, '#2fb0d8', x, y, 1.5); });
+    [[8, 50], [150, 50]].forEach(([x, y]) => { R(g, '#8a5a2b', x, y - 20, 2, 22); for (let a = -2; a <= 2; a++) poly(g, '#2f8a3a', [[x + 1, y - 20], [x + 1 + a * 6, y - 14 + Math.abs(a)], [x + 1 + a * 5, y - 18]]); });
+    [[40, 50], [112, 50]].forEach(([x, y]) => { R(g, '#ff6b5b', x, y, 10, 3); R(g, '#ffffff', x + 4, y - 8, 2, 8); poly(g, '#ff6b5b', [[x - 3, y - 8], [x + 5, y - 13], [x + 13, y - 8]]); }); // umbrellas
   },
   starchitect(g) {
     sky(g, '#7ec0ee', '#eaf6fd', '#8fa06e', 72);
@@ -62,11 +77,19 @@ const ART = {
     for (let i = 0; i < 5; i++) R(g, '#5b4a3a', 48 + i * 4, 60, 2, 12); // the books, far away
   },
   bigendowment(g) {
-    R(g, '#2a2620', 0, 0, W, H); R(g, '#3a352d', 0, 70, W, 20);
-    circ(g, '#7a7f86', 56, 44, 30); circ(g, '#9aa0a8', 56, 44, 26); circ(g, '#7a7f86', 56, 44, 8);
-    for (let a = 0; a < 6; a++) { const t = a * Math.PI / 3; R(g, '#5b6066', 56 + Math.cos(t) * 16 - 2, 44 + Math.sin(t) * 16 - 2, 4, 4); }
-    for (let s = 0; s < 4; s++) for (let i = 0; i < 6 - s; i++) { R(g, '#e3b341', 98 + i * 9 + s * 4, 76 - s * 6, 8, 5); R(g, '#f6d77a', 98 + i * 9 + s * 4, 76 - s * 6, 8, 1); }
-    R(g, '#e3b341', 130, 22, 18, 10); R(g, '#2a2620', 134, 24, 10, 6); R(g, '#e3b341', 136, 25, 6, 4); // a "$" plaque
+    // the vault: a round steel door swung open on a room heaped with gold coins
+    R(g, '#4a443a', 0, 0, W, H); for (let y = 0; y < H; y += 9) R(g, '#3a352d', 0, y, W, 1); for (let y = 0; y < H; y += 9) for (let x = (y / 9 % 2) * 9; x < W; x += 18) R(g, '#3a352d', x, y, 1, 9);
+    R(g, '#2a2620', 0, 80, W, 10);
+    const top = x => 82 - 58 * Math.exp(-((x - 100) ** 2) / 1900) - 10 * Math.exp(-((x - 150) ** 2) / 300);
+    for (let x = 34; x < W; x++) { const t = Math.round(top(x)); for (let y = t; y < 82; y++) R(g, (x + y) % 5 ? '#d9a400' : '#b8860b', x, y, 1, 1); }
+    for (let i = 0; i < 360; i++) { const x = 36 + (i * 47) % (W - 38), y0 = top(x), y = y0 + ((i * 31) % Math.max(1, 82 - y0)); circ(g, '#8a6508', x + .5, y + .5, 1.9); circ(g, i % 3 ? '#f2c230' : '#ffe08a', x, y, 1.5); }
+    for (let i = 0; i < 18; i++) { const x = 40 + (i * 61) % 110; circ(g, '#8a6508', x + .5, 85.5, 2); circ(g, '#f2c230', x, 85, 1.6); } // spilled coins
+    [[72, 64], [84, 70], [78, 58], [122, 66], [132, 72]].forEach(([x, y]) => { R(g, '#8a6508', x, y + 4, 12, 2); R(g, '#e3b341', x, y, 12, 5); R(g, '#fff1b8', x + 1, y, 10, 1); }); // gold bars
+    R(g, '#5b6066', 26, 6, 4, 70); // hinge side
+    circ(g, '#5b6066', 22, 40, 22); circ(g, '#9aa0a8', 22, 40, 19); circ(g, '#7a7f86', 22, 40, 14); circ(g, '#9aa0a8', 22, 40, 11);
+    for (let a = 0; a < 8; a++) { const t = a * Math.PI / 4; R(g, '#5b6066', 22 + Math.cos(t) * 16 - 2, 40 + Math.sin(t) * 16 - 2, 4, 4); }
+    for (let a = 0; a < 3; a++) { const t = a * Math.PI * 2 / 3; line(g, '#5b6066', 2, [[22, 40], [22 + Math.cos(t) * 9, 40 + Math.sin(t) * 9]]); } circ(g, '#c9ced6', 22, 40, 3);
+    for (let i = 0; i < 12; i++) R(g, '#fffbe0', 50 + (i * 37) % 105, 30 + (i * 23) % 50, 1, 1); // glints
   },
   legacygate(g) {
     sky(g, '#88a9cc', '#e4ecf3', '#4f8a3a', 72);
@@ -85,13 +108,21 @@ const ART = {
     g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(38, 40); g.quadraticCurveTo(76, 14, 114, 32); g.stroke(); g.setLineDash([]);
   },
   megastadium(g) {
-    sky(g, '#1d2c5a', '#5a6fa8', '#2c4f24', 76);
-    g.fillStyle = '#9aa0a8'; g.beginPath(); g.ellipse(80, 60, 74, 26, 0, Math.PI, 0); g.fill();
-    g.fillStyle = '#7a8088'; g.beginPath(); g.ellipse(80, 60, 74, 26, 0, 0, Math.PI); g.fill();
-    g.fillStyle = '#3d8a35'; g.beginPath(); g.ellipse(80, 62, 50, 13, 0, 0, Math.PI * 2); g.fill();
-    for (let x = 42; x <= 118; x += 9) R(g, '#ffffff', x, 52, 1, 20);
-    for (let i = 0; i < 70; i++) R(g, ['#c2410c', '#ffffff', '#f2c230'][i % 3], 12 + (i * 13) % 136, 38 + (i * 7) % 12, 1, 1); // the crowd
-    [[14, 8], [146, 8]].forEach(([x, y]) => { R(g, '#555', x, y + 6, 2, 30); R(g, '#fffbe0', x - 6, y, 14, 6); g.globalAlpha = 0.2; poly(g, '#fffbe0', [[x - 6, y + 6], [x + 8, y + 6], [80, 70], [60, 70]]); g.globalAlpha = 1; });
+    sky(g, '#16224d', '#3c4f8a', '#2c4f24', 80);
+    // a concrete bowl packed with fans
+    g.fillStyle = '#6b7078'; g.beginPath(); g.ellipse(80, 54, 76, 31, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#9aa0a8'; g.beginPath(); g.ellipse(80, 54, 72, 28, 0, 0, Math.PI * 2); g.fill();
+    for (let y = 26; y < 84; y += 2) for (let x = 6; x < 154; x += 2) {
+      const e = ((x - 80) / 71) ** 2 + ((y - 54) / 27) ** 2, inner = ((x - 80) / 47) ** 2 + ((y - 54) / 16) ** 2;
+      if (e < 1 && inner > 1) { const h = (x * 7 + y * 13) % 10; R(g, h < 6 ? '#c2410c' : h < 9 ? '#f4efe0' : '#3a2a1e', x, y, 1, 1); }
+    }
+    g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1; for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(80, 54, 52 + k * 8, 19 + k * 3, 0, 0, Math.PI * 2); g.stroke(); }
+    g.fillStyle = '#4b4e55'; g.beginPath(); g.ellipse(80, 54, 47, 16, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#3d8a35'; g.beginPath(); g.ellipse(80, 55, 44, 13.5, 0, 0, Math.PI * 2); g.fill();
+    R(g, '#c2410c', 40, 51, 7, 8); R(g, '#c2410c', 113, 51, 7, 8);
+    for (let x = 48; x <= 112; x += 8) R(g, '#ffffff', x, 45, 1, 20);
+    R(g, '#2b2f38', 62, 6, 36, 12); R(g, '#f2c230', 64, 8, 32, 8); R(g, '#555', 79, 18, 2, 6); // scoreboard
+    [[10, 6], [150, 6]].forEach(([x, y]) => { R(g, '#555', x, y + 6, 2, 30); R(g, '#fffbe0', x - 5, y, 12, 6); });
   },
   extension(g) {
     sky(g, '#7cb4e6', '#e6f2fb', '#c9a94a', 58);
@@ -122,11 +153,22 @@ const ART = {
     R(g, '#e9e4d8', 30, 58, 100, 16); windows(g, '#4d5966', 36, 62, 15, 2, 6, 6, 3, 3);
   },
   accelerator(g) {
-    sky(g, '#86b8e2', '#e8f2fa', '#6d9a4c', 54);
-    g.strokeStyle = '#d0d6de'; g.lineWidth = 5; g.beginPath(); g.ellipse(80, 70, 70, 14, 0, 0, Math.PI * 2); g.stroke();
-    g.strokeStyle = '#8fa0b4'; g.lineWidth = 1; g.beginPath(); g.ellipse(80, 70, 70, 14, 0, 0, Math.PI * 2); g.stroke();
-    R(g, '#e6e8ec', 62, 34, 36, 26); poly(g, '#c9ced6', [[58, 34], [80, 22], [102, 34]]); windows(g, '#4d6a8a', 66, 40, 5, 3, 6, 6);
-    g.strokeStyle = '#7ad6ff'; g.lineWidth = 1; g.beginPath(); g.moveTo(80, 22); g.lineTo(78, 12); g.lineTo(84, 8); g.stroke(); circ(g, '#bff0ff', 84, 8, 1.5);
+    // the tunnel: a curved concrete tube, a walkway on the left, blue magnets running away into the distance
+    const vx = 70, vy = 40;
+    for (let k = 10; k >= 0; k--) { const t = k / 10, rx = 8 + t * 100, ry = 6 + t * 64; g.fillStyle = mix('#3a4250', '#c9ced6', t); g.beginPath(); g.ellipse(vx + t * 20, vy + t * 14, rx, ry, 0, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#fffbe0'; g.beginPath(); g.ellipse(vx, vy, 6, 4, 0, 0, Math.PI * 2); g.fill(); // light at the far end
+    poly(g, '#7d8590', [[vx - 4, vy + 3], [vx + 2, vy + 3], [62, H], [0, H], [0, 84]]); // walkway
+    line(g, '#e2b93b', 2, [[vx - 3, vy + 3], [8, H]]); line(g, '#ffffff', 1, [[vx, vy + 3], [46, H]]);
+    for (let i = 0; i < 4; i++) line(g, '#e8ecf0', 1.5 - i * 0.2, [[vx + 4, vy - 2 - i * 2], [W, 8 + i * 9]]); // pipes along the wall
+    for (let i = 0; i < 10; i++) { const t = (i + 1) / 11; R(g, '#fffbe0', vx + t * 60, vy - 6 - t * 34, 2 + t * 6, 1); } // ceiling lights
+    for (let i = 11; i >= 0; i--) { // magnet segments, far to near
+      const t = (i / 11) ** 1.6, cx = vx + 6 + t * 74, cy = vy + 2 + t * 34, r = 2 + t * 17, len = 3 + t * 16;
+      g.fillStyle = '#163b80'; g.beginPath(); g.ellipse(cx + len * .3, cy - len * .2, r * .75, r, 0, 0, Math.PI * 2); g.fill();
+      R(g, '#1f4fa8', cx - r * .2, cy - r, len * .4 + 1, r * 2);
+      g.fillStyle = '#2f62c4'; g.beginPath(); g.ellipse(cx, cy, r * .75, r, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#4f86e8'; g.beginPath(); g.ellipse(cx - r * .2, cy - r * .3, r * .35, r * .55, 0, 0, Math.PI * 2); g.fill();
+      if (r > 6) R(g, '#e2b93b', cx - 1, cy + r * .5, 2, 2);
+    }
   },
   serverfarm(g) {
     R(g, '#14181f', 0, 0, W, H); R(g, '#222833', 0, 72, W, 18);
@@ -138,12 +180,14 @@ const ART = {
   },
   callcenter(g) {
     R(g, '#d9d4c7', 0, 0, W, 60); R(g, '#8c8577', 0, 60, W, 30);
-    R(g, '#c8102e', 38, 6, 84, 12); R(g, '#ffe3e3', 42, 9, 76, 6); // ENROLL NOW sign
-    g.fillStyle = '#c8102e'; g.font = 'bold 7px monospace'; g.textBaseline = 'top'; g.fillText('ENROLL NOW!', 52, 8);
+    R(g, '#c8102e', 38, 4, 84, 16); R(g, '#ffe3e3', 41, 7, 78, 10); // ENROLL NOW sign
+    g.fillStyle = '#c8102e'; g.font = 'bold 7px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ENROLL NOW!', 80, 12.5); g.textAlign = 'left';
     for (let r = 0; r < 2; r++) for (let i = 0; i < 6; i++) { const x = 6 + i * 26, y = 32 + r * 26; R(g, '#9aa3b0', x, y, 22, 12); R(g, '#5b6573', x + 4, y - 6, 12, 8); R(g, '#7ad6ff', x + 5, y - 5, 10, 5); circ(g, '#3a2a1e', x + 10, y + 16, 3); R(g, '#222', x + 6, y + 13, 1, 3); }
   },
   secretsociety(g) {
-    night(g, 72);
+    for (let y = 0; y < 72; y++) R(g, mix('#0b1030', '#2a3a6a', y / 72), 0, y, W, 1);
+    for (let gx = 0; gx < 16; gx++) for (let gy = 0; gy < 6; gy++) { const h = (gx * 73 + gy * 151) % 97, x = gx * 10 + (h % 8), y = gy * 11 + ((h >> 3) % 9); if (h % 5) R(g, h % 7 ? '#dfe6ff' : '#fff6c2', x, y, 1, 1); }
+    R(g, '#1d2a1a', 0, 72, W, H - 72);
     circ(g, '#f3eecf', 130, 16, 8); circ(g, '#0b1030', 133, 14, 7);
     R(g, '#4a4640', 46, 30, 68, 42); poly(g, '#3a3732', [[42, 30], [80, 14], [118, 30]]);
     R(g, '#2f2c28', 74, 50, 12, 22); circ(g, '#2f2c28', 80, 50, 6); // a door, no windows
