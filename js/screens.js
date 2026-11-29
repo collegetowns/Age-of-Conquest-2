@@ -208,7 +208,7 @@ export function hallHTML() {
       <div><span>Games finished</span><b>${h.games}</b></div>
       <div><span>Battles fought</span><b>${h.battles}</b> <i>(${h.battlesWon} won)</i></div>
       <div><span>Campuses taken over</span><b>${h.takeovers}</b></div>
-      <div><span>Favorite unit</span><b>${fav ? esc(UNITS[fav[0]] ? UNITS[fav[0]].name : fav[0]) : '—'}</b> ${fav ? `<i>${fav[1]} trained</i>` : ''}</div>
+      <div><span>Favorite staffer</span><b>${fav ? esc(UNITS[fav[0]] ? UNITS[fav[0]].name : fav[0]) : '—'}</b> ${fav ? `<i>${fav[1]} trained</i>` : ''}</div>
       <div><span>Best national ranking</span><b>${h.bestRank ? '#' + h.bestRank : '—'}</b></div>
       <div><span>Biggest endowment</span><b>${h.bestEndowment ? money(h.bestEndowment) : '—'}</b></div>
     </div>

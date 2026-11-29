@@ -2,7 +2,7 @@
 import { SQ } from './world.js';
 import { CIVS, civColor } from './game.js';
 
-const BASE = {
+export const BASE = {
   W: '#22528a', coast: '#3574ab', lake: '#4689c2',
   C: '#8b8d91', S: '#9fc06e', R: '#cdbb6e',
   Nwoods: '#5f7f4c', Nscrub: '#8a9a64', Ndesert: '#d6c28f', Nswamp: '#6f8f66', Nmount: '#8d8a7c'
@@ -126,6 +126,11 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
   }
 
   function label(text, x, y, size) {
+    ctx.font = `${size}px Versa, Tahoma, sans-serif`;
+    const w = ctx.measureText(text).width;
+    return [x - w / 2 - 4, y, w + 8, size + 4];
+  }
+  function drawLabel(text, x, y, size) {
     ctx.font = `${size}px Versa, Tahoma, sans-serif`;
     const w = ctx.measureText(text).width;
     ctx.fillStyle = 'rgba(0,0,0,.72)';
@@ -352,9 +357,10 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     state.huts.forEach(h => {
       if (fog[h[1]][h[0]] === 0) return;
       const [cx, cy] = toScreen(...world.uv(...h)); spriteAt('hut', cx, cy, sprScale);
-      if (h[2] && hw >= 44) label(h[2], cx, cy + hw * 0.32, 11);
+      if (h[2] && hw >= 44) drawLabel(h[2], cx, cy + hw * 0.32, 11);
     });
-    // 4. campuses
+    // 4. campuses (names are placed after all campuses, so crowded neighbors can step down a line)
+    const names = [];
     state.campuses.forEach(cp => {
       const [c, r] = cp.hex; if (fog[r][c] === 0) return;
       cp.color = CIVS[cp.civ].color;
@@ -369,7 +375,7 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
       ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(Math.round(cx - hw * 0.5) + 0.5, Math.round(cy - hw * 0.5) + 0.5, bs, bs);
       ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(bs * 0.75)}px Tahoma, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(cp.size), Math.round(cx - hw * 0.5 + bs / 2), Math.round(cy - hw * 0.5 + bs / 2 + 1));
-      if (hw >= 30) label(cp.name, cx, cy + hw * 0.42, hw >= 44 ? 14 : 12);
+      if (hw >= 30) names.push({ text: cp.name, x: cx, y: cy + hw * 0.42, size: hw >= 44 ? 14 : 12 });
       if (cp.distress) {
         const s2 = Math.max(14, Math.round(hw * 0.34));
         ctx.fillStyle = '#c8102e'; ctx.beginPath(); ctx.arc(cx + hw * 0.36, cy - hw * 0.36, s2 / 2, 0, Math.PI * 2); ctx.fill();
@@ -377,6 +383,15 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
         ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(s2 * 0.8)}px Tahoma, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', cx + hw * 0.36, cy - hw * 0.36 + 1);
       }
     });
+    { // place names top to bottom; a name that would overlap one already placed steps down a line (or two)
+      const placed = [], hit = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+      names.sort((a, b) => a.y - b.y || a.x - b.x).forEach(n => {
+        let box = null, y = n.y;
+        for (let k = 0; k < 4; k++) { y = n.y + k * (n.size + 6); box = label(n.text, n.x, y, n.size); if (!placed.some(p => hit(box, p))) break; }
+        if (y !== n.y) { ctx.strokeStyle = 'rgba(0,0,0,.72)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(Math.round(n.x) + 0.5, n.y); ctx.lineTo(Math.round(n.x) + 0.5, y); ctx.stroke(); }
+        placed.push(box); drawLabel(n.text, n.x, y, n.size);
+      });
+    }
     // 4b. selected campus: Recruitment Area and worked tiles
     if (ui.campus) {
       const cp = ui.campus; const worked = new Set((cp._worked || []).map(h => h.join(',')));

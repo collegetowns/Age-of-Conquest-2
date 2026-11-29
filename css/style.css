@@ -283,10 +283,12 @@ html.small-note, html.small-note body { overflow: auto; }
 .cs-oncampus .list { overflow: auto; min-height: 0; flex: 1; }
 
 /* Consultant Advice */
-.advice { position: absolute; right: 60px; bottom: 12px; width: 300px; z-index: 6; background: #fffbe8; border: 2px solid #14286e; box-shadow: 3px 3px 0 rgba(0,0,0,.35); padding: 8px 10px; font-size: 13px; }
+.advice { position: absolute; right: 60px; bottom: 12px; width: 330px; box-sizing: border-box; z-index: 6; background: #fffbe8; border: 2px solid #14286e; box-shadow: 3px 3px 0 rgba(0,0,0,.35); padding: 8px 10px; font-size: 13px; }
 .adv-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: #14286e; }
 .adv-head canvas { image-rendering: pixelated; border: 1px solid #14286e; background: #ece7d6; }
-.adv-btns { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+.adv-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin-top: 6px; }
+.adv-btns button { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.adv-btns [data-adv="go"] { flex: 1 1 100%; }
 .advice[hidden] { display: none; }
 
 /* diplomacy */
@@ -325,5 +327,16 @@ html.small-note, html.small-note body { overflow: auto; }
 .note-list { list-style: none; padding: 0; margin: 0; }
 .note-list li { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px dotted rgba(0,0,0,.15); }
 .note-list li .dlg-ico { flex: none; }
-#advice { min-width: 330px; }
-#advice .adv-btns button { white-space: nowrap; }
+/* small pictures: Advancements, Wonders, tiles */
+.tech-art { width: 48px; height: 48px; image-rendering: pixelated; float: left; margin: 0 8px 4px 0; border: 1px solid #2b2b2b; }
+.tech-art.small { width: 32px; height: 32px; float: none; vertical-align: middle; margin: 0 6px 0 0; }
+.tech-art.big { width: 96px; height: 96px; float: none; margin: 0; }
+.breakthrough { display: flex; gap: 14px; align-items: flex-start; }
+.wonder-thumb { width: 112px; height: 63px; image-rendering: pixelated; border: 2px solid #2b2b2b; box-shadow: 0 0 0 1px #c9a227; display: block; margin-bottom: 4px; }
+.wonder-table th { width: 124px; }
+.tile-ico { width: 40px; height: 40px; image-rendering: pixelated; vertical-align: middle; }
+.tech { display: grid; grid-template-columns: 48px 1fr; column-gap: 8px; align-content: start; }
+.tech > .tech-art { grid-row: 1 / span 4; float: none; margin: 0; }
+.tech > :not(.tech-art) { grid-column: 2; }
+.adv-tip { display: flex; gap: 8px; align-items: center; background: #fffbe8; border: 1px solid #14286e; padding: 6px 8px; margin: 0 0 10px; font-size: 13px; }
+.adv-tip .dlg-ico { flex: none; image-rendering: pixelated; border: 1px solid #14286e; background: #ece7d6; }

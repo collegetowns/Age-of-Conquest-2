@@ -1436,7 +1436,7 @@ export function createGame(world, opts = {}) {
         const res = resolveDistress(cp, top, 'die');
         events.push({ title: 'A campus closes', text: `<p>You never decided, so ${res.text}</p>` });
       }
-      if (cp.civ === state.player && distressed.includes(cp)) events.push({ title: `${cp.name} is Distressed`, text: `<p>Rival recruiters have drained ${cp.name} down to almost nothing. Grow it back, station Adjuncts there, or buy improvements, or it will be absorbed.</p>` });
+      if (cp.civ === state.player && distressed.includes(cp)) events.push({ title: `${cp.name} is Distressed`, text: `<p>Rival recruiters have drained ${cp.name} down to almost nothing. Grow it back, station Adjuncts there, or buy capital projects, or it will be absorbed.</p>` });
     });
     Object.keys(state.civs).forEach(id => { const c = state.civs[id]; if (!c.dead && !civAlive(id)) { c.dead = true; state.units = state.units.filter(u => u.civ !== id); if (id !== state.player) events.push({ title: `${CIVS[id].name} is gone`, text: `<p>The last ${CIVS[id].name} campus has closed or been absorbed.</p>` }); } });
     state.units.forEach(u => {
@@ -1479,7 +1479,7 @@ export function createGame(world, opts = {}) {
     if (civNow !== prevCivName) events.push({ title: 'A new name for the system', text: `<p>Your university system is now <b>${civNow}</b>. ${STAGE_NOTES[P0 + ':civ:' + civNow] || ''}</p>` });
     if (state.year >= 1956 && !state.seenEvents.includes('interstates')) {
       state.seenEvents.push('interstates');
-      events.push({ title: 'The Interstates arrive', text: '<p>The 1956 Highway Act lays down the Interstate system. Units move fast along it, and the Parking Structure is now possible.</p><p>The GI Bill wave has also crested: suburbs and cities no longer give its bonus to Students.</p>' });
+      events.push({ title: 'The Interstates arrive', text: '<p>The 1956 Highway Act lays down the Interstate system. Personnel move fast along it, and the Parking Structure is now possible.</p><p>The GI Bill wave has also crested: suburbs and cities no longer give its bonus to Students.</p>' });
     }
     if (state.year >= 1972 && !state.seenEvents.includes('pell')) {
       state.seenEvents.push('pell');
@@ -1493,7 +1493,7 @@ export function createGame(world, opts = {}) {
     if (state.year >= 1984 && state.year % 4 === 0) publishRanking('national', events);
     if (state.year >= 2006 && state.year % 4 === 2) publishRanking('global', events);
     debtTick(events);
-    once('forgiveness', 2024, () => { state.debt = Math.round(state.debt * 0.5); return { title: 'Loan Forgiveness', text: '<p>Washington forgives a big slice of student debt. The national debt meter is cut in half.</p>' }; });
+    once('forgiveness', 2024, () => { const before = Math.round(state.debt); state.debt = Math.round(state.debt * 0.5); const crisis = state.debtCrisis; if (crisis) state.debtCrisis = Math.floor(crisis / 2); return { title: 'Loan Forgiveness', text: `<p>Washington forgives a big slice of student debt. The national debt meter drops from ${before} to ${Math.round(state.debt)} of 500.${crisis ? (state.debtCrisis ? ` The Debt Crisis eases: ${state.debtCrisis} turn${state.debtCrisis > 1 ? 's' : ''} left instead of ${crisis}.` : ' The Debt Crisis ends now.') : ''}</p>` }; });
     once('aigov', 1982, () => ({ title: 'Private Equity discovers higher ed', text: '<p>A new governance model is available: <b>Private Equity</b>. Halve your upkeep, charge whatever you like, and watch your Prestige drain. Administration → Governance.</p>' }));
     once('loans', 1982, () => { state.flags.loans = true; return { title: 'Federal Student Loans', text: '<p>Washington guarantees student loans, and tuition can rise without anyone noticing yet. <b>Tuition revenue +30%</b> for everyone, for the rest of the game.</p>' }; });
     once('intl', 2000, () => { state.flags.intl = true; return { title: 'The international student boom', text: '<p>Full-pay students arrive from abroad. Coastal campuses and those with an International Student Center get <b>+1 Students</b>. Canadian Recruiters start working the border.</p>' }; });
@@ -1545,7 +1545,7 @@ export function createGame(world, opts = {}) {
     aiDiplomacy(events);
     // Wonders are world news (a bulletin with a picture); your own finished projects ask what to build next, Civ-style
     (state._news || []).forEach(n => {
-      if (n.kind === 'w') events.push({ wonder: n.id, campus: n.campus, civ: n.civ, title: `Wonder of the World: ${n.name}` });
+      if (n.kind === 'w') events.push({ wonder: n.id, campus: n.campus, civ: n.civ, title: `Wonder of Higher Ed: ${n.name}` });
       if (n.civ === state.player) events.push({ built: n.id, kind: n.kind, campus: n.campus, title: `${(state.campuses.find(c => c.id === n.campus) || {}).name || 'Campus'}: ${n.name} complete` });
     });
     state._news = [];

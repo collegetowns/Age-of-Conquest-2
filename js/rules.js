@@ -1,4 +1,4 @@
-// Rules data: techs, campus improvements and Wonders. Edit numbers here to rebalance.
+// Rules data: advancements, campus capital projects and Wonders. Edit numbers here to rebalance.
 // Research cost is in research points; building cost is in Funding; upkeep is $M per turn.
 
 export const TECHS = [
@@ -70,7 +70,7 @@ export const TECHS = [
 export const BUILDINGS = {
   library: { name: 'Library', cost: 22, upkeep: 0.02, effects: { research: 1, prestige: 0.5 }, about: '+1 research and a little Prestige.' },
   bursar: { name: "Bursar's Office", cost: 22, upkeep: 0.02, effects: { d: 1 }, about: 'Someone has to bill them. +1 Philanthropy. Required for the Recruitment Office.' },
-  recruitoffice: { name: 'Recruitment Office', cost: 45, upkeep: 0.05, needs: ['bursar'], effects: { cap: 16, radius: 3 }, about: 'Size cap 16, and the Recruitment Area grows one ring. (Civ II\'s Aqueduct.)' },
+  recruitoffice: { name: 'Recruitment Office', cost: 45, upkeep: 0.05, needs: ['bursar'], effects: { cap: 16, radius: 3 }, about: 'Size cap 16, and the Recruitment Territory grows one ring. (Civ II\'s Aqueduct.)' },
   parking: { name: 'Parking Structure', cost: 68, upkeep: 0.08, needs: ['recruitoffice'], year: 1956, notUrban: true, effects: { cap: 99, radius: 4, prestigeOnce: -1 }, about: 'No size cap, and commuters come from much farther away. Ugly: −1 Prestige. (Civ II\'s Sewer.)' },
   quonset: { name: 'Quonset Hut Dorms', cost: 15, upkeep: 0.01, tech: 'gibill', effects: { s: 2 }, about: 'Cheap, fast housing for veterans. +2 Students.' },
   science: { name: 'Science Building', cost: 38, upkeep: 0.04, tech: 'fedresearch', effects: { g: 2, research: 2 }, about: '+2 Funding and +2 research.' },

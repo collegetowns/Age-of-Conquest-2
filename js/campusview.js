@@ -1,5 +1,5 @@
 // The campus screen: an isometric view of the campus drawn from what has been built,
-// plus the Recruitment Area, yields, improvements, production and units (Civ II's city screen).
+// plus the Recruitment Territory, yields, capital projects, production and personnel (Civ II's city screen).
 import { BUILDINGS, WONDERS } from './rules.js';
 import { CIVS, UNITS, growthNeed } from './game.js';
 import { tileColor } from './render.js';
@@ -8,7 +8,7 @@ import { SQ } from './world.js';
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const money = v => (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(2) + 'M';
 
-// How each improvement looks: footprint w×d tiles, height px, color, roof, window color.
+// How each capital project looks: footprint w×d tiles, height px, color, roof, window color.
 const LOOK = {
   oldmain: { w: 2, d: 1.6, h: 40, c: '#a4553a', roof: 'gable', win: '#f3e3b0' },
   library: { w: 1.8, d: 1.3, h: 34, c: '#9a8f7d', roof: 'gable', win: '#3d4f6b' },
@@ -205,7 +205,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
     const mood = game.moodOf(cp);
     const commuters = (cp._worked || []).filter(h => ['C', 'S'].includes(game.world.devAt(...h))).length;
     const comShare = Math.round(commuters / Math.max(1, (cp._worked || []).length) * 100);
-    const groups = { building: 'Improvements', wonder: 'Wonders of the World', campaign: 'Nothing to build' };
+    const groups = { building: 'Capital projects', wonder: 'Wonders of Higher Ed', campaign: 'Nothing to build' };
     host.innerHTML = `
     <div class="cs" role="dialog" aria-label="${esc(cp.name)}">
       <header class="titlebar" style="background:${CIVS[cp.civ].color}">
@@ -214,7 +214,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
         <span class="cs-nav"><button class="btn small" data-cs="prev" aria-label="Previous campus">◀</button><button class="btn small" data-cs="next" aria-label="Next campus">▶</button><button class="btn small" data-cs="close">Close <kbd>Esc</kbd></button></span>
       </header>
       <div class="cs-grid">
-        <section class="panel cs-area"><div class="wtitle">Recruitment Area</div><canvas id="cs-area" width="300" height="250"></canvas>
+        <section class="panel cs-area"><div class="wtitle">Recruitment Territory</div><canvas id="cs-area" width="300" height="250"></canvas>
           <div class="small muted pad" id="cs-area-tip">Bright outlines are worked tiles (Students·Funding·Philanthropy). Radius ${game.campusRadius(cp)}. Point at a tile for its numbers.</div></section>
         <section class="panel cs-view"><canvas id="cs-iso" width="660" height="440" aria-label="Isometric view of the campus"></canvas>
           <div class="cs-students"><b>Students</b> ${(cp.size * 250).toLocaleString()} <span class="sw" style="background:#2f6db3"></span>Residential ${100 - comShare}% <span class="sw" style="background:#d18a2c"></span>Commuters ${comShare}%
@@ -230,7 +230,7 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
           <div class="kv"><span>Research</span><b>${y.research ? '+' + y.research : '0'}</b></div>
           <div class="kv"><span>Prestige</span><b>${y.prestige ? (y.prestige > 0 ? '+' : '') + y.prestige : '0'}</b></div>
         </div></section>
-        <section class="panel cs-scroll"><div class="wtitle">Campus improvements</div><div class="pad list">
+        <section class="panel cs-scroll"><div class="wtitle">Capital projects</div><div class="pad list">
           <div class="row"><span>${oldMain(cp.civ)}</span><span class="muted">—</span></div>
           ${cp.buildings.map(b => b.startsWith('w:') ? `<div class="row"><span><b>${esc(WONDERS[b.slice(2)].name)}</b> (Wonder)</span><span class="muted">—</span></div>` : `<div class="row"><span title="${esc(BUILDINGS[b].about)}">${esc(BUILDINGS[b].name)}</span><span class="muted">${money(BUILDINGS[b].upkeep)}</span>${cp.civ === game.state.player ? `<button class="btn tiny" data-sell="${b}">Sell</button>` : ''}</div>`).join('')}
         </div></section>
@@ -248,13 +248,13 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
             : `<div class="build-name">Ready to hire</div><div class="small">One hire a turn at each campus, paid from the endowment. New hires report for work next turn, once HR paperwork clears.</div>`}
           <div class="orders"><button class="btn" id="cs-hire" ${cp.hired === game.state.turn ? 'disabled' : ''}>Hire personnel…</button></div>
           <div class="small muted">Endowment ${money(civ.treasury)}</div>
-          <div class="small muted">Campus Security: Retention Power <b>${game.campusSecurity(cp)}</b> (grows with size and improvements).</div>
+          <div class="small muted">Campus Security: Retention Power <b>${game.campusSecurity(cp)}</b> (grows with size and capital projects).</div>
         </div></section></div>
         <section class="panel cs-oncampus"><div class="wtitle">On campus</div><div class="pad list">
           ${units.length ? units.map((u, i) => { const t = UNITS[u.type]; return `<div class="cs-unit"><canvas class="cs-ico" data-ico="${t.sprite}" width="28" height="28"></canvas>
             <div class="cs-utext"><b>${esc(t.name)}</b> <span class="muted small" title="Recruitment Power · Retention Power · Moves">Recruit ${t.attack} · Retain ${t.defense} · Moves ${t.moves}</span><div class="small muted">${statusOf(u)}</div></div>
-            ${onActivate ? `<button class="btn small" data-act-unit="${i}" title="Close the campus screen and give this unit orders">Activate</button>` : ''}</div>`; }).join('') : '<div class="muted">No units here. Campus Security still defends it.</div>'}
-          <div class="small muted" style="margin-top:8px">Every size uses 2 Students a turn. Financial Aid (in the budget) adds growth and keeps students content. Campus Security defends every campus; units holding office hours add to it.</div>
+            ${onActivate ? `<button class="btn small" data-act-unit="${i}" title="Close the campus screen and give this staffer orders">Activate</button>` : ''}</div>`; }).join('') : '<div class="muted">No personnel here. Campus Security still defends it.</div>'}
+          <div class="small muted" style="margin-top:8px">Every size uses 2 Students a turn. Financial Aid (in the budget) adds growth and keeps students content. Campus Security defends every campus; personnel holding office hours add to it.</div>
           <div class="small warn" id="cs-msg"></div>
         </div></section>
       </div>

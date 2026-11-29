@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Higher Ed: Age of Conquest II · Art Sheet</title>
+<style>
+  @font-face { font-family: Versa; src: url(fonts/Versa.woff) format('woff'); }
+  :root { --navy: #14286e; --gold: #c9a227; --paper: #f4f1e8; --ink: #23201b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.45 Tahoma, Verdana, sans-serif; }
+  header { background: var(--navy); color: #fff; padding: 18px 28px; border-bottom: 4px solid var(--gold); }
+  header h1 { margin: 0; font: 26px Versa, Tahoma, sans-serif; letter-spacing: .05em; text-transform: uppercase; }
+  header p { margin: 4px 0 0; opacity: .85; }
+  nav { position: sticky; top: 0; z-index: 2; background: #e6e1d2; border-bottom: 1px solid #c9c2a8; padding: 8px 28px; display: flex; gap: 16px; flex-wrap: wrap; }
+  nav a { color: var(--navy); font-weight: bold; text-decoration: none; }
+  main { padding: 10px 28px 60px; max-width: 1400px; }
+  h2 { font: 20px Versa, Tahoma, sans-serif; letter-spacing: .05em; text-transform: uppercase; color: var(--navy); border-bottom: 2px solid var(--navy); padding-bottom: 4px; margin-top: 36px; }
+  .note { color: #6b6455; max-width: 760px; }
+  .grid { display: grid; gap: 14px; }
+  .wonders { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+  .techs { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .small-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .card { background: #fff; border: 1px solid #d8d1bb; padding: 10px; }
+  .card canvas { image-rendering: pixelated; display: block; }
+  .wonders canvas { width: 320px; height: 180px; border: 3px solid #2b2b2b; box-shadow: 0 0 0 2px var(--gold); }
+  .techs .card { display: flex; gap: 10px; align-items: center; }
+  .techs canvas { width: 64px; height: 64px; flex: none; border: 1px solid #2b2b2b; }
+  .small-grid canvas { width: 64px; height: 64px; margin: 0 auto 6px; }
+  .small-grid .card { text-align: center; }
+  .seal canvas { width: 96px; height: 96px; }
+  .id { font: 11px monospace; color: #8a8270; }
+  .tag { display: inline-block; font-size: 11px; background: var(--navy); color: #fff; padding: 0 5px; margin-left: 4px; }
+  b { display: block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Higher Ed: Age of Conquest II · Art Sheet</h1>
+  <p>Every picture drawn for the game, in one place. The small id under each one is how to point at it when asking for a change.</p>
+</header>
+<nav><a href="#wonders">Wonders of Higher Ed</a><a href="#advancements">Advancements</a><a href="#personnel">Personnel</a><a href="#map">Map pieces</a><a href="#seals">System seals</a></nav>
+<main>
+  <h2 id="wonders">Wonders of Higher Ed</h2>
+  <p class="note">Shown in the bulletin when a Wonder is finished and as thumbnails in World → Wonders. Drawn at 160×90 pixels.</p>
+  <div class="grid wonders" id="g-wonders"></div>
+
+  <h2 id="advancements">Advancements</h2>
+  <p class="note">The background color marks the era: tan Postwar Boom, orange Access Era, teal Loan Era, blue Arms Race, purple COVID Era, gray The Cliff. Several share a motif (the id after "motif" shows which); those are the easiest to make distinct.</p>
+  <div class="grid techs" id="g-techs"></div>
+
+  <h2 id="personnel">Personnel</h2>
+  <div class="grid small-grid" id="g-units"></div>
+
+  <h2 id="map">Map pieces</h2>
+  <div class="grid small-grid" id="g-map"></div>
+
+  <h2 id="seals">System seals</h2>
+  <div class="grid small-grid seal" id="g-seals"></div>
+</main>
+<script type="module">
+  import { WONDERS, TECHS } from './js/rules.js';
+  import { UNITS, CIVS, PLAYABLE } from './js/game.js';
+  import { drawWonderArt } from './js/wonderart.js';
+  import { drawTechArt, TECH_MOTIFS } from './js/techart.js';
+  import { loadSprites } from './js/sprites.js';
+  import { drawSeal } from './js/seals.js';
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const card = (host, html) => { const d = document.createElement('div'); d.className = 'card'; d.innerHTML = html; host.appendChild(d); return d; };
+  const civName = id => (CIVS[id] && (CIVS[id].label || CIVS[id].name)) || id;
+
+  Object.entries(WONDERS).forEach(([id, w]) => {
+    const d = card(document.getElementById('g-wonders'), `<canvas></canvas><b style="margin-top:8px">${esc(w.name)}${w.civ ? `<span class="tag">${esc(civName(w.civ))} only</span>` : ''}</b><div class="id">${id}</div>`);
+    drawWonderArt(d.querySelector('canvas'), id);
+  });
+  TECHS.forEach(t => {
+    const d = card(document.getElementById('g-techs'), `<canvas></canvas><div><b>${esc(t.name)}</b><div class="id">${t.id} · ${t.year} · motif ${TECH_MOTIFS[t.id] || 'book'}${t.civ ? ` · ${esc(civName(t.civ))}` : ''}</div></div>`);
+    drawTechArt(d.querySelector('canvas'), t);
+  });
+  const sprites = await loadSprites('data/sprites.json');
+  const put = (host, name, label, tint) => {
+    const d = card(host, `<canvas></canvas><b>${esc(label)}</b><div class="id">${name}</div>`);
+    const c = d.querySelector('canvas'), sp = sprites.get(name, tint); c.width = sp.width; c.height = sp.height; c.getContext('2d').drawImage(sp, 0, 0);
+  };
+  const unitSprites = new Set();
+  Object.values(UNITS).forEach(u => { unitSprites.add(u.sprite); put(document.getElementById('g-units'), u.sprite, u.name, '#c2410c'); });
+  ['city', 'suburb', 'rural', 'woods', 'scrub', 'desert', 'swamp', 'mountain', 'hills', 'waves', 'grants', 'donations', 'campus', 'hut', 'ivyplus', 'ruins', 'consultant']
+    .filter(n => !unitSprites.has(n)).forEach(n => { try { put(document.getElementById('g-map'), n, n[0].toUpperCase() + n.slice(1), n === 'campus' ? '#14286e' : undefined); } catch (e) { } });
+  [...PLAYABLE, 'ivyplus', 'megau'].forEach(id => {
+    const d = card(document.getElementById('g-seals'), `<canvas width="96" height="96"></canvas><b>${esc(civName(id))}</b><div class="id">${id}</div>`);
+    try { drawSeal(d.querySelector('canvas'), id, { size: 96 }); } catch (e) { }
+  });
+</script>
+</body>
+</html>
