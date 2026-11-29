@@ -1379,6 +1379,8 @@ async function start() {
       <p class="small">${FOOTER_HTML}</p></div>`;
     document.body.appendChild(note); document.documentElement.classList.add('small-note');
     note.querySelector('#ss-try').addEventListener('click', () => { try { sessionStorage.setItem('aoc2-small-ok', '1'); } catch (e) {} note.remove(); document.documentElement.classList.remove('small-note'); R.resize(); R.draw(); });
+    const grown = () => { if (window.innerWidth >= 760 && (screen.width || 9999) >= 760 && note.isConnected) { note.remove(); document.documentElement.classList.remove('small-note'); window.removeEventListener('resize', grown); R.resize(); R.draw(); } };
+    window.addEventListener('resize', grown); // a desktop window that started small and was made bigger
   }
 }
 

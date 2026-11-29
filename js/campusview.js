@@ -321,7 +321,8 @@ export function openCampusScreen({ host, cp, game, sprites, onChange, onClose, o
       isoCap.innerHTML = b ? about(b) : ''; isoCap.hidden = !b;
     };
     drawCampus(iso, cp, game);
-    iso.addEventListener('pointermove', e => { const rc = iso.getBoundingClientRect(); setHover(iso._bpick ? iso._bpick((e.clientX - rc.left) * iso.width / rc.width, (e.clientY - rc.top) * iso.height / rc.height) : null); iso.style.cursor = hovered ? 'help' : ''; });
+    iso.addEventListener('pointermove', e => { const rc = iso.getBoundingClientRect(), k = Math.min(rc.width / iso.width, rc.height / iso.height), ox = (rc.width - iso.width * k) / 2, oy = (rc.height - iso.height * k) / 2; // the picture is letterboxed (object-fit: contain)
+      setHover(iso._bpick ? iso._bpick((e.clientX - rc.left - ox) / k, (e.clientY - rc.top - oy) / k) : null); iso.style.cursor = hovered ? 'help' : ''; });
     iso.addEventListener('pointerleave', () => setHover(null));
     host.querySelectorAll('[data-bhover]').forEach(r => { r.addEventListener('pointerenter', () => setHover(r.dataset.bhover)); r.addEventListener('pointerleave', () => setHover(null)); });
     const areaCv = host.querySelector('#cs-area'), areaTip = host.querySelector('#cs-area-tip'), areaTip0 = areaTip.innerHTML;

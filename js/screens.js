@@ -81,7 +81,11 @@ export function showTitle(env) {
     <button class="ts-band" id="ts-band" type="button"></button>
     <div class="ts-foot">${FOOTER_HTML} &middot; <span id="ts-sound"></span></div>`;
   host.appendChild(el);
-  const mb = host.querySelector('#menubar'); if (mb) el.style.top = (mb.offsetTop + mb.offsetHeight) + 'px';
+  const mb = host.querySelector('#menubar');
+  const fitTop = () => { if (mb && el.isConnected) el.style.top = (mb.offsetTop + mb.offsetHeight) + 'px'; }; // sits right under the menu bar, which can wrap on narrow windows
+  fitTop();
+  const ro = mb && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fitTop) : null; if (ro) ro.observe(mb);
+  window.addEventListener('resize', fitTop);
   drawSeal(el.querySelector('#ts-seal'), 'title', { size: Math.min(470, Math.round(host.clientHeight * 0.6)), dpr: 2 });
   const choose = () => { const v = el.querySelector('input[name="ts"]:checked').value; onChoose(v); };
   el.querySelector('#ts-ok').addEventListener('click', choose);
@@ -104,7 +108,7 @@ export function showTitle(env) {
   window.addEventListener('keydown', keys, true);
   startLivingMap(el.querySelector('#ts-map'), el.querySelector('#ts-year'), world, tileColor, env.starts);
   audio.playMusic('title');
-  return { close: () => { el.remove(); window.removeEventListener('keydown', keys, true); } };
+  return { close: () => { el.remove(); window.removeEventListener('keydown', keys, true); window.removeEventListener('resize', fitTop); if (ro) ro.disconnect(); } };
 }
 
 // The little window in the corner: North America filling up with colleges from 1946 to 2040, on a loop.
