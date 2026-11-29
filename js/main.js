@@ -154,6 +154,7 @@ async function start() {
         else if (v === 'credits') actions.credits();
         else if (v === 'feedback') feedbackDialog();
       } });
+    $('title-info').textContent = '';
   }
   // ----- beta feedback: like the Urbanism Tool Trophy Case suggestion box, it opens the player's Gmail or email app with the note filled in -----
   const FEEDBACK_TO = 'bW9jLmxpYW1nQHJla2NvbHBwYSs1NTVuZWxsYW1uYXly'; // the College Towns inbox, lightly encoded
@@ -186,7 +187,7 @@ async function start() {
       });
     } }]);
   }
-  function closeTitle() { if (ui.title) { ui.title.close(); ui.title = null; } }
+  function closeTitle() { if (ui.title) { ui.title.close(); ui.title = null; refreshStatus(); } }
   function hallDialog() {
     showEvents([{ title: 'Hall of Fame', wide: true, sound: 'none', text: hallHTML(), onOpen: el => paintHallSeals(el),
       buttons: [{ label: 'Close' }, { label: 'Reset…', act: () => dialog('Reset the Hall of Fame?', '<p>This erases every medal, seal and record saved in this browser.</p>', [{ label: 'Erase it', act: () => { try { localStorage.removeItem('aoc2-hall'); } catch (e) {} hallDialog(); } }, { label: 'Keep it' }]) }] }]);
@@ -199,7 +200,7 @@ async function start() {
   function refreshStatus() {
     const st = game.state, s = game.civSummary(st.player), home = myCampuses()[0];
     $('status-title').textContent = `${st.year} · Turn ${st.turn} · ${eraOf(st.year).name}`;
-    $('title-info').textContent = `${home ? home.name : ''} · ${CIVS[st.player].name}`;
+    $('title-info').textContent = ui.title ? '' : `${home ? home.name : ''} · ${CIVS[st.player].name}`; // nothing on the title screen: no game has been chosen yet
     $('st-students').textContent = s.enrollment.toLocaleString();
     $('st-grants').textContent = `${s.grants} / turn`;
     $('st-donations').title = s.endowment ? `Market this turn ${pct(s.endowment.market)}, your returns ${pct(s.endowment.rate)}, payout ${s.endowment.payoutPct}%${s.endowment.tax > 0 ? `, endowment tax ${(s.endowment.taxRate * 100).toFixed(1)}%` : ''}. Change the payout in Administration → Budget.` : '';
