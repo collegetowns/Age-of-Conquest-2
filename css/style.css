@@ -409,3 +409,4 @@ html.small-note, html.small-note body { overflow: auto; }
 .cs-opt.barred b { text-decoration: line-through; }
 
 .cs .title .long-name { font-size: .7em; font-weight: normal; opacity: .85; letter-spacing: 0; text-transform: none; }
+.long-sub { display: block; font-size: 11px; font-weight: normal; color: #5f5e5a; line-height: 1.2; }

@@ -382,7 +382,7 @@ async function start() {
     else if (kind === 'gotocancel') { if (ui.gotoMode) endGotoMode(); else { u.goal = null; u.path = null; setStatus('Go To cancelled.'); } renderSelection(); R.draw(); }
     else if (kind === 'gotocampus') {
       const list = myCampuses().sort((a, b) => world.distHex(a.hex, u.hex) - world.distHex(b.hex, u.hex));
-      showEvents([{ title: 'Go to which campus?', text: `<div class="level-list">${list.map(c => { const tmp = { ...u }; const r = game.setGoto(tmp, c.hex); return `<button class="btn link-row" data-goto="${c.id}" ${r.ok || (c.hex[0] === u.hex[0] && c.hex[1] === u.hex[1]) ? '' : 'disabled'}><b>${esc(c.name)}</b> <span class="small muted">${c.hex[0] === u.hex[0] && c.hex[1] === u.hex[1] ? 'here now' : r.ok ? (r.turns === 1 ? 'this turn' : `${r.turns} turns`) : 'no route'}</span></button>`; }).join('')}</div>`,
+      showEvents([{ title: 'Go to which campus?', text: `<div class="level-list">${list.map(c => { const tmp = { ...u }; const r = game.setGoto(tmp, c.hex); return `<button class="btn link-row" data-goto="${c.id}" ${r.ok || (c.hex[0] === u.hex[0] && c.hex[1] === u.hex[1]) ? '' : 'disabled'}><b>${esc(c.name)}</b>${game.longName(c) ? ` <span class="small muted">${esc(game.longName(c))}</span>` : ''} <span class="small muted">${c.hex[0] === u.hex[0] && c.hex[1] === u.hex[1] ? 'here now' : r.ok ? (r.turns === 1 ? 'this turn' : `${r.turns} turns`) : 'no route'}</span></button>`; }).join('')}</div>`,
         buttons: [{ label: 'Cancel' }],
         onOpen: el => el.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => {
           const cp = game.state.campuses.find(c => c.id === +b.dataset.goto);
@@ -393,6 +393,8 @@ async function start() {
   }
   // small pixel-art icons inside dialogs: <canvas data-icon="sprite"> painted after the dialog opens
   const techArtHTML = (id, cls = 'tech-art') => `<canvas class="${cls}" data-tech-art="${id}" width="32" height="32"></canvas>`;
+  // a Tech Institutes acronym's full name, in small grey type under it (MIT → Monongahela Institute of Technology)
+  const longSub = cp => cp && game.longName(cp) ? `<span class="long-sub">${esc(game.longName(cp))}</span>` : '';
   const wonderArtHTML = id => `<canvas class="wonder-thumb" data-wonder-art="${id}"></canvas>`;
   const tileIconHTML = (color, sprite) => `<canvas class="tile-ico" data-tile-color="${color}" data-tile-sprite="${sprite || ''}" width="40" height="40"></canvas>`;
   const paintArt = el => { // every small picture inside a dialog: Advancements, Wonders, tiles, personnel
@@ -871,7 +873,7 @@ async function start() {
   const RANK_NAMES = { national: 'American Bulletin & National Report Ranking', global: 'Opportune British World University Rankings' };
   function rankTable(top) {
     if (!top.length) return '<p class="muted">No issue published yet.</p>';
-    return `<table><tr><th>#</th><th>Campus</th><th>System</th><th>Score</th></tr>${top.map((r, i) => `<tr${r.civ === game.state.player ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(CIVS[r.civ].name)}</td><td>${r.score}</td></tr>`).join('')}</table>`;
+    return `<table><tr><th>#</th><th>Campus</th><th>System</th><th>Score</th></tr>${top.map((r, i) => `<tr${r.civ === game.state.player ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(r.name)}${longSub(game.state.campuses.find(c => c.id === r.id))}</td><td>${esc(CIVS[r.civ].name)}</td><td>${r.score}</td></tr>`).join('')}</table>`;
   }
   function rankingEvent(e) {
     const mine = e.top.findIndex(r => r.civ === game.state.player);
@@ -973,7 +975,7 @@ async function start() {
   function wondersDialog() {
     const rows = Object.entries(WONDERS).map(([id, w]) => {
       const cid = game.state.wonders[id], cp = cid && game.state.campuses.find(c => c.id === cid);
-      return `<tr><th>${wonderArtHTML(id)}<div>${esc(w.name)}</div></th><td>${cp ? `<b>${esc(cp.name)}</b> (${esc(CIVS[cp.civ].name)})` : '<span class="muted">Not built</span>'}</td><td class="small">${esc(w.about)}</td></tr>`;
+      return `<tr><th>${wonderArtHTML(id)}<div>${esc(w.name)}</div></th><td>${cp ? `<b>${esc(cp.name)}</b> (${esc(CIVS[cp.civ].name)})${longSub(cp)}` : '<span class="muted">Not built</span>'}</td><td class="small">${esc(w.about)}</td></tr>`;
     }).join('');
     showEvents([{ title: 'Wonders of Higher Ed', tip: safeTip('wonders'), wide: true, sound: 'none', onOpen: paintArt, buttons: [{ label: 'Close' }], text: `<table class="wonder-table">${rows}</table>` }]);
   }
@@ -1314,7 +1316,7 @@ async function start() {
     campuses: () => {
       const list = myCampuses();
       const rows = list.map(cp => { const y = game.campusYield(cp), m = game.moodOf(cp), info = game.buildInfo(cp), def = game.unitsAt(...cp.hex).filter(u => u.civ === cp.civ && ['adjuncts', 'faculty'].includes(u.type)).length;
-        return `<tr><td><button class="link" data-open="${cp.id}">${esc(cp.name)}</button></td><td>${cp.size}</td><td>${y.s}·${y.g}·${y.d}</td><td>${m.protest ? '<b class="warn">Protest</b>' : m.homecoming ? 'Homecoming' : `${m.unhappy} unhappy`}</td><td>${def ? def + ' defender' + (def > 1 ? 's' : '') : '<b class="warn">None</b>'}</td><td>${esc(info.name)}</td></tr>`; }).join('');
+        return `<tr><td><button class="link" data-open="${cp.id}">${esc(cp.name)}</button>${longSub(cp)}</td><td>${cp.size}</td><td>${y.s}·${y.g}·${y.d}</td><td>${m.protest ? '<b class="warn">Protest</b>' : m.homecoming ? 'Homecoming' : `${m.unhappy} unhappy`}</td><td>${def ? def + ' defender' + (def > 1 ? 's' : '') : '<b class="warn">None</b>'}</td><td>${esc(info.name)}</td></tr>`; }).join('');
       showEvents([{ title: 'Dean of Admissions: your campuses', tip: safeTip('campuses'), wide: true, text: `<table><tr><th>Campus</th><th>Size</th><th>S·G·D</th><th>Mood</th><th>Garrison</th><th>Building</th></tr>${rows}</table>`, buttons: [{ label: 'Close' }], onOpen: el => {
         el.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { const cp = game.state.campuses.find(c => c.id === +b.dataset.open); el.querySelector('.dbtns .btn').click(); openCampus(cp); }));
       } }]);
