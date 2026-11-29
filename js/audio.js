@@ -183,6 +183,28 @@ export function createAudio(prefs, savePrefs) {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f); f.connect(g); g.connect(bus); src.start(t); src.stop(t + dur + 0.02);
   }
+  // A stadium crowd cheering (Civ's Wonder moment): a swelling roar, scattered applause and a few rising "whoo!"s
+  function cheer(len = 3.4, peak = 0.32) {
+    const t = ctx.currentTime, n = Math.floor(ctx.sampleRate * (len + 0.2));
+    const buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+    let b = 0; for (let i = 0; i < n; i++) { b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = (Math.random() * 2 - 1) * 0.6 + b * 3; } // hiss plus rumble
+    const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 0.6; lp.type = 'lowpass'; lp.frequency.value = 3800;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.7);
+    for (let x = 0.75; x < len - 0.9; x += 0.12) g.gain.linearRampToValueAtTime(peak * (0.75 + Math.random() * 0.35), t + x); // the crowd ebbs and surges
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    src.connect(bp); bp.connect(lp); lp.connect(g); g.connect(sfxBus); src.start(t); src.stop(t + len + 0.1);
+    for (let i = 0; i < 70; i++) { const at = t + 0.25 + Math.random() * (len - 0.9); noise(sfxBus, at, 0.025 + Math.random() * 0.02, 0.03 + Math.random() * 0.07, 1400 + Math.random() * 1200); } // applause
+    for (let i = 0; i < 9; i++) { // whoo!
+      const at = t + 0.2 + Math.random() * 1.6, f0 = 260 + Math.random() * 260, dur = 0.5 + Math.random() * 0.5;
+      const o = ctx.createOscillator(), v = ctx.createGain(), f = ctx.createBiquadFilter(), vib = ctx.createOscillator(), vg = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f0 * 1.7, at + dur * 0.45); o.frequency.exponentialRampToValueAtTime(f0 * 1.3, at + dur);
+      vib.frequency.value = 5 + Math.random() * 2; vg.gain.value = f0 * 0.03; vib.connect(vg); vg.connect(o.frequency);
+      f.type = 'lowpass'; f.frequency.value = 1300;
+      v.gain.setValueAtTime(0.0001, at); v.gain.exponentialRampToValueAtTime(0.025 + Math.random() * 0.02, at + 0.08); v.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      o.connect(f); f.connect(v); v.connect(sfxBus); o.start(at); vib.start(at); o.stop(at + dur + 0.05); vib.stop(at + dur + 0.05);
+    }
+  }
   const arp = (notes, step, type = 'square', vol = 0.18, len = 0.16) => { const t = ctx.currentTime; notes.forEach((m, i) => tone(sfxBus, type, hz(m), t + i * step, len, vol)); };
 
   const SFX = {
@@ -197,6 +219,8 @@ export function createAudio(prefs, savePrefs) {
     chime: () => arp([79, 84, 91], 0.08, 'sine', 0.2, 0.5),
     bad: () => { const t = ctx.currentTime; tone(sfxBus, 'sawtooth', 220, t, 0.6, 0.12, 110); tone(sfxBus, 'sawtooth', 233, t, 0.6, 0.08, 116); },
     turn: () => { const t = ctx.currentTime; tone(sfxBus, 'square', 523, t, 0.05, 0.08); tone(sfxBus, 'square', 784, t + 0.06, 0.07, 0.08); },
+    cheer: () => { cheer(); arp([67, 72, 76, 79], 0.11, 'square', 0.1, 0.22); },
+    cheerSmall: () => cheer(2.2, 0.14),
     click: () => tone(sfxBus, 'square', 880, ctx.currentTime, 0.03, 0.05)
   };
   function sfx(name) {

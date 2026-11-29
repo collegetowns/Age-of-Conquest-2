@@ -31,7 +31,7 @@ const CONCEPTS = `<table>
   <tr><th>Campus Security</th><td>Every campus defends itself, even with no personnel on it: Retention Power 2, plus 0.3 per size, plus a little for each capital project. Attackers fight your personnel first (+50% on campus), then Campus Security. Each failed attack wears Security down for the rest of the turn. Raiders that beat it cost the campus a size.</td></tr>
   <tr><th>Capital projects and Personnel</th><td>Campuses build capital projects and Wonders with their Funding (capital projects); when there's nothing worth building, a Capital Campaign sends the Funding to the endowment. People are hired, not built: each campus can hire one staffer a turn, paid from the endowment, and it starts work right away. Open a campus and use Hire personnel.</td></tr>
   <tr><th>Summer Melt</th><td>From 2014, admitted students who never show up in the fall. Every campus of size 5 or more loses a little growth each turn (more at bigger campuses). A Retention Specialist (from 1990) on a campus stops it there and halves what rival recruiters poach.</td></tr>
-  <tr><th>Landscaping</th><td>Groundskeepers (<kbd>L</kbd>) turn a tile in your Recruitment Territory (not a City tile) into lawns, hedges and flower beds: 2 turns, or 3 on hills, forest and mountains. A landscaped tile gives +1 Students when a campus works it, and campuses prefer those tiles. Each campus can have at most 2 landscaped tiles around it: it's curb appeal, not a strategy. The interstates (from 1956) handle fast travel.</td></tr>
+  <tr><th>Landscaping</th><td>Groundskeepers (<kbd>L</kbd>) turn a tile in your Recruitment Territory (not a City tile) into lawns, hedges and flower beds: 2 turns, or 3 on hills, forest and mountains. A landscaped tile gives +1 Students when a campus works it, and campuses prefer those tiles. You can landscape as much as you like, but only 2 landscaped tiles per campus add Students: flowers only help so much. The interstates (from 1956) handle fast travel.</td></tr>
   <tr><th>Consultant Advice</th><td>Like Civ II's Instant Advice: a short tip pops up when a choice looks risky (an undefended campus, long odds, no research, high tuition). Turn it off from the tip or the View menu.</td></tr>
   <tr><th>Battle</th><td>Odds are attack ÷ (attack + defense). Campuses give defenders +50%, standing guard +25%, hills +25%. Every fight leaves the whole garrison Shaken: −1 defense each for the rest of the turn, so attack in waves. Attackers: Transfer Recruiting Team (1960), Merger Task Force (1982), Private Equity Firm (2000).</td></tr>
   <tr><th>Raiders</th><td>Civ II's barbarians. <b>Diploma Mills</b> (from 1966) sell degrees with no classes and lure students away; <b>Coding Bootcamps</b> (from 2012) raid campuses near cities with promises of twelve-week tech jobs; in 2012 a <b>MOOC Wave</b> sweeps the whole map for two turns, skimming a few students everywhere; <b>Canadian Recruiters</b> cross the border with cheap tuition once international recruiting opens. All of them leave after a few turns. Keep defenders on your campuses.</td></tr>
@@ -145,6 +145,7 @@ async function start() {
   // ----- title screen and Hall of Fame -----
   function openTitle() {
     closeTitle();
+    ui.queue.length = 0; const lay = document.getElementById('dialog-layer'); if (lay) lay.innerHTML = ''; // nothing from the old game pops up over the title screen
     const m = world.map;
     const starts = [['directional', m.places.playerStart], ['ivy', m.places.ivyStart], ['cc', m.places.ccStart1], ['cc', m.places.ccStart2], ['cc', m.places.ccStart3], ['ff', m.places.ffStart],
       ...Object.entries(START_SPOTS).map(([id, list]) => [id, list[0]])].map(([civ, p]) => ({ civ, u: p[0], v: p[1] }));
@@ -336,7 +337,7 @@ async function start() {
     const feature = d === 'W' ? (p === '~' ? 'Lake' : 'Ocean') : PHYS_NAMES[p];
     const y = game.tileYield(c, r), sp = game.specialAt(c, r);
     const cp = game.campusAt(c, r);
-    const roadTxt = (game.hasRoad(c, r) && !cp ? (game.interstateSet.has(c + ',' + r) && game.state.year >= 1956 ? ' · Interstate' : ' · Feeder Road') : '') + (game.isLandscaped(c, r) ? ' · Landscaped (+1 Students)' : '');
+    const roadTxt = (game.hasRoad(c, r) && !cp ? (game.interstateSet.has(c + ',' + r) && game.state.year >= 1956 ? ' · Interstate' : ' · Feeder Road') : '') + (game.isLandscaped(c, r) ? ' · Landscaped' : '');
     box.innerHTML = `
       ${cp ? `<b>${esc(cp.name)}</b> <span class="muted">(${esc(CIVS[cp.civ].name)}, size ${cp.size})</span><br>${cp.civ !== game.state.player && fog[r][c] === 2 ? `<span class="small">${game.enemyUnitsAt(game.state.player, c, r).length ? `Defended by ${game.enemyUnitsAt(game.state.player, c, r).length} unit(s)` : '<b>Undefended</b>'}</span><br>` : ''}` : ''}
       ${(() => { const i = game.hutAt(c, r); if (i < 0) return ''; const h = game.state.huts[i]; return `<b>${esc(h[2] || 'Independent College')}</b> <span class="muted">(${h[2] ? 'Independent College, ' : ''}move a staffer here)</span>${h[3] ? `<div class="small muted">From ${esc(h[3])}</div>` : ''}<br>`; })()}
@@ -465,7 +466,7 @@ async function start() {
   function wonderEvent(e) {
     const w = WONDERS[e.wonder], cp = game.state.campuses.find(c => c.id === e.campus), mine = e.civ === game.state.player;
     if (!w) return null;
-    return { title: mine ? `Wonder of Higher Ed` : `Wonder of Higher Ed: ${w.name}`, wide: true, sound: mine ? 'victory' : 'era',
+    return { title: mine ? `Wonder of Higher Ed` : `Wonder of Higher Ed: ${w.name}`, wide: true, sound: mine ? 'cheer' : 'cheerSmall',
       text: `<div class="wonder-bulletin"><canvas class="wonder-art" data-wonder="${e.wonder}"></canvas>
         <h3>${esc(w.name)}</h3>
         <p>${mine ? `Your campus <b>${esc(cp ? cp.name : '')}</b> completes` : `<b>${esc(cp ? cp.name : 'A rival campus')}</b> (${esc(sysLabel(e.civ))}) completes`} <b>${esc(w.name)}</b>.</p>
@@ -717,11 +718,8 @@ async function start() {
     sfx('turn');
     const { notes, events } = game.endTurn();
     audio.setEra(game.state.year);
-    { // Ode to Joy for a Wonder or a victory, and for Homecoming Week at most once every 12 years
-      const yr = game.state.year, big = notes.some(n => /completes a Wonder/.test(n)) || events.some(e => e.victory);
-      const homecoming = notes.some(n => /Homecoming Week at/.test(n)) && yr - (ui.lastOde || -99) >= 12;
-      if (big || homecoming) { ui.lastOde = yr; audio.celebrate(); }
-    }
+    // Ode to Joy only for a victory (Wonders get a cheering crowd in their bulletin instead)
+    if (events.some(e => e.victory)) { ui.lastOde = game.state.year; audio.celebrate(); }
     ui.campus = null;
     refreshStatus(); save();
     const text = notes.filter(n => typeof n === 'string');
@@ -828,7 +826,8 @@ async function start() {
     audio.playMusic('end');
     const o = game.state.over; if (!o) return;
     const st = game.state, report = game.fiscalReport(), alive = st.campuses.some(c => c.civ === st.player), quit = !!o.resigned;
-    recordGameEnd(st, report); save();
+    if (!o.recorded) { recordGameEnd(st, report); o.recorded = true; } save(); // the Hall of Fame counts each game once
+    ui.queue.length = 0; // the game is over: drop any popups still waiting (a finished building, turn news)
     showEvents([{ title: quit ? 'Resignation accepted' : alive ? (st.won.length ? 'Commencement' : 'Accredited through ' + st.year) : 'Your system has closed', wide: true, sound: quit ? 'event' : alive ? 'takeover' : 'bad',
       text: diplomaHTML({ state: st, report, kind: quit ? 'resigned' : alive ? 'end' : 'closed' }) + `<details class="dip-details"><summary>Final standings</summary>${reportTable()}</details><details class="dip-details"><summary>Read the articles behind the game</summary><div class="reading-list">${readingLinks()}</div></details><p class="small muted">Screenshot this to share it. Your result is saved in the Hall of Fame.</p>`,
       onOpen: el => paintDiplomaSeals(el),
@@ -839,7 +838,8 @@ async function start() {
 
   // ----- resign as president: end the game now and see where things stand -----
   function resignDialog() {
-    const st = game.state; if (ui.title || st.over) return;
+    const st = game.state; if (ui.title) return;
+    if (st.over) { endScreen(); return; } // already over: show the final report again (it has the way back to the title screen)
     showEvents([{ title: 'Resign as president?', sound: 'none',
       text: `<p>The game ends now, in <b>${st.year}</b>, and you'll see where your <b>${esc(sysLabel(st.player))}</b> stands: rank, students, campuses, endowment and score. It counts in your Hall of Fame history.</p><p class="small muted">This can't be undone. To stop for now and come back later, just close the page: the game saves itself.</p>`,
       buttons: [{ label: 'Resign', act: () => { if (cs) closeCampus(); st.over = { title: 'Resignation accepted', text: '', resigned: true }; save(); endScreen(); } }, { label: 'Keep working' }] }]);

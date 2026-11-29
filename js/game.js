@@ -529,6 +529,7 @@ export function createGame(world, opts = {}) {
     cp._worked = workedTiles(cp);
     const t = { s: 0, g: 0, d: 0, research: 0, prestige: 0 };
     cp._worked.forEach((h, i) => { const y = tileYield(...h); t.s += y.s; t.g += y.g; t.d += y.d; if (i === 0) { t.s += 1; t.g += 1; } });
+    { const pretty = cp._worked.filter(h => landSet.has(h[0] + ',' + h[1])).length; if (pretty > LANDSCAPE_CAP) t.s -= pretty - LANDSCAPE_CAP; } // flowers only help so much: 2 landscaped tiles per campus count
     effectsOf(cp).forEach(e => { t.s += e.s || 0; t.g += e.g || 0; t.d += e.d || 0; t.research += e.research || 0; t.prestige += e.prestige || 0; });
     const civ = cp.civ;
     if (knows(civ, 'bridges')) t.s += 1;
@@ -914,8 +915,6 @@ export function createGame(world, opts = {}) {
     if (landSet.has(c + ',' + r)) return 'This tile is already landscaped.';
     const near = state.campuses.filter(cp => cp.civ === civ && world.distHex(cp.hex, [c, r]) <= campusRadius(cp) + 0.05);
     if (!near.length) return 'Groundskeepers only landscape tiles in your own Recruitment Territory.';
-    // a side feature: each campus can have at most LANDSCAPE_CAP landscaped tiles around it
-    if (near.every(cp => state.landscaped.filter(h => world.distHex(cp.hex, h) <= campusRadius(cp) + 0.05).length >= LANDSCAPE_CAP)) return `Each campus can have at most ${LANDSCAPE_CAP} landscaped tiles around it, and this one is done.`;
     return null;
   }
   function startLandscape(u) {

@@ -112,7 +112,7 @@ export function runAI(api, civId, notes) {
   let _spots = null;
   const landscapeSpots = () => _spots || (_spots = (() => {
     const out = [], seen = new Set();
-    mine.forEach(cp => [...(cp._worked || []).slice(1), ...api.area(cp)].forEach(h => { const k = h.join(','); if (!seen.has(k)) { seen.add(k); if (!api.landscapeWhy(civId, ...h) && !state.units.some(o => o !== null && o.task === 'landscape' && o.hex[0] === h[0] && o.hex[1] === h[1])) out.push(h); } }));
+    mine.forEach(cp => [...(cp._worked || []).slice(1), ...api.area(cp)].forEach(h => { const k = h.join(','); if (!seen.has(k)) { seen.add(k); if (!api.landscapeWhy(civId, ...h) && state.landscaped.filter(x => world.distHex(cp.hex, x) <= api.campusRadius(cp) + 0.05).length < 2 && !state.units.some(o => o !== null && o.task === 'landscape' && o.hex[0] === h[0] && o.hex[1] === h[1])) out.push(h); } }));
     return out;
   })());
   const threatened = cp => state.units.some(u => u.civ !== civId && api.atWar(u.civ, civId) && unitDef(u.type).attack >= 2 && world.distHex(u.hex, cp.hex) <= 4);
@@ -171,8 +171,8 @@ export function runAI(api, civId, notes) {
       if (u.hex[0] === u.target[0] && u.hex[1] === u.target[1]) api.found(u);
     } else if (u.type === 'groundskeepers') {
       if (u.task) return;
-      if (!api.landscapeWhy(civId, ...u.hex) && !state.units.some(o => o !== u && o.task === 'landscape' && o.hex[0] === u.hex[0] && o.hex[1] === u.hex[1])) { api.startLandscape(u); return; }
-      const t = (u.target && !api.landscapeWhy(civId, ...u.target)) ? u.target : landscapeSpots().filter(h => !state.units.some(o => o !== u && o.target && o.target[0] === h[0] && o.target[1] === h[1])).sort((a, b) => world.distHex(a, u.hex) - world.distHex(b, u.hex))[0];
+      if (landscapeSpots().some(h => h[0] === u.hex[0] && h[1] === u.hex[1])) { api.startLandscape(u); return; }
+      const t = (u.target && landscapeSpots().some(h => h[0] === u.target[0] && h[1] === u.target[1])) ? u.target : landscapeSpots().filter(h => !state.units.some(o => o !== u && o.target && o.target[0] === h[0] && o.target[1] === h[1])).sort((a, b) => world.distHex(a, u.hex) - world.distHex(b, u.hex))[0];
       if (!t) return;
       u.target = t; u.path = api.findPath(u, t); api.advance(u);
       if (u.hex[0] === t[0] && u.hex[1] === t[1] && u.moves > 0) api.startLandscape(u);
