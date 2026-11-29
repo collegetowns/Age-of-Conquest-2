@@ -29,11 +29,11 @@ export const CIVS = {
   uc: { name: 'California Collective', color: '#2563eb',
     campusNames: ['Barstow', 'Needles', 'Weed', 'Lodi', 'Blythe', 'Truckee', 'Eureka', 'Yreka', 'Coalinga'],
     pitch: 'California public higher ed. Grows fast with the Master Plan; the name changes as it goes.',
-    intro: 'You run <b>{home}</b>, one of California\'s small state colleges. A Master Plan is coming.' },
+    intro: 'You run <b>{home}</b>, one of California\'s small state colleges, and a sister campus in the south. A Master Plan is coming.' },
   landgrant: { name: 'Land-Grant Flagships', color: '#a16207',
     campusNames: ['Prairie State', 'Sooner State', 'Hoosier State', 'Sunflower State', 'Cornhusker State', 'Show-Me State', 'Badger State', 'Gopher State', 'Peace Garden State'],
-    pitch: 'Agricultural and mechanical colleges on the Great Plains that become state flagships.',
-    intro: 'You run <b>{home}</b>, an agricultural and mechanical college on the Great Plains.' },
+    pitch: 'Agricultural and mechanical colleges on the Great Plains that become state flagships. Start with two campuses; each Science Building adds +2 Prestige a turn and each Tech Transfer Office +1.',
+    intro: 'You run <b>{home}</b>, an agricultural and mechanical college on the Great Plains, and a second A&M campus to the south. Federal research is your reputation: every Science Building adds +2 Prestige a turn, every Tech Transfer Office +1.' },
   catholic: { name: 'Catholic Colleges', color: '#6d28d9',
     campusNames: ['Our Lady of the Prairie', 'St. Brendan', 'St. Expeditus', 'St. Isidore', 'Our Lady of Perpetual Enrollment', 'St. Cuthbert', 'St. Scholastica of the Lakes'],
     pitch: 'Small, steady and loyal. Capped at size 16 unless they start a football program.',
@@ -48,8 +48,8 @@ export const CIVS = {
     intro: 'You run <b>{home}</b>, a small Bible college on a Texas hilltop.' },
   tech: { name: 'Tech Institutes', color: '#dc2626',
     campusNames: ['Three Rivers', 'Steel Valley', 'Ohio Valley', 'Iron Range', 'Rust Belt', 'Allegheny Plateau', 'Great Lakes', 'Coal Hollow'],
-    pitch: 'Engineering schools that start as polytechnics and end as three- and four-letter brands.',
-    intro: 'You run <b>{home}</b>, a polytechnic in Pittsburgh where the steel mills still smoke.' },
+    pitch: 'Engineering schools that start as polytechnics and end as three- and four-letter brands. Start with two campuses; each Science Building adds +2 Prestige a turn.',
+    intro: 'You run <b>{home}</b>, a polytechnic in Pittsburgh where the steel mills still smoke, and a second campus in the hills to the south. Your labs are your reputation: every Science Building adds +2 Prestige a turn.' },
   online: { name: 'Online Mega U', label: 'Online Mega U', color: '#06b6d4',
     campusNames: ['Wasatch', 'Granite Ridge', 'Bonneville', 'Salt Flats', 'Red Rock', 'Juniper Flats', 'Sagebrush', 'Canyon View'],
     pitch: 'A sleepy regional college in Utah that becomes an online giant. From 2000 its campuses have no size cap.',
@@ -140,11 +140,11 @@ const STAGE_NOTES = {
 // Where each civ starts: [u, v, size]. Places in data/map.json are used where they exist.
 export const START_SPOTS = {
   uc: [[13.4, 25.2, 2], [15.2, 29.2, 2]], // a northern and a southern flagship from the start
-  landgrant: [[42.4, 21.5, 2]],
+  landgrant: [[42.4, 21.5, 2], [40.2, 25.2, 2]], // the flagship plus an A&M on the plains
   catholic: [[54.3, 22.7, 2]],
   hbcu: [[59.3, 31.5, 2]],
   protestant: [[41.6, 36.7, 2]],
-  tech: [[62.5, 20.6, 2]],
+  tech: [[62.5, 20.6, 2], [63.0, 24.8, 2]], // an institute plus a polytechnic in the hills
   online: [[25.1, 21.2, 2]],
   forprofit: [[22.9, 31.6, 2]],
   darkacademia: [[69.9, 13.3, 2]]
@@ -683,6 +683,8 @@ export function createGame(world, opts = {}) {
     if (knows(civ, 'hedgefund')) dFlat += 1;
     prestige += fx(civ, 'prestige'); dFlat += fx(civ, 'dFlat');
     if (civ === 'darkacademia') prestige += 0.5; // proudly never a "University"
+    // research missions: federal grants make the Land-Grants' and Tech Institutes' labs their reputation
+    if (civ === 'landgrant' || civ === 'tech') cps.forEach(cp => { if (cp.buildings.includes('science')) prestige += 2; if (civ === 'landgrant' && cp.buildings.includes('techtransfer')) prestige += 1; });
     const units = state.units.filter(u => u.civ === civ).length;
     const g = GOVS[c.gov] || GOVS.founder;
     const payroll = Math.max(0, units - cps.length) * 0.05;
