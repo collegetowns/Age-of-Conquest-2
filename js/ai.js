@@ -1,4 +1,5 @@
-import { LEVELS, unitDef } from './game.js';
+import { LEVELS, unitDef, GOVS, CIVS } from './game.js';
+import { WONDERS } from './rules.js';
 // Rival civ AI: research, what each campus builds, where Founding Committees go, and recruiter raids.
 // Personalities: Ivy League stays small and builds Prestige; Community Colleges go wide; Football Factory goes for Philanthropy.
 
@@ -23,6 +24,45 @@ export const PERSONALITY = {
   hbcu: { aggression: 0.3, attackUnit: 'mtf', maxCampuses: 6, foundAt: 3, recruiters: 1, priority: ['library', 'bursar', 'culture', 'alumnihall', 'finaid', 'recruitoffice', 'stadium', 'brandoffice', 'parking'], research: ['gibill', 'title3', 'newdepts', 'alumni', 'coeducation', 'affirmative', 'branding', 'megadonor'] }
 };
 
+// Each system leans on its own kind of personnel, so the game has a mix (how many it hires stays the same):
+// attack: which attacker it favors from that year on; guard: who it posts when a campus is threatened.
+export const STYLE = {
+  ivy:          { attack: [[1982, 'mtf'], [2000, 'pe']], guard: 'faculty' },
+  cc:           { attack: [[1966, 'transfer']], guard: 'adjuncts', melt: 1 },
+  ff:           { attack: [[1966, 'recruiter'], [1982, 'mtf']], guard: 'adjuncts' },
+  directional:  { attack: [[1966, 'transfer'], [1982, 'mtf']], guard: 'adjuncts', melt: 1 },
+  uc:           { attack: [[1966, 'transfer']], guard: 'faculty' },
+  landgrant:    { attack: [[1966, 'recruiter'], [1982, 'mtf']], guard: 'faculty' },
+  catholic:     { attack: [[1966, 'transfer'], [1982, 'mtf']], guard: 'faculty' },
+  protestant:   { attack: [[1966, 'transfer'], [1982, 'mtf']], guard: 'adjuncts' },
+  tech:         { attack: [[1966, 'recruiter'], [1982, 'mtf'], [2000, 'pe']], guard: 'faculty' },
+  online:       { attack: [[1982, 'mtf'], [2000, 'pe']], guard: 'adjuncts' },
+  forprofit:    { attack: [[1966, 'transfer'], [1982, 'mtf'], [2000, 'pe']], guard: 'adjuncts' },
+  darkacademia: { attack: [[1982, 'mtf']], guard: 'faculty' },
+  hbcu:         { attack: [[1966, 'transfer'], [1982, 'mtf']], guard: 'adjuncts', melt: 1 }
+};
+const styleUnit = (civId, year) => { const st = STYLE[civId]; let u = null; if (st) st.attack.forEach(([y, t]) => { if (year >= y) u = t; }); return u; };
+
+// Rival systems change governance on a rough historical schedule (the player always chooses for themselves).
+export const GOV_PLAN = {
+  ivy: [[1966, 'shared']],
+  darkacademia: [[1956, 'board'], [1972, 'shared']],
+  ivyplus: [[1946, 'shared']],
+  uc: [[1960, 'shared']],
+  landgrant: [[1956, 'board'], [1970, 'shared']],
+  tech: [[1962, 'shared']],
+  catholic: [[1967, 'board']], // lay boards of trustees after the 1967 Land O'Lakes statement
+  protestant: [[1970, 'board']],
+  hbcu: [[1960, 'board'], [1986, 'shared']],
+  cc: [[1970, 'board']],
+  directional: [[1966, 'board'], [2016, 'pe']],
+  online: [[1990, 'board'], [2008, 'pe']],
+  megau: [[2010, 'pe']],
+  forprofit: [[1982, 'pe']],
+  ff: [[2012, 'pe']]
+};
+const planGov = (civId, year) => { let g = null; (GOV_PLAN[civId] || []).forEach(([y, v]) => { if (year >= y) g = v; }); return g; };
+
 export function runAI(api, civId, notes) {
   const { state, world } = api;
   const civ = state.civs[civId], base = PERSONALITY[civId];
@@ -32,6 +72,10 @@ export function runAI(api, civId, notes) {
   const mine = state.campuses.filter(c => c.civ === civId);
   if (!mine.length) return;
   const units = state.units.filter(u => u.civ === civId);
+
+  // governance on schedule
+  const g = planGov(civId, state.year);
+  if (g && civ.gov !== g && !civ.interim && api.setGov(civId, g).ok && notes) notes.push(`${CIVS[civId] ? CIVS[civId].name : civId} moves to ${GOVS[g].name}.`);
 
   // research: favorite techs first, else the cheapest available
   if (!civ.research) {
@@ -52,33 +96,39 @@ export function runAI(api, civId, notes) {
   const recruiters = units.filter(u => u.type === 'recruiter').length;
   const eraCap = Math.min(pers.maxCampuses, 2 + Math.floor((state.year - 1946) / 8));
   const garrison = cp => state.units.filter(u => u.civ === civId && DEFENDERS.includes(u.type) && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1]).length;
-  const attackers = units.filter(u => ['mtf', 'pe', 'transfer'].includes(u.type) || (u.type === 'recruiter' && state.year >= 1960)).length;
+  const favored = styleUnit(civId, state.year);
+  // recruiters count toward the attack force only for systems that raid with them; transfer systems use real Transfer Teams (a smaller force before 1982)
+  const raidsWithRecruiters = !favored || favored === 'recruiter' || state.year >= 1982;
+  const attackers = units.reduce((n, u) => n + (u.type === 'pe' ? 1.5 : ['mtf', 'transfer'].includes(u.type) || (raidsWithRecruiters && u.type === 'recruiter' && state.year >= 1960) ? 1 : 0), 0); // a Private Equity Firm hits harder, so it counts as 1.5
   let comm = committees, recs = recruiters, atks = attackers;
   const threatened = cp => state.units.some(u => u.civ !== civId && api.atWar(u.civ, civId) && unitDef(u.type).attack >= 2 && world.distHex(u.hex, cp.hex) <= 4);
   mine.forEach(cp => {
     // Personnel: at most one hire per campus per turn, paid from the endowment (keeping a small reserve)
     if (!['ivyplus', 'megau'].includes(civId)) {
       const avail = t => api.personnelOptions(cp).some(o => o.id === t);
-      const atk = [pers.attackUnit, 'pe', 'mtf', 'transfer'].find(avail);
-      const wantAttackers = Math.ceil(mine.length * pers.aggression * (state.year >= 1982 ? 1 : 0.5));
+      const atk = [favored, pers.attackUnit, 'mtf', 'transfer'].filter(Boolean).find(avail);
+      const wantAttackers = Math.ceil(mine.length * pers.aggression * (state.year >= 1982 ? 1 : raidsWithRecruiters ? 0.5 : 0.25));
       let want = null, reserve = 0.3;
-      if (!garrison(cp) && threatened(cp)) { want = (civId === 'ivy' || civId === 'darkacademia') && avail('faculty') ? 'faculty' : 'adjuncts'; reserve = 0; }
+      if (!garrison(cp) && threatened(cp)) { want = (STYLE[civId] || {}).guard === 'faculty' && avail('faculty') ? 'faculty' : 'adjuncts'; reserve = 0; }
       else if (mine.length + comm < eraCap && cp.size >= pers.foundAt) want = 'committee';
       else if (atk && state.year >= 1966 && atks < wantAttackers && cp.size >= 5) want = atk;
-      else if (api.summerMelt(cp) >= 2 && avail('retention') && !units.some(u => u.type === 'retention' && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1])) want = 'retention';
+      else if (api.summerMelt(cp) >= ((STYLE[civId] || {}).melt || 2) && avail('retention') && !units.some(u => u.type === 'retention' && u.hex[0] === cp.hex[0] && u.hex[1] === cp.hex[1])) want = 'retention';
       else if (recs < pers.recruiters && state.year >= 1952) want = 'recruiter';
       if (want && civ.treasury - api.hireCost(civId, want) >= reserve) {
         const r = api.hire(cp, want);
-        if (r.ok) { if (want === 'committee') comm++; if (want === 'recruiter') recs++; if (want === atk) atks++; }
+        if (r.ok) { if (want === 'committee') comm++; if (want === 'recruiter') recs++; if (want === atk) atks += want === 'pe' ? 1.5 : 1; }
       }
     }
     // Capital projects
     const [kind] = cp.build.split(':');
     const opts = api.buildOptions(cp);
+    // its own Wonder comes first: the biggest campus able to build it switches to it as soon as it's available (keeping its progress)
+    const own = opts.find(o => o.kind === 'wonder' && WONDERS[o.key.slice(2)] && WONDERS[o.key.slice(2)].civ === civId);
+    if (own && cp.build !== own.key && !mine.some(c => c.build === own.key) && !cp.build.startsWith('w:') && cp === mine.filter(c => api.buildOptions(c).some(o => o.key === own.key)).sort((a, b) => b.size - a.size)[0]) { cp.build = own.key; return; }
     if ((kind === 'b' || kind === 'w') && cp.store > 0 && opts.some(o => o.key === cp.build)) return; // keep building what was started
     if (['ivyplus', 'megau'].includes(civId) && !garrison(cp)) { cp.build = 'u:adjuncts'; return; }
     let choice = null;
-    if (cp.size >= 6 && !cp.buildings.includes('recruitoffice')) choice = opts.find(o => o.key === 'b:bursar' || o.key === 'b:recruitoffice')?.key;
+    if (!choice && cp.size >= 6 && !cp.buildings.includes('recruitoffice')) choice = opts.find(o => o.key === 'b:bursar' || o.key === 'b:recruitoffice')?.key;
     if (!choice) for (const p of pers.priority) { const key = p.startsWith('w:') ? p : 'b:' + p; if (opts.some(o => o.key === key)) { choice = key; break; } }
     const wonder = opts.find(o => o.kind === 'wonder');
     if (!choice && wonder && cp.size >= 5 && !mine.some(c => c !== cp && c.build.startsWith('w:'))) choice = wonder.key;
