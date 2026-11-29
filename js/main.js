@@ -584,6 +584,7 @@ async function start() {
     const t0 = performance.now();
     let res = null, tHit = 0;
     const step = now => {
+      if (!ui.anim) ui.anim = { id: u.id, type: u.type, civ: u.civ, from: [...u.hex], to: [...target], k: 0, shake: false }; // something cleared it: keep going
       const t = now - t0;
       if (!res) {
         ui.anim.k = Math.min(1, t / OUT) * 0.62;
@@ -700,7 +701,7 @@ async function start() {
 
   // ----- end turn -----
   function endTurn() {
-    if (ui.queue.length) return;
+    if (ui.queue.length || ui.busy) return; // not while popups are up or the rivals' attacks are replaying
     { const c = game.state.civs[game.state.player];
       if (!c.research) advise('no-research', 'Your Provost has nothing to research, so research points are going to waste.', { label: 'Choose research', run: () => actions.research() });
       else if (c.treasury < 0.3) advise('low-endowment', 'Your endowment is nearly gone. Lower the payout or Research share in the budget, or sell an capital project you don\'t need.', { label: 'Open the budget', run: () => actions.budget() }); }
@@ -716,6 +717,20 @@ async function start() {
     ui.campus = null;
     refreshStatus(); save();
     const text = notes.filter(n => typeof n === 'string');
+    { // history bulletins: full popups only for events that touch your system (View menu: all / mine / off); the rest are one line
+      const mode = prefs.bulletins || 'mine', P = game.state.player;
+      for (let i = events.length - 1; i >= 0; i--) {
+        const e = events[i]; if (!e.history) continue;
+        const show = mode === 'all' || (mode === 'mine' && (!e.who || e.who.includes(P)));
+        if (!show) { text.unshift(e.brief || e.title); events.splice(i, 1); }
+      }
+      if (mode !== 'all') for (let i = events.length - 1; i >= 0; i--) { // rankings: the full table only when one of your campuses made the top 10 (or the very first one)
+        const e = events[i]; if (!e.ranking) continue;
+        const first = !ui.seenRanking || !ui.seenRanking[e.ranking]; (ui.seenRanking = ui.seenRanking || {})[e.ranking] = true;
+        const best = e.top.findIndex(r => r.civ === P);
+        if (!first && best < 0 && !(e.scandals || []).includes(P)) { text.unshift(`${e.ranking === 'global' ? 'World' : 'National'} rankings ${game.state.year}: none of your campuses made the top 10 (#1 is ${e.top[0] ? e.top[0].name : 'n/a'}). See World → Rankings.`); events.splice(i, 1); }
+      }
+    }
     const techs = notes.filter(n => n.tech).map(n => techById(n.tech));
     if (text.length) setStatus(text.join(' '));
     const PC = CIVS[game.state.player].color;
@@ -752,6 +767,7 @@ async function start() {
       sfx('whoosh');
       let hit = false;
       const step = now => {
+        if (!ui.anim) { setTimeout(() => next(i + 1), 0); return; } // the replay was interrupted
         const t = now - t0;
         if (t < OUT) ui.anim.k = (t / OUT) * 0.62;
         else {
@@ -1276,6 +1292,8 @@ async function start() {
     hall: () => hallDialog(),
     sfx: () => { audio.setSfx(!prefs.sfx); soundButtons(); setStatus(`Sound effects ${prefs.sfx ? 'on' : 'off'}.`); },
     music: () => { audio.setMusic(!prefs.music); setTimeout(soundButtons, 300); setStatus(prefs.music ? `Music on${audio.nowPlaying() ? ': ' + audio.nowPlaying() : ''}. Public-domain tunes; see Game → About and credits.` : 'Music off.'); },
+    bulletins: () => { const order = ['mine', 'all', 'off']; prefs.bulletins = order[(order.indexOf(prefs.bulletins || 'mine') + 1) % 3]; savePrefs();
+      setStatus(`History bulletins: ${({ mine: 'only the ones that affect your system (others are one line in the turn report)', all: 'every historical event gets a full bulletin', off: 'off: history shows as one line in the turn report' })[prefs.bulletins]}.`); },
     advice: () => { prefs.advice = !prefs.advice; savePrefs(); if (!prefs.advice) $('advice').hidden = true; setStatus(`Consultant Advice ${prefs.advice ? 'on: tips appear when a choice looks risky' : 'off'}.`); },
     battlereports: () => { prefs.battleReports = !prefs.battleReports; savePrefs(); setStatus(`Battle reports ${prefs.battleReports ? 'on: a report pauses the game after every fight' : 'off: results show in the status bar only'}.`); },
     reveal: () => {

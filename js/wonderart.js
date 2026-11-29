@@ -194,6 +194,15 @@ const ART = {
     for (let i = 0; i < 4; i++) R(g, '#5a5650', 50 + i * 18, 34, 4, 36);
     [[24, 26], [32, 20], [138, 36]].forEach(([x, y]) => { poly(g, '#111', [[x - 4, y], [x, y - 2], [x + 4, y], [x, y + 1]]); });
   },
+  researchtriangle(g) { // three campuses around one research park
+    sky(g, '#7cb4e6', '#e6f2fb', '#5f9a43', 50);
+    for (let i = 0; i < 18; i++) tree(g, 6 + (i * 37) % 150, 60 + (i * 13) % 26, 0.9);
+    [[22, 40, '#8b3a2b'], [124, 36, '#c9b48a'], [72, 18, '#3f5f8f']].forEach(([x, y, c]) => { R(g, c, x, y, 26, 18); poly(g, shade(c, -30), [[x - 2, y], [x + 13, y - 9], [x + 28, y]]); windows(g, '#f3e3b0', x + 3, y + 4, 4, 2, 6, 6, 3, 3); });
+    g.strokeStyle = '#d8cfb6'; g.lineWidth = 3; g.beginPath(); g.moveTo(35, 58); g.lineTo(82, 68); g.lineTo(137, 54); g.moveTo(85, 36); g.lineTo(82, 68); g.stroke();
+    R(g, '#e6e8ec', 66, 62, 34, 16); windows(g, '#4d6a8a', 69, 65, 6, 2, 5, 6, 3, 3); R(g, '#9fd3f4', 100, 66, 14, 12);
+    g.strokeStyle = '#f2c230'; g.lineWidth = 1; g.setLineDash([3, 2]); g.beginPath(); g.moveTo(35, 46); g.lineTo(137, 42); g.lineTo(85, 24); g.closePath(); g.stroke(); g.setLineDash([]); // the triangle
+    [[35, 46], [137, 42], [85, 24]].forEach(([x, y]) => circ(g, '#f2c230', x, y, 2));
+  },
   regionalhub(g) {
     sky(g, '#7cb4e6', '#e6f2fb', '#6f9a4e', 70);
     R(g, '#c9c2b0', 50, 30, 60, 40); windows(g, '#4d5966', 56, 36, 8, 4, 6, 8);

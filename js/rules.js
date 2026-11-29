@@ -9,7 +9,10 @@ export const TECHS = [
   { id: 'greatbooks', name: 'Great Books Core', year: 1946, cost: 12, req: [], text: 'A shared canon. +1 Prestige every turn.' },
   { id: 'bridges', name: 'Bridge Programs', year: 1946, cost: 10, req: [], text: 'Summer bridge programs for incoming students (and, yes, actual bridges). +1 Students at every campus.' },
   { id: 'masterplan', name: 'System Alignment', year: 1950, cost: 18, req: ['fedresearch'], text: 'A statewide plan for public higher ed. Unlocks the Master Plan Wonder (California Colleges and Universities only).' },
+  { id: 'ndea', name: 'National Defense Education Act', year: 1958, cost: 16, req: ['fedresearch'], text: 'After Sputnik, Washington pays for science, math and languages, and lends to students for the first time. +1 research at every campus, and +1 Students at every campus with a Science Building.' },
+  { id: 'urbanrenewal', name: 'Urban Renewal (Section 112)', year: 1959, cost: 18, req: [], text: 'Federal urban renewal money lets universities clear nearby neighborhoods and expand. Unlocks Urban Renewal Expansion for campuses next to a city.' },
   // Access Era
+  { id: 'researchpark', name: 'Research Parks', year: 1966, cost: 26, req: ['fedresearch'], text: '"Eds and meds": universities team up with industry next door. Unlocks the Research Triangle Wonder and, from 2010, the Innovation District.' },
   { id: 'openadmissions', name: 'Open Admissions', year: 1966, cost: 20, req: ['greatbooks'], text: 'Anyone with a diploma gets in. Unlocks the Brutalist Concrete Tower.' },
   { id: 'coeducation', name: 'Coeducation', year: 1966, cost: 22, req: [], text: 'Admit everyone. +1 Students at every campus.' },
   { id: 'affirmative', name: 'Affirmative Action Office', year: 1966, cost: 24, req: ['openadmissions'], text: 'A wider student pool. +1 Students at every campus and +1 Prestige every turn.' },
@@ -21,6 +24,7 @@ export const TECHS = [
   { id: 'tvcontracts', name: 'TV Contracts', year: 1982, cost: 34, req: [], text: 'Games bring in boosters and Philanthropy. Unlocks the Football Stadium.' },
   { id: 'branding', name: 'Branding Office', year: 1982, cost: 30, req: [], text: 'A new logo every five years. Unlocks the Branding Office and the Starchitect Library.' },
   // Arms Race Era
+  { id: 'global', name: 'Global Campuses', year: 2005, cost: 55, req: ['intlagents'], text: 'Branch campuses in the Gulf and East Asia, paid for by the host country. Unlocks the Branch Campus Abroad.' },
   { id: 'intlagents', name: 'International Recruitment Agents', year: 2000, cost: 50, req: [], text: 'Full-pay students from abroad. Unlocks the International Student Center.' },
   { id: 'opm', name: 'Online Program Managers', year: 2000, cost: 50, req: [], text: 'Outsourced online degrees; split the revenue. Unlocks the Online Division.' },
   { id: 'moocs', name: 'MOOCs', year: 2000, cost: 55, req: [], text: 'Massive open online courses. Hyped for two turns: +3 Prestige, then nothing. (A trap.)' },
@@ -30,6 +34,7 @@ export const TECHS = [
   { id: 'hyflex', name: 'HyFlex', year: 2020, cost: 70, req: ['opm'], text: 'Teach in person and online at once, badly. Unlocks the Zoom Studio.' },
   { id: 'genai', name: 'Generative AI', year: 2020, cost: 80, req: [], text: 'Cuts teaching costs: buildings cost 15% less Funding. (The credibility crisis arrives later.)' },
   // The Cliff
+  { id: 'promise', name: 'Free Community College', year: 2014, cost: 45, req: [], civ: 'cc', text: 'Community Colleges only. Tennessee Promise and its copies: tuition-free community college. +2 Students at every campus.' },
   { id: 'adultlearners', name: 'Adult Learners and Microcredentials', year: 2026, cost: 90, req: [], text: 'A new student source: 35-year-olds. +2 Students at every campus.' },
   { id: 'progprior', name: 'Program Prioritization', year: 2026, cost: 85, req: [], text: 'Cut departments for cash: selling a building returns twice as much.' },
   { id: 'hedgefund', name: 'Hedge Fund with a University Attached', year: 2026, cost: 140, req: ['endowment'], text: 'The final tech. +$1.0M every turn.' },
@@ -86,6 +91,10 @@ export const BUILDINGS = {
   intlcenter: { name: 'International Student Center', cost: 52, upkeep: 0.04, tech: 'intlagents', effects: { s: 2, d: 2 }, about: 'Full-pay students from abroad. +2 Students and +2 Philanthropy.' },
   online: { name: 'Online Division', cost: 52, upkeep: 0.05, tech: 'opm', effects: { s: 4 }, about: 'Students from anywhere. +4 Students.' },
   investment: { name: 'Investment Office', cost: 60, upkeep: 0.05, tech: 'endowment', effects: { interest: 1 }, about: 'Private equity, hedge funds and venture capital: your endowment\'s market gains and losses are 50% bigger (once per system).' },
+  clearance: { name: 'Urban Renewal Expansion', cost: 55, upkeep: 0.02, tech: 'urbanrenewal', needsCity: true, effects: { s: 3, g: 2, prestigeOnce: -2 }, backlash: 6, about: 'Clear the neighborhood next door and build. +3 Students and +2 Funding, but −2 Prestige and town-gown anger: −2 content students here for 6 years. Campuses next to a city only.' },
+  innovation: { name: 'Innovation District', cost: 80, upkeep: 0.04, tech: 'researchpark', year: 2010, needsCity: true, effects: { g: 4, d: 1, research: 1 }, about: 'Lab space, startups and coffee shops on the edge of campus. +4 Funding, +1 Philanthropy and +1 research. Campuses next to a city only.' },
+  luxapts: { name: 'Luxury Student Apartments', cost: 10, upkeep: 0.12, year: 2000, noSell: true, effects: { s: 3 }, about: 'A private developer builds it, so it costs almost nothing up front. +3 Students and happier students, but a $0.12M lease payment every turn, forever. It can\'t be sold.' },
+  branchabroad: { name: 'Branch Campus Abroad', cost: 90, upkeep: 0.04, tech: 'global', effects: { d: 3, prestige: 1 }, about: 'A campus in Doha or Shanghai with your name on it. +3 Philanthropy and +1 Prestige every turn. World events can close it.' },
   zoom: { name: 'Zoom Studio', cost: 45, upkeep: 0.03, tech: 'hyflex', effects: { s: 2 }, about: '+2 Students.' }
 };
 
@@ -96,6 +105,7 @@ export const WONDERS = {
   lazyriver: { name: 'The Lazy River', cost: 150, tech: 'enrollmgmt', effects: { s: 6 }, about: 'Huge Student draw, no academic value. +6 Students here.' },
   starchitect: { name: 'The Starchitect Library', cost: 165, tech: 'branding', effects: { prestige: 5 }, about: 'Enormous Prestige; nobody can find the books. +5 Prestige every turn.' },
   bigendowment: { name: 'The $50 Billion Endowment', cost: 225, tech: 'endowment', effects: { dFlat: 2 }, about: '+$2.0M every turn.' },
+  researchtriangle: { name: 'The Research Triangle', cost: 150, tech: 'researchpark', effects: { researchAll: 1, gAll: 1 }, about: 'Three universities, one research park, a thousand labs. +1 research and +1 Funding at every one of your campuses.' },
   // one Wonder that only each university system can build
   regionalhub: { name: 'The Regional Comprehensive Center', civ: 'directional', cost: 110, year: 1966, effects: { sAll: 1, gAll: 1 }, about: 'Directionals only. Every campus becomes "the university" for its corner of the state. +1 Students and +1 Funding at every campus.' },
   legacygate: { name: 'The Legacy Gate', civ: 'ivy', cost: 120, effects: { prestige: 3, dFlat: 0.5 }, about: 'Ivy League only. Wrought iron, class years and a waiting list. +3 Prestige and +$0.5M every turn.' },

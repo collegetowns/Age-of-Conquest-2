@@ -247,6 +247,7 @@ export const MARKET = [[1946, 0.06], [1972, -0.10], [1974, 0.08], [1986, 0.03], 
 export const marketAt = y => [...MARKET].reverse().find(m => y >= m[0])[1];
 // Private systems pay the federal endowment tax (2018 on); public ones never do.
 export const PRIVATE_SYSTEMS = ['ivy', 'ivyplus', 'catholic'];
+export const PUBLIC_SYSTEMS = ['landgrant', 'directional', 'uc', 'cc', 'hbcu', 'tech']; // the ones state budgets pay for
 // Game dollars are about 1/100 of real ones; the real per-student thresholds ($500k, $750k, $2M) are scaled down and squeezed so the richest systems land in the top tier as Harvard does.
 export const ENDOW_TAX = { start: 2018, raise: 2026, tiers: [[10000, 0.08], [7500, 0.04], [5000, 0.014]], minStudents2018: 500, minStudents2026: 3000 };
 
@@ -525,8 +526,12 @@ export function createGame(world, opts = {}) {
     const civ = cp.civ;
     if (knows(civ, 'bridges')) t.s += 1;
     if (knows(civ, 'coeducation')) t.s += 1;
-    if (knows(civ, 'affirmative')) t.s += 1;
+    if (knows(civ, 'affirmative') && !state.flags.sffa) t.s += 1; // ends with the 2023 ruling
     if (knows(civ, 'adultlearners')) t.s += 2;
+    if (knows(civ, 'ndea')) { t.research += 1; if (cp.buildings.includes('science')) t.s += 1; }
+    if (knows(civ, 'promise')) t.s += 2;
+    if (state.flags.nil && cp.buildings.includes('stadium')) t.g += 2;
+    if (state.flags.tvrights && cp.buildings.includes('stadium')) t.d += 1; // TV and NIL money (more upkeep is in the economy)
     if ((civ === 'online' || civ === 'megau') && state.year >= 2000) t.s += 4 + cp.size * 4; // online students need no dorms, dining halls or nearby towns, and come from everywhere
     if (civ === 'forprofit' && state.year >= 1982 && state.year < 2016) t.s += 3; // federal aid floods in until the crackdown
     t.s += fx(civ, 'sAll'); t.g += fx(civ, 'gAll'); t.d += fx(civ, 'dAll'); t.research += fx(civ, 'researchAll');
@@ -538,16 +543,22 @@ export function createGame(world, opts = {}) {
     if (campusType(cp) === 'College Town') t.prestige += 0.5;
     if (state.flags.intl && (cp.buildings.includes('intlcenter') || world.neighbors(...cp.hex).some(h => world.isWater(...h) && world.phys(...h) === '.'))) t.s += 1;
     if (cp.integrate > 0) t.g = Math.floor(t.g / 2);
+    const cut = state.flags.stateCut; // state disinvestment: public systems lose Funding for a while
+    if (cut && PUBLIC_SYSTEMS.includes(civ) && state.year < cut.until) t.g = Math.max(0, Math.round(t.g * (1 - cut.pct)));
+    if (state.flags.researchCut && state.year < state.flags.researchCut.until) t.research = Math.floor(t.research * state.flags.researchCut.keep);
     return t;
   }
 
   // ----- campus mood: unrest and Homecoming (Civ II's happiness) -----
-  const CONTENT_FROM = { recwall: 2, culture: 1, stadium: 2, finaid: 1, 'w:lazyriver': 3, 'w:gothicquad': 1 };
+  const CONTENT_FROM = { recwall: 2, culture: 1, stadium: 2, finaid: 1, luxapts: 1, 'w:lazyriver': 3, 'w:gothicquad': 1 };
   function moodOf(cp) {
     const c = state.civs[cp.civ], g = GOVS[c.gov] || GOVS.founder;
     let content = 4 + Math.floor(c.budget.aid / 10) + Math.floor(c.prestige / 40) + (g.content || 0);
     cp.buildings.forEach(b => { content += CONTENT_FROM[b] || 0; });
     if (state.year >= 1964 && state.year < 1976) content -= 1; // campus protest years
+    if (state.year >= 2024 && state.year < 2028) content -= 1; // the 2024 encampments
+    if ((cp.backlashUntil || 0) > state.year) content -= 2; // town-gown anger after Urban Renewal
+    if ((cp.unrestUntil || 0) > state.year) content -= 3; // a strike or occupation at this campus
     if (state.debtCrisis > 0) content -= 1;
     if (cp.civ === state.player) content += L().content;
     const unhappy = Math.max(0, cp.size - content);
@@ -576,6 +587,7 @@ export function createGame(world, opts = {}) {
       if (b.year && state.year < b.year) return;
       if (b.needs && !b.needs.every(n => cp.buildings.includes(n))) return;
       if (b.notUrban && campusType(cp) === 'Urban Campus') return;
+      if (b.needsCity && !area(cp).some(h => world.devAt(...h) === 'C')) return;
       out.push({ key: 'b:' + id, kind: 'building', name: b.name, cost: costOf(civ, b.cost), upkeep: b.upkeep, about: b.about });
     });
     Object.entries(WONDERS).forEach(([id, w]) => {
@@ -635,6 +647,7 @@ export function createGame(world, opts = {}) {
   const buyPrice = cp => { const b = buildInfo(cp); if (b.kind === 'campaign') return 0; const left = Math.max(0, b.cost - cp.store); return +(left * (b.kind === 'wonder' ? 0.04 : 0.02)).toFixed(2); };
   function sellBuilding(cp, id) {
     const b = BUILDINGS[id]; if (!b) return 0;
+    if (b.noSell) return { blocked: `The ${b.name} is on a 40-year lease with the developer. It can't be sold.` };
     const v = senateVote(cp.civ, `selling the ${b.name}`); if (!v.ok) return { blocked: v.why };
     const value = +(b.cost * 0.02 * (knows(cp.civ, 'progprior') ? 2 : 1)).toFixed(2);
     cp.buildings = cp.buildings.filter(x => x !== id);
@@ -650,12 +663,12 @@ export function createGame(world, opts = {}) {
       const y = campusYield(cp);
       const r = y.d + cp.size;
       rev += r; grants += y.g; research += y.research; prestige += y.prestige;
-      cp.buildings.forEach(b => { if (!b.startsWith('w:')) upkeep += BUILDINGS[b].upkeep; else { const e = WONDERS[b.slice(2)].effects; prestige += e.prestige || 0; dFlat += e.dFlat || 0; } });
+      cp.buildings.forEach(b => { if (!b.startsWith('w:')) upkeep += BUILDINGS[b].upkeep + (b === 'stadium' && state.flags.revshare ? 0.1 : 0); else { const e = WONDERS[b.slice(2)].effects; prestige += e.prestige || 0; dFlat += e.dFlat || 0; } });
       if (cp.buildings.includes('investment')) interest = 1;
       return { cp, y, rev: r };
     });
     if (knows(civ, 'greatbooks')) prestige += 1;
-    if (knows(civ, 'affirmative')) prestige += 1;
+    if (knows(civ, 'affirmative') && !state.flags.sffa) prestige += 1;
     if (knows(civ, 'testoptional')) prestige += 2;
     if (knows(civ, 'hedgefund')) dFlat += 1;
     prestige += fx(civ, 'prestige'); dFlat += fx(civ, 'dFlat');
@@ -1172,7 +1185,8 @@ export function createGame(world, opts = {}) {
       state.debtCrisis = 4; state.debt = 250;
       const worst = Object.values(state.civs).filter(c => !c.dead).sort((a, b) => b.budget.tuition - a.budget.tuition)[0];
       if (worst) worst.prestige = Math.max(0, worst.prestige - (worst.id === state.player && L().soft ? 1 : 3));
-      events.push({ title: 'Student Debt Crisis', text: `<p>Student debt passes a breaking point. For the next 4 turns, <b>tuition brings in 30% less</b> everywhere and students are harder to keep happy. ${worst ? `<b>${CIVS[worst.id].name}</b>, with the highest tuition, takes the blame (−3 Prestige).` : ''}</p><p>Lower tuition in your budget slows the next crisis.</p>` });
+      state.debtCrises = (state.debtCrises || 0) + 1;
+      events.push({ title: 'Student Debt Crisis', history: true, who: state.debtCrises > 1 ? [] : undefined, brief: 'Another Student Debt Crisis: tuition brings in 30% less for 4 turns.', text: `<p>Student debt passes a breaking point. For the next 4 turns, <b>tuition brings in 30% less</b> everywhere and students are harder to keep happy. ${worst ? `<b>${CIVS[worst.id].name}</b>, with the highest tuition, takes the blame (−3 Prestige).` : ''}</p><p>Lower tuition in your budget slows the next crisis.</p>` });
     }
   }
 
@@ -1390,7 +1404,7 @@ export function createGame(world, opts = {}) {
       if (mine) { notes.push(`${cp.name} trains ${ut.name}.`); state.stats.trained[id] = (state.stats.trained[id] || 0) + 1; }
     } else {
       cp.store -= info.cost;
-      if (kind === 'b') { cp.buildings.push(id); const once = BUILDINGS[id].effects.prestigeOnce; if (once) state.civs[cp.civ].prestige += once; }
+      if (kind === 'b') { cp.buildings.push(id); const once = BUILDINGS[id].effects.prestigeOnce; if (once) state.civs[cp.civ].prestige += once; if (BUILDINGS[id].backlash) cp.backlashUntil = state.year + BUILDINGS[id].backlash; }
       else {
         cp.buildings.push('w:' + id); state.wonders[id] = cp.id;
         if (id === 'masterplan') { const nc = masterPlanCampus(cp); if (nc && mine) notes.push(`The Master Plan opens a new campus: ${nc.name}!`); }
@@ -1500,7 +1514,61 @@ export function createGame(world, opts = {}) {
       state.seenEvents.push('bayhdole');
       events.push({ title: 'The Bayh-Dole Act', text: '<p>Universities can now own patents from federally funded research. If you know Federal Research Contracts, campuses can build a <b>Tech Transfer Office</b>.</p>' });
     }
-    const once = (id, year, fn) => { if (state.year >= year && !state.seenEvents.includes(id)) { state.seenEvents.push(id); const e = fn(); if (e) events.push(e); } };
+    const once = (id, year, fn, who) => { if (state.year >= year && !state.seenEvents.includes(id)) { state.seenEvents.push(id); const e = fn(); if (e) { const w = who || WHO[id]; if (w) e.who = typeof w === 'function' ? w() : w; e.history = true; events.push(e); } } };
+    const alive = ids => ids.filter(id => state.civs[id] && civAlive(id));
+    const WHO = { // events that only touch some systems (everyone else gets a one-line note)
+      crackdown: ['forprofit'], varsityblues: ['ivy'],
+      dotcom: () => Object.keys(state.civs).filter(id => state.civs[id].techs.includes('endowment')), boom2021: () => Object.keys(state.civs).filter(id => state.civs[id].techs.includes('endowment')),
+      endowtax1: () => PRIVATE_SYSTEMS.filter(id => state.civs[id] && endowmentTaxRate(id) > 0), endowtax2: () => PRIVATE_SYSTEMS.filter(id => state.civs[id] && endowmentTaxRate(id) > 0),
+      aicred: () => [...new Set(state.campuses.filter(c => c.buildings.includes('online') && c.size >= 10).map(c => c.civ))]
+    };
+    const publicHit = () => alive(PUBLIC_SYSTEMS);
+    // ----- more history: each one also says in a line what it did, for players it doesn't touch -----
+    once('sputnik', 1958, () => {
+      Object.values(state.civs).forEach(c => { c.rp += 6; });
+      return { title: 'Sputnik', brief: 'Sputnik: Washington pours money into science and starts federal student loans (the National Defense Education Act).',
+        text: '<p>A Soviet satellite beeps overhead and Washington panics about science. The <b>National Defense Education Act</b> funds science, math and foreign languages and makes the first federal student loans.</p><p>Every system gets <b>+6 research</b> now, and the new Advancement <b>National Defense Education Act</b> is open to all.</p>' };
+    });
+    once('civilrights', 1964, () => {
+      alive(['hbcu']).forEach(id => { state.civs[id].prestige += 3; state.campuses.filter(c => c.civ === id).forEach(c => { c.growth += 6; }); });
+      return { title: 'The Civil Rights Act', brief: 'The Civil Rights Act bars discrimination at colleges that take federal money.',
+        text: '<p>After a decade of court fights and the integration of Southern flagships, the <b>Civil Rights Act</b> bars discrimination in any program that takes federal money.</p><p>HBCUs gain <b>+3 Prestige</b> and a burst of growth at every campus, and Washington starts paying closer attention to them.</p>' };
+    }, ['hbcu']);
+    once('kentstate', 1970, () => {
+      const hit = []; [...new Set(state.campuses.map(c => c.civ))].forEach(id => { const big = state.campuses.filter(c => c.civ === id).sort((a, b) => b.size - a.size)[0]; if (big && !INDEPENDENT.includes(id)) { big.unrestUntil = state.year + 2; if (id === state.player) hit.push(big.name); } });
+      return { title: 'Kent State and the Student Strike', brief: 'Kent State: a national student strike closes hundreds of campuses.',
+        text: `<p>National Guard troops kill four students at Kent State, and a national student strike follows. Every system's largest campus is <b>in turmoil for a turn</b> (−3 content students)${hit.length ? `, including <b>${hit.join(', ')}</b>` : ''}. Financial Aid and Student Services help it pass.</p>` };
+    });
+    once('titleix', 1972, () => {
+      const late = alive(Object.keys(state.civs).filter(id => !INDEPENDENT.includes(id) && id !== 'barb')).filter(id => !state.civs[id].techs.includes('coeducation'));
+      late.forEach(id => { state.civs[id].techs.push('coeducation'); state.civs[id].prestige = Math.max(0, state.civs[id].prestige - 2); });
+      return { title: 'Title IX', brief: 'Title IX: no sex discrimination at schools that take federal money.',
+        text: `<p><b>Title IX</b> bans sex discrimination at schools that take federal money, from admissions to athletics. ${late.length ? `Systems that hadn't admitted everyone yet are made to: <b>${late.map(sysLabel).join(', ')}</b> get Coeducation now, with −2 Prestige for being late.` : 'Every system already admits everyone.'}</p><p>By 1980 women are the majority of college students, and they still are.</p>` };
+    }, () => alive(Object.keys(state.civs)).filter(id => !state.civs[id].techs.includes('coeducation')));
+    once('prop13', 1978, () => {
+      state.flags.stateCut = { until: 1986, pct: 0.2 };
+      return { title: 'The Tax Revolt', brief: 'Proposition 13 and the tax revolt: public universities lose state money until 1986.',
+        text: '<p>California voters pass <b>Proposition 13</b>, capping property taxes, and other states follow. State budgets tighten, and public universities start shifting costs onto tuition.</p><p>Public systems (Land-Grant, Directionals, California Colleges and Universities, Community Colleges, HBCUs and Tech Institutes) lose <b>20% of their Funding</b> until 1986. Raising tuition in the budget makes up some of it.</p>' };
+    }, publicHit);
+    once('tvrights', 1984, () => (state.flags.tvrights = true, { title: 'NCAA v. Board of Regents', brief: 'The Supreme Court lets schools sell their own football TV rights.',
+      text: '<p>The Supreme Court ends the NCAA\'s control of football on TV. Big programs sell their own games, and the money flows.</p><p>Football Stadiums now give <b>+1 Philanthropy</b> more.</p>' }), () => alive(['ff', ...new Set(state.campuses.filter(c => c.buildings.includes('stadium')).map(c => c.civ))]));
+    once('statecut2', 2009, () => {
+      state.flags.stateCut = { until: 2016, pct: 0.25 }; state.debt += 30;
+      return { title: 'The Great Recession Cuts', brief: 'After the 2008 crash, states cut public universities hard until 2016.',
+        text: '<p>After the crash, states slash higher education budgets, and public universities raise tuition to make up the gap. Students borrow more.</p><p>Public systems lose <b>25% of their Funding</b> until 2016, and the national student debt meter jumps.</p>' };
+    }, publicHit);
+    once('promise', 2014, () => ({ title: 'Free Community College', brief: 'Tennessee Promise makes community college tuition-free; other states copy it.',
+      text: '<p><b>Tennessee Promise</b> makes community college tuition-free for new high school graduates, and other states copy it.</p><p>Community Colleges can now research <b>Free Community College</b> (+2 Students at every campus).</p>' }), ['cc']);
+    once('nil', 2021, () => { state.flags.nil = true; return { title: 'NIL Money', brief: 'College athletes can now be paid for their name, image and likeness.',
+      text: '<p>The Supreme Court and the states open the door: college athletes can be paid for their <b>name, image and likeness</b>. Booster collectives form overnight, and conferences chase TV money.</p><p>Football Stadiums give <b>+2 Funding</b>. In 2025, sharing revenue with athletes adds $0.10M a turn to every Stadium\'s upkeep.</p>' }; }, () => alive(['ff', ...new Set(state.campuses.filter(c => c.buildings.includes('stadium')).map(c => c.civ))]));
+    once('sffa', 2023, () => { state.flags.sffa = true; return { title: 'The Affirmative Action Ruling', brief: 'The Supreme Court ends race-conscious admissions.',
+      text: '<p>In <i>Students for Fair Admissions</i>, the Supreme Court rules that colleges can no longer consider race in admissions. The <b>Affirmative Action Office</b> no longer gives its Students or Prestige bonus.</p>' }; }, () => alive(Object.keys(state.civs)).filter(id => state.civs[id].techs.includes('affirmative')));
+    once('encampments', 2024, () => ({ title: 'The Campus Encampments', brief: 'Protest encampments spread across campuses; several presidents resign.',
+      text: '<p>Protest encampments spread across campuses, followed by arrests, congressional hearings and several presidents\' resignations. Every campus has <b>−1 content student</b> until 2028.</p>' }));
+    once('revshare', 2025, () => { state.flags.revshare = true; return null; });
+    once('researchcut', 2025, () => { state.flags.researchCut = { until: 2030, keep: 0.7 };
+      return { title: 'The Research Funding Fight', brief: 'Washington caps the overhead it pays on research grants; research falls until 2030.',
+        text: '<p>Washington moves to cap the overhead ("indirect costs") it pays universities on research grants at 15%, cancels many grants and freezes others. Courts block parts of it, but labs shrink anyway.</p><p>Every system\'s research is <b>cut by 30% until 2030</b>. Systems that live on research (Tech Institutes, Land-Grants) feel it most.</p>' }; }, () => alive(['tech', 'landgrant', ...Object.keys(state.civs).filter(id => state.campuses.some(c => c.civ === id && c.buildings.includes('science')))]));
     if (state.year >= 1984 && state.year % 4 === 0) publishRanking('national', events);
     if (state.year >= 2006 && state.year % 4 === 2) publishRanking('global', events);
     debtTick(events);
@@ -1538,7 +1606,7 @@ export function createGame(world, opts = {}) {
       return { title: 'The Endowment Tax Goes Up', text: `<p>A 2025 federal law replaces the flat 1.4% with tiers by endowment per student: <b>1.4%, 4% and 8%</b>. Systems with fewer than 3,000 tuition-paying students are now exempt, and public systems still pay nothing.</p><p>${hit.length ? `Paying now: <b>${hit.join(', ')}</b>.` : 'No private system pays at the moment.'}</p>` };
     });
     once('varsityblues', 2019, () => { if (state.civs.ivy) state.civs.ivy.prestige = Math.max(0, state.civs.ivy.prestige - 6); return { title: 'Varsity Blues', text: '<p>An admissions bribery scandal breaks. Rich parents faked athletic records to buy their kids in. The <b>Ivy League loses 6 Prestige</b>.</p>' }; });
-    once('covid', 2020, () => { let hit = 0; state.campuses.forEach(c => { if (!c.buildings.includes('zoom') && !c.buildings.includes('online') && c.size > 3) { c.size--; hit++; } }); return { title: 'COVID-19', text: `<p>Campuses close overnight. Every campus above size 3 without an Online Division or Zoom Studio <b>loses 1 size</b> (${hit} campuses hit).</p>` }; });
+    once('covid', 2020, () => { let hit = 0; state.campuses.forEach(c => { if (c.buildings.includes('branchabroad')) { c.buildings = c.buildings.filter(b => b !== 'branchabroad'); if (c.civ === state.player) notes.push(`COVID closes ${c.name}'s Branch Campus Abroad. The host country keeps the building.`); } }); state.campuses.forEach(c => { if (!c.buildings.includes('zoom') && !c.buildings.includes('online') && c.size > 3) { c.size--; hit++; } }); return { title: 'COVID-19', text: `<p>Campuses close overnight. Every campus above size 3 without an Online Division or Zoom Studio <b>loses 1 size</b> (${hit} campuses hit).</p>` }; });
     once('relief', 2022, () => { Object.values(state.civs).forEach(c => { c.treasury += 1; }); return { title: 'Federal Relief Funds', text: '<p>Washington sends emergency money: <b>+$1.0M</b> to everyone.</p>' }; });
     once('aicred', 2026, () => { let n = 0; state.campuses.filter(c => c.buildings.includes('online') && c.size >= 10).forEach(c => { state.civs[c.civ].prestige = Math.max(0, state.civs[c.civ].prestige - 3); n++; }); return { title: 'The AI Credibility Crisis', text: `<p>Employers start assuming online coursework was written by AI. Every big campus leaning on an Online Division costs its system <b>3 Prestige</b> (${n} hit). Physical campuses look better than ever.</p>` }; });
     once('cliff', 2026, () => { state.flags.cliff = true; return { title: 'The Enrollment Cliff', text: '<p>Fewer babies were born after 2008, and now there are fewer high school graduates. Suburbs and cities in the <b>Northeast and Midwest give 1 fewer Student</b> from now on. Mergers are cheaper than ever.</p>' }; });
@@ -1600,11 +1668,11 @@ export function createGame(world, opts = {}) {
       for (let i = 0; i < guards; i++) addUnit(ind, mega ? 'adjuncts' : 'faculty', [...hex]).sentry = true;
       if (mega) {
         if (state.fog[hex[1]][hex[0]] === 0) state.fog[hex[1]][hex[0]] = 1;
-        events.push({ title: `${name} opens`, text: `<p>The white whale surfaces: <b>${name}</b>, an independent <b>online</b> university (an Online Whale U) with no size cap. It opens at size ${cp.size}, mostly adult learners who never set foot on its office-park campus, guarded by ${guards} Adjunct pools.</p><p>It never expands or attacks, but it pulls students from everywhere. Take it over for +4 Prestige and its enormous enrollment.</p>` });
+        events.push({ title: `${name} opens`, history: true, who: [], brief: `${name} opens: an independent online giant (Online Whale U) worth taking over.`, text: `<p>The white whale surfaces: <b>${name}</b>, an independent <b>online</b> university (an Online Whale U) with no size cap. It opens at size ${cp.size}, mostly adult learners who never set foot on its office-park campus, guarded by ${guards} Adjunct pools.</p><p>It never expands or attacks, but it pulls students from everywhere. Take it over for +4 Prestige and its enormous enrollment.</p>` });
         return;
       }
       if (state.fog[hex[1]][hex[0]] === 0) state.fog[hex[1]][hex[0]] = 1;
-      events.push({ title: `${name} opens`, text: `<p>A new elite rival appears: <b>${name}</b>, an <b>Ivy Plus</b> campus. It starts at size ${cp.size} with a Library, Alumni Hall and Science Building, guarded by ${guards} Tenured Faculty.</p><p>It belongs to no one. Take it over and your university system gains <b>+6 Prestige</b>. The Ivy League will be trying too.</p>` });
+      events.push({ title: `${name} opens`, history: true, who: [], brief: `${name} opens: a new independent Ivy Plus campus.`, text: `<p>A new elite rival appears: <b>${name}</b>, an <b>Ivy Plus</b> campus. It starts at size ${cp.size} with a Library, Alumni Hall and Science Building, guarded by ${guards} Tenured Faculty.</p><p>It belongs to no one. Take it over and your university system gains <b>+6 Prestige</b>. The Ivy League will be trying too.</p>` });
     });
   }
 

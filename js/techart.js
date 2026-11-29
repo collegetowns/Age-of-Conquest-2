@@ -4,6 +4,7 @@ const S = 32;
 const R = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
 const poly = (g, c, pts) => { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); };
 const circ = (g, c, x, y, r) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+const win = (g, c, x, y, cols, rows, dx, dy, w = 2, h = 2) => { for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) R(g, c, x + i * dx, y + j * dy, w, h); };
 const line = (g, c, w, pts) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
 
 const ERA_BG = [[1946, '#c9b48a', '#a68d5f'], [1966, '#e0a060', '#b8743a'], [1982, '#6fb3a8', '#3f8077'], [2000, '#7ea6d8', '#4a6fa8'], [2020, '#a98ad0', '#6e529a'], [2026, '#6b7280', '#3f4652']];
@@ -46,6 +47,16 @@ const MOTIF = {
     b(3, 6, 1); b(19, 6, 1); b(3, 18, 1); b(19, 18, 1); },
   bigbuilding(g) { poly(g, '#d8cfb6', [[1, 11], [16, 2], [31, 11]]); R(g, '#e9e2cf', 2, 11, 28, 3); circ(g, GOLD, 16, 8, 1.5); for (let i = 0; i < 7; i++) R(g, PAPER, 3.5 + i * 3.8, 14, 2.4, 12); R(g, '#bdb39a', 1, 26, 30, 2); R(g, '#a89f86', 0, 28, 32, 2); },
   steeple(g) { MOTIF.laptop(g); R(g, '#9fd3f4', 8, 9, 16, 10); R(g, '#fff', 13, 12, 6, 7); poly(g, '#fff', [[12, 12], [16, 8.5], [20, 12]]); R(g, '#fff', 15.5, 5, 1, 4); R(g, '#fff', 14.5, 6, 3, 1); R(g, '#c9a227', 15, 15, 2, 4); R(g, '#7fb0e6', 13.5, 13, 1, 2); R(g, '#7fb0e6', 17.5, 13, 1, 2); },
+  satellite(g) { R(g, '#14181f', 0, 0, S, S); for (let i = 0; i < 14; i++) R(g, '#dfe6ff', (i * 11) % 31, (i * 7) % 29, 1, 1); circ(g, '#c9ced6', 14, 16, 5); circ(g, '#e8ecf0', 13, 15, 2);
+    line(g, '#c9ced6', 1, [[18, 19], [28, 27]]); line(g, '#c9ced6', 1, [[17, 20], [24, 29]]); line(g, '#c9ced6', 1, [[11, 20], [4, 29]]); line(g, '#c9ced6', 1, [[10, 19], [2, 26]]);
+    g.strokeStyle = '#ff6b5b'; g.lineWidth = 1; [4, 7].forEach(r => { g.beginPath(); g.arc(14, 16, r + 5, -1.2, -0.4); g.stroke(); }); },
+  bulldozer(g) { R(g, '#a9cde8', 0, 0, S, 22); R(g, '#8c8577', 0, 22, S, 10); R(g, '#b87a4b', 20, 6, 10, 16); win(g, '#4d5966', 22, 8, 2, 3, 4, 4); poly(g, '#8c8577', [[18, 22], [21, 14], [26, 22]]);
+    R(g, '#f2b705', 4, 14, 12, 7); R(g, '#f2b705', 8, 10, 6, 5); R(g, '#9fc3d9', 9, 11, 4, 3); R(g, INK, 3, 21, 14, 4); circ(g, '#555', 6, 23, 1.5); circ(g, '#555', 14, 23, 1.5); poly(g, '#8a8a8a', [[1, 13], [4, 13], [4, 25], [0, 25]]); },
+  labpark(g) { R(g, '#a9cde8', 0, 0, S, 22); R(g, '#6fa84d', 0, 22, S, 10); R(g, '#e6e8ec', 4, 10, 16, 12); win(g, '#4d6a8a', 6, 12, 4, 2, 3.5, 5, 2, 3); R(g, '#e6e8ec', 21, 14, 8, 8); R(g, '#7ad6ff', 22, 15, 6, 6);
+    [[3, 26], [12, 27], [26, 26]].forEach(([x, y]) => { circ(g, '#2f6b2a', x, y - 3, 3); R(g, '#5a3b1e', x - .5, y - 1, 1, 3); }); poly(g, '#4ade80', [[11, 3], [15, 3], [16, 8], [10, 8]]); R(g, PAPER, 12, 1, 2, 3); },
+  plane(g) { R(g, '#a9cde8', 0, 0, S, S); circ(g, '#3b82c4', 16, 30, 14); poly(g, GREEN, [[6, 24], [12, 21], [16, 26], [10, 30]]); line(g, '#fff', 1, [[2, 14], [10, 12], [18, 13]]);
+    poly(g, '#fff', [[8, 10], [26, 6], [28, 8], [12, 13]]); poly(g, '#e6e8ec', [[16, 8], [22, 2], [24, 3], [20, 9]]); poly(g, '#e6e8ec', [[17, 11], [21, 16], [19, 16], [14, 12]]); R(g, RED, 25, 6, 3, 2); },
+  freecc(g) { MOTIF.door(g); R(g, '#3f8a35', 2, 2, 28, 7); g.fillStyle = '#fff'; g.font = 'bold 7px monospace'; g.textBaseline = 'top'; g.fillText('$0', 12, 2.5); },
   exchange(g) { // two arrows trading places
     R(g, PAPER, 3, 5, 9, 9); R(g, '#9a8f7d', 5, 8, 5, 1); R(g, '#9a8f7d', 5, 10, 4, 1); R(g, PAPER, 20, 18, 9, 9); R(g, '#9a8f7d', 22, 21, 5, 1); R(g, '#9a8f7d', 22, 23, 4, 1);
     line(g, BLUE, 2.5, [[13, 9], [24, 9], [24, 15]]); poly(g, BLUE, [[20, 14], [28, 14], [24, 18]]);
@@ -89,7 +100,7 @@ const TECH_MOTIF = {
   progprior: 'checklist', hedgefund: 'stocks', regional: 'puzzle', legacy: 'crest', earlydecision: 'envelope', workforce: 'gear',
   dualenroll: 'bus', realignment: 'arrows', stadiumbubble: 'stadium', unified: 'network', transferguarantee: 'exchange', flagship: 'flag',
   extension: 'barn', jesuit: 'cross', sistermerger: 'merge', nationallab: 'atom', outofstate: 'pin', football: 'football',
-  dropdenom: 'nocross', denomfunding: 'crosscoins', onlineministry: 'steeple', defenselab: 'rocket', incubator: 'bulb', superbowl: 'tvball',
+  dropdenom: 'nocross', denomfunding: 'crosscoins', onlineministry: 'steeple', defenselab: 'rocket', incubator: 'bulb', superbowl: 'tvball', ndea: 'satellite', urbanrenewal: 'bulldozer', researchpark: 'labpark', global: 'plane', promise: 'freecc',
   windfall: 'coinsmed', leadgen: 'phone', ninetyten: 'ninety', ivycovered: 'ivy', alumnirescue: 'lifebuoy', title3: 'scroll', megadonor: 'gift'
 };
 export const TECH_MOTIFS = TECH_MOTIF;
