@@ -15,7 +15,7 @@ export const CIVS = {
     pitch: 'Teachers colleges that grow into regional universities. Cheap, scrappy and everywhere.',
     intro: 'You run <b>{home}</b>, a small teachers college in Michigan. The GI Bill is coming.' },
   ivy: { name: 'Ivy League', color: '#1f5130',
-    campusNames: ['Old Pemberton University', 'Thistlewaite University', 'New Haverford University', 'Ashcombe University', 'Wexley University', 'Greythorne University'],
+    campusNames: ['Old Pemberton University', 'Thistlewaite University', 'New Haverford University', 'Ashcombe University', 'Wexley University', 'Greythorne University', 'Kingsbridge University', 'Aldermoor University', 'Hartwell University'], campusCap: 9,
     pitch: 'Old, rich, and single-digit admission rates. Wins on Prestige and endowment, not enrollment.',
     intro: 'You run <b>{home}</b>, three centuries old and very aware of it. Stay selective, stay rich, stay on top.' },
   cc: { name: 'Community Colleges', color: '#0f766e',
@@ -27,15 +27,15 @@ export const CIVS = {
     pitch: 'Two state colleges in the Deep South that are really football teams. Philanthropy, aggression and game-day Prestige: +1 a turn for every campus of size 5+, +2 more for each Football Stadium.',
     intro: 'You run <b>{home}</b>, a sleepy state college with a very loud football coach, and its conference rival down the road. Game day is your reputation: every campus of size 5 or more adds +1 Prestige a turn, and every Football Stadium +2 more.' },
   uc: { name: 'California Collective', color: '#2563eb',
-    campusNames: ['Barstow', 'Needles', 'Palm Springs', 'Lodi', 'Orange County', 'Bay Area', 'Southern California', 'Sierra Nevada', 'Temecula'],
+    campusNames: ['Barstow', 'Needles', 'Palm Springs', 'Lodi', 'Orange County', 'Bay Area', 'Southern California', 'Sierra Nevada', 'Temecula', 'Sonoma', 'Napa Valley', 'Solvang', 'Weed', 'Blythe', 'Truckee', 'Eureka', 'Coalinga', 'Yreka'], namesThen: 'beach',
     pitch: 'California public higher ed. Grows fast with the Master Plan; the name changes as it goes.',
     intro: 'You run <b>{home}</b>, one of California\'s small state colleges, and a sister campus in the south. A Master Plan is coming.' },
   landgrant: { name: 'Land-Grant Flagships', color: '#a16207',
-    campusNames: ['Prairie State', 'Sooner State', 'Hoosier State', 'Sunflower State', 'Cornhusker State', 'Show-Me State', 'Badger State', 'Gopher State', 'Peace Garden State'],
+    campusNames: ['Prairie State', 'Sooner State', 'Hoosier State', 'Sunflower State', 'Cornhusker State', 'Show-Me State', 'Badger State', 'Gopher State', 'Peace Garden State', 'Hawkeye State', 'Buckeye State', 'Great Lakes State', 'Mount Rushmore State', 'Treasure State', 'Centennial State', 'Equality State', 'Lone Star State', 'Bluegrass State', 'Volunteer State', 'Natural State', 'Pelican State', 'Magnolia State', 'Yellowhammer State', 'Peach State', 'Sunshine State', 'Palmetto State', 'Tar Heel State', 'Old Dominion', 'Mountain State', 'Keystone State', 'Empire State', 'Garden State', 'First State', 'Old Line State', 'Constitution State', 'Ocean State', 'Bay State', 'Green Mountain State', 'Granite State', 'Pine Tree State', 'Gem State', 'Beaver State', 'Evergreen State', 'Silver State', 'Beehive State', 'Grand Canyon State', 'Land of Enchantment', 'Golden State', 'Aloha State', 'Last Frontier'],
     pitch: 'Agricultural and mechanical colleges on the Great Plains that become state flagships. Start with two campuses; each Science Building adds +2 Prestige a turn and each Tech Transfer Office +1.',
     intro: 'You run <b>{home}</b>, an agricultural and mechanical college on the Great Plains, and a second A&M campus to the south. Federal research is your reputation: every Science Building adds +2 Prestige a turn, every Tech Transfer Office +1.' },
   catholic: { name: 'Catholic Colleges', color: '#6d28d9',
-    campusNames: ['Our Lady of the Prairie', 'St. Brendan', 'St. Expeditus', 'St. Isidore', 'Our Lady of Perpetual Enrollment', 'St. Cuthbert', 'St. Scholastica of the Lakes'],
+    campusNames: ['Our Lady of the Prairie', 'St. Brendan', 'St. Expeditus', 'St. Isidore', 'The Catholic {S}', 'St. Cuthbert', 'St. Scholastica of the Lakes', 'Holy {S} of the Lakes'], namesThen: 'catholic',
     pitch: 'Small, steady and loyal. Capped at size 16 unless they start a football program.',
     intro: 'You run <b>{home}</b>, a small Catholic academy in Indiana. The nuns run a tight budget.' },
   hbcu: { name: 'HBCUs', color: '#be185d',
@@ -59,7 +59,7 @@ export const CIVS = {
     pitch: 'Strip-mall campuses that grow fast on federal aid. Peaks in the Loan Era, then the crackdown.',
     intro: 'You run <b>{home}</b>, a secretarial and trade school above a Phoenix strip mall.' },
   darkacademia: { name: 'Dark Academia Liberal Arts', color: '#1f2937',
-    campusNames: ['Ravenscroft', 'Blackthorn', 'Wexmoor', 'Hollowell', 'Thornfield', 'Ashgrove', 'Greymantle', 'Crowhurst'],
+    campusNames: ['Ravenscroft', 'Blackthorn', 'Wexmoor', 'Hollowell', 'Thornfield', 'Ashgrove', 'Greymantle', 'Crowhurst', 'Vesperhall', 'Owlbrook', 'Larkspire', 'Fenwold', 'Mournecliff', 'Nethercombe', 'Inkwell'], campusCap: 15,
     pitch: 'Moody liberal arts colleges in rural New England. Always capped at size 16, never a "University," and proud of it.',
     intro: 'You run <b>{home}</b>, a college of ivy, fog and very long seminars in rural Vermont.' },
   // Independent elite campuses that appear one per era. Nobody plays them; anyone can take them.
@@ -300,7 +300,9 @@ export function createGame(world, opts = {}) {
     // Land-Grant: the first campus becomes The Flagship once designated
     if (cp.civ === 'landgrant' && c.techs.includes('flagship') && cp.id === c.capital) return `${cp.base} Flagship University`;
     const acr = cp.base.split(/[\s-]+/).map(w => w[0]).join('').toUpperCase() + 'IT';
-    return stageRow(cp.civ, state.year, c.techs)[2].replace('{b}', cp.base).replace('{acr}', acr);
+    const row = stageRow(cp.civ, state.year, c.techs);
+    if (cp.base.includes('{S}')) return cp.base.replace('{S}', row[1]); // The Catholic Academy → College → University
+    return row[2].replace('{b}', cp.base).replace('{acr}', acr);
   }
   // When a campus changes hands: rename it in the new owner's style, or keep its name if the style is just the base.
   function rehome(cp, civId) {
@@ -315,6 +317,13 @@ export function createGame(world, opts = {}) {
     const used = new Set(state.campuses.map(x => x.base).concat(state.usedNames || []));
     const take = n => { (state.usedNames = state.usedNames || []).push(n); return n; };
     while (c.named < list.length) { const n = list[c.named++]; if (!used.has(n)) return take(n); }
+    const then = CIVS[civ].namesThen;
+    if (then === 'beach') for (const n0 of list) { const n = n0 + ' Beach'; if (!used.has(n)) return take(n); } // Barstow Beach, Needles Beach…
+    if (then === 'catholic') { // mix the saints, the places and the titles: St. Brendan of the Prairie, Our Lady of the Lakes, The Catholic College of the Prairie
+      const saints = ['Brendan', 'Expeditus', 'Isidore', 'Cuthbert', 'Scholastica'], places = ['the Prairie', 'the Lakes'];
+      const mix = [...places.flatMap(p => [`Our Lady of ${p}`, `Holy {S} of ${p}`, `The Catholic {S} of ${p}`]), ...saints.flatMap(x => places.map(p => `St. ${x} of ${p}`))];
+      for (const n of mix) if (!used.has(n)) return take(n);
+    }
     const words = list.map(n => n.split(' '));
     for (let i = 0; i < list.length; i++) for (let j = 0; j < list.length; j++) {
       if (i === j || words[i].length < 2 || words[j].length < 2) continue;
@@ -884,6 +893,8 @@ export function createGame(world, opts = {}) {
     if (world.isWater(...u.hex)) return { ok: false, why: 'Not on water.' };
     const close = state.campuses.find(c => world.distHex(c.hex, u.hex) < MIN_CAMPUS_GAP);
     if (close) return { ok: false, why: `Too close to ${close.name}. Campuses need some room.` };
+    const cap = CIVS[u.civ] && CIVS[u.civ].campusCap;
+    if (cap && state.campuses.filter(c => c.civ === u.civ).length >= cap) return { ok: false, why: `The ${CIVS[u.civ].name} never grows past ${cap} campuses. Exclusivity is the point.` };
     return { ok: true };
   }
   function found(u) {
