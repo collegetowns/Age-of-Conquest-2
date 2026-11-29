@@ -24,8 +24,8 @@ export const CIVS = {
     intro: 'You run <b>{home}</b> and two sister junior colleges. Open doors, low tuition, everywhere at once.' },
   ff: { name: 'Football Factory', color: '#c2410c',
     campusNames: ['The Nittany Tide', 'The Crimson Buckeyes', 'The Boomer Horns', 'The Thundering Gators', 'The Golden Wolverines', 'The Mighty Hurricanes', 'The Fighting Bears', 'The Rolling Badgers'],
-    pitch: 'A state college in the Deep South that is really a football team. Philanthropy and aggression.',
-    intro: 'You run <b>{home}</b>, a sleepy state college with a very loud football coach.' },
+    pitch: 'Two state colleges in the Deep South that are really football teams. Philanthropy, aggression and game-day Prestige: +1 a turn for every campus of size 5+, +2 more for each Football Stadium.',
+    intro: 'You run <b>{home}</b>, a sleepy state college with a very loud football coach, and its conference rival down the road. Game day is your reputation: every campus of size 5 or more adds +1 Prestige a turn, and every Football Stadium +2 more.' },
   uc: { name: 'California Collective', color: '#2563eb',
     campusNames: ['Barstow', 'Needles', 'Weed', 'Lodi', 'Blythe', 'Truckee', 'Eureka', 'Yreka', 'Coalinga'],
     pitch: 'California public higher ed. Grows fast with the Master Plan; the name changes as it goes.',
@@ -369,7 +369,7 @@ export function createGame(world, opts = {}) {
       directional: [[...map.places.playerStart, 2]],
       ivy: [[...map.places.ivyStart, 4]],
       cc: [[...map.places.ccStart1, 1], [...map.places.ccStart2, 1], [...map.places.ccStart3, 1]],
-      ff: [[...map.places.ffStart, 2]],
+      ff: [[...map.places.ffStart, 2], [51.8, 31.2, 2]], // two flagships in the same conference
       ...START_SPOTS
     };
     if (P !== 'ivy' && state.civs.ivy) { state.civs.ivy.treasury *= lv.ivy; state.civs.ivy.prestige *= lv.ivy; }
@@ -683,6 +683,8 @@ export function createGame(world, opts = {}) {
     if (knows(civ, 'hedgefund')) dFlat += 1;
     prestige += fx(civ, 'prestige'); dFlat += fx(civ, 'dFlat');
     if (civ === 'darkacademia') prestige += 0.5; // proudly never a "University"
+    // Saturday TV: every Football Factory stadium is a national billboard
+    if (civ === 'ff') cps.forEach(cp => { if (cp.size >= 5) prestige += 1; if (cp.buildings.includes('stadium')) prestige += 2; }); // game day: every big campus is on TV, and stadiums most of all
     // research missions: federal grants make the Land-Grants' and Tech Institutes' labs their reputation
     if (civ === 'landgrant' || civ === 'tech') cps.forEach(cp => { if (cp.buildings.includes('science')) prestige += 2; if (civ === 'landgrant' && cp.buildings.includes('techtransfer')) prestige += 1; });
     const units = state.units.filter(u => u.civ === civ).length;
