@@ -466,7 +466,7 @@ async function start() {
   function wonderEvent(e) {
     const w = WONDERS[e.wonder], cp = game.state.campuses.find(c => c.id === e.campus), mine = e.civ === game.state.player;
     if (!w) return null;
-    return { title: mine ? `Wonder of Higher Ed` : `Wonder of Higher Ed: ${w.name}`, wide: true, sound: mine ? 'cheer' : 'cheerSmall',
+    return { title: mine ? `Wonder of Higher Ed` : `Wonder of Higher Ed: ${w.name}`, wide: true, sound: mine ? 'fanfare' : 'fanfareSmall',
       text: `<div class="wonder-bulletin"><canvas class="wonder-art" data-wonder="${e.wonder}"></canvas>
         <h3>${esc(w.name)}</h3>
         <p>${mine ? `Your campus <b>${esc(cp ? cp.name : '')}</b> completes` : `<b>${esc(cp ? cp.name : 'A rival campus')}</b> (${esc(sysLabel(e.civ))}) completes`} <b>${esc(w.name)}</b>.</p>
@@ -718,7 +718,7 @@ async function start() {
     sfx('turn');
     const { notes, events } = game.endTurn();
     audio.setEra(game.state.year);
-    // Ode to Joy only for a victory (Wonders get a cheering crowd in their bulletin instead)
+    // Ode to Joy only for a victory (Wonders get a fanfare in their bulletin instead)
     if (events.some(e => e.victory)) { ui.lastOde = game.state.year; audio.celebrate(); }
     ui.campus = null;
     refreshStatus(); save();

@@ -27,7 +27,7 @@ export const CIVS = {
     pitch: 'Two state colleges in the Deep South that are really football teams. Philanthropy, aggression and game-day Prestige: +1 a turn for every campus of size 5+, +2 more for each Football Stadium.',
     intro: 'You run <b>{home}</b>, a sleepy state college with a very loud football coach, and its conference rival down the road. Game day is your reputation: every campus of size 5 or more adds +1 Prestige a turn, and every Football Stadium +2 more.' },
   uc: { name: 'California Collective', color: '#2563eb',
-    campusNames: ['Barstow', 'Needles', 'Weed', 'Lodi', 'Blythe', 'Truckee', 'Eureka', 'Yreka', 'Coalinga'],
+    campusNames: ['Barstow', 'Needles', 'Palm Springs', 'Lodi', 'Orange County', 'Bay Area', 'Southern California', 'Sierra Nevada', 'Temecula'],
     pitch: 'California public higher ed. Grows fast with the Master Plan; the name changes as it goes.',
     intro: 'You run <b>{home}</b>, one of California\'s small state colleges, and a sister campus in the south. A Master Plan is coming.' },
   landgrant: { name: 'Land-Grant Flagships', color: '#a16207',
