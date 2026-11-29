@@ -112,7 +112,17 @@ const EMBLEMS = {
   },
   hbcu(ctx, ink, light) { torch(ctx, ink, light, 0, 0, 1); }, // the torch of learning
   ivyplus(ctx, ink, light) { star(ctx, 0, 0, 0.85, ink); },
-  megau(ctx, ink, light) { EMBLEMS.online(ctx, ink, light); }
+  megau(ctx, ink, light) { // the white whale: everyone wants to land it
+    ctx.save(); ctx.scale(1.3, 1.3); ctx.translate(-0.05, -0.12); ctx.fillStyle = ink;
+    ctx.beginPath(); ctx.ellipse(-0.08, 0.28, 0.62, 0.34, 0, 0, Math.PI * 2); ctx.fill(); // body
+    ctx.beginPath(); ctx.moveTo(0.45, 0.2); ctx.quadraticCurveTo(0.72, 0.1, 0.78, -0.18); ctx.lineTo(0.95, -0.34); ctx.lineTo(0.8, -0.05); ctx.lineTo(0.98, 0.02); ctx.lineTo(0.74, 0.08); ctx.quadraticCurveTo(0.68, 0.32, 0.45, 0.42); ctx.closePath(); ctx.fill(); // tail
+    ctx.fillStyle = light; ctx.beginPath(); ctx.ellipse(-0.1, 0.42, 0.48, 0.14, 0, 0, Math.PI); ctx.fill(); // white belly
+    ctx.beginPath(); ctx.arc(-0.42, 0.18, 0.06, 0, Math.PI * 2); ctx.fill(); // eye
+    ctx.strokeStyle = ink; ctx.lineWidth = 0.07; ctx.lineCap = 'round'; // the spout, shaped like a wi-fi signal
+    [0.16, 0.3, 0.44].forEach(r => { ctx.beginPath(); ctx.arc(-0.2, -0.02, r, -Math.PI * 0.75, -Math.PI * 0.25); ctx.stroke(); });
+    ctx.beginPath(); ctx.moveTo(-0.2, -0.04); ctx.lineTo(-0.2, -0.14); ctx.stroke();
+    ctx.restore();
+  }
 };
 function book(ctx, ink, light, x, y, s) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);

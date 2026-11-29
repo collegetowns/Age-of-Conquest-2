@@ -64,7 +64,7 @@ export const CIVS = {
     intro: 'You run <b>{home}</b>, a college of ivy, fog and very long seminars in rural Vermont.' },
   // Independent elite campuses that appear one per era. Nobody plays them; anyone can take them.
   ivyplus: { name: 'Ivy Plus', color: '#334155', campusNames: [] },
-  megau: { name: 'Independent Online Giant', label: 'Online Giant', color: '#0e7490', campusNames: [] }
+  megau: { name: 'Online Whale U', label: 'Online Whale U', color: '#0e7490', campusNames: [] }
 };
 export const PLAYABLE = ['directional', 'ivy', 'cc', 'ff', 'uc', 'landgrant', 'catholic', 'hbcu', 'protestant', 'tech', 'online', 'forprofit', 'darkacademia'];
 // the name players see in menus (some systems are renamed as the game goes on)
@@ -1589,7 +1589,7 @@ export function createGame(world, opts = {}) {
       for (let i = 0; i < guards; i++) addUnit(ind, mega ? 'adjuncts' : 'faculty', [...hex]).sentry = true;
       if (mega) {
         if (state.fog[hex[1]][hex[0]] === 0) state.fog[hex[1]][hex[0]] = 1;
-        events.push({ title: `${name} opens`, text: `<p>A new kind of giant appears: <b>${name}</b>, an independent <b>online</b> university with no size cap. It opens at size ${cp.size}, mostly adult learners who never set foot on its office-park campus, guarded by ${guards} Adjunct pools.</p><p>It never expands or attacks, but it pulls students from everywhere. Take it over for +4 Prestige and its enormous enrollment.</p>` });
+        events.push({ title: `${name} opens`, text: `<p>The white whale surfaces: <b>${name}</b>, an independent <b>online</b> university (an Online Whale U) with no size cap. It opens at size ${cp.size}, mostly adult learners who never set foot on its office-park campus, guarded by ${guards} Adjunct pools.</p><p>It never expands or attacks, but it pulls students from everywhere. Take it over for +4 Prestige and its enormous enrollment.</p>` });
         return;
       }
       if (state.fog[hex[1]][hex[0]] === 0) state.fog[hex[1]][hex[0]] = 1;
