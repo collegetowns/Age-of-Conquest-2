@@ -1518,7 +1518,7 @@ export function createGame(world, opts = {}) {
       state.seenEvents.push('bayhdole');
       events.push({ title: 'The Bayh-Dole Act', text: '<p>Universities can now own patents from federally funded research. If you know Federal Research Contracts, campuses can build a <b>Tech Transfer Office</b>.</p>' });
     }
-    const once = (id, year, fn, who) => { if (state.year >= year && !state.seenEvents.includes(id)) { state.seenEvents.push(id); const e = fn(); if (e) { const w = who || WHO[id]; if (w) e.who = typeof w === 'function' ? w() : w; e.history = true; events.push(e); } } };
+    const once = (id, year, fn, who) => { if (state.year >= year && !state.seenEvents.includes(id)) { state.seenEvents.push(id); const e = fn(); if (e) { const w = who || WHO[id]; if (w) e.who = typeof w === 'function' ? w() : w; e.history = true; e.hist = id; events.push(e); } } };
     const alive = ids => ids.filter(id => state.civs[id] && civAlive(id));
     const WHO = { // events that only touch some systems (everyone else gets a one-line note)
       crackdown: ['forprofit'], varsityblues: ['ivy'],

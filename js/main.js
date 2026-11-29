@@ -9,7 +9,7 @@ import { createAudio, TUNES, TRACKS } from './audio.js';
 import { showTitle, readingLinks, FOOTER_HTML, diplomaHTML, paintDiplomaSeals, hallHTML, paintHallSeals, recordVictory, recordGameEnd } from './screens.js';
 import { tileColor, textureTile } from './render.js';
 import { drawSeal } from './seals.js';
-import { drawWonderArt, drawEraArt } from './wonderart.js';
+import { drawWonderArt, drawEraArt, drawHistArt, hasHistArt } from './wonderart.js';
 import { drawTechArt } from './techart.js';
 import { drawBuildingArt } from './buildingart.js';
 import { drawShareCard, verdict, GAME_URL } from './sharecard.js';
@@ -474,6 +474,11 @@ async function start() {
     return { ...e, wide: true, sound: 'era', text: `<div class="wonder-bulletin"><canvas class="wonder-art" data-era-art="${esc(e.era)}"></canvas><h3>${esc(e.era)}</h3></div>${e.text}`,
       onOpen: el => { const c = el.querySelector('canvas[data-era-art]'); if (c) drawEraArt(c, c.dataset.eraArt); } };
   }
+  function histEvent(e) { // a history bulletin gets its own picture above the text
+    const open = e.onOpen;
+    return { ...e, text: `<canvas class="hist-art" data-hist-art="${esc(e.hist)}"></canvas>${e.text}`,
+      onOpen: el => { const c = el.querySelector('canvas[data-hist-art]'); if (c) drawHistArt(c, c.dataset.histArt); if (open) open(el); } };
+  }
   function builtEvent(e) {
     const cp = game.state.campuses.find(c => c.id === e.campus);
     if (!cp || cp.civ !== game.state.player) return null;
@@ -737,7 +742,7 @@ async function start() {
       text: '<ul class="note-list">' + text.map(n => `<li>${noteIcon(n)}<span>${esc(n)}</span></li>`).join('') + '</ul>' }] : [];
     const found = techs.map(t => ({ title: 'Your Provost reports a breakthrough', onOpen: paintArt, text: `<div class="breakthrough">${techArtHTML(t.id, 'tech-art big')}<div><p>Your faculty have mastered <b>${esc(t.name)}</b>.</p><p>${esc(t.text)}</p></div></div>` }));
     const after = () => { if (!game.state.civs[game.state.player].research && game.availableTechs(game.state.player).length) researchDialog(() => nextUnit()); else nextUnit(); };
-    const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e.ranking ? rankingEvent(e) : e.victory ? victoryEvent(e) : e.talk ? talkEvent(e) : e.era ? eraEvent(e) : e.wonder ? wonderEvent(e) : e.built ? builtEvent(e) : e).filter(Boolean);
+    const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e.ranking ? rankingEvent(e) : e.victory ? victoryEvent(e) : e.talk ? talkEvent(e) : e.era ? eraEvent(e) : e.wonder ? wonderEvent(e) : e.built ? builtEvent(e) : e.hist && hasHistArt(e.hist) ? histEvent(e) : e).filter(Boolean);
     const all = [...found, ...evs, ...report].map(e => ({ ...e, news: true })); // turn news: never jumps ahead, and waits while a campus is open
     const show = () => {
       if (game.state.over) { showEvents(all, () => endScreen()); if (!all.length) endScreen(); return; }
@@ -1247,9 +1252,14 @@ async function start() {
   // ----- menus -----
   const menubar = $('menubar');
   const closeMenus = () => menubar.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open'));
-  menubar.querySelectorAll('.menu > button').forEach(b => b.addEventListener('click', e => {
-    const m = b.parentElement, was = m.classList.contains('open'); closeMenus(); if (!was) m.classList.add('open'); e.stopPropagation();
-  }));
+  // Menus drop open when the mouse moves over them (and switch as it slides along the bar); a click still works too
+  let menuTimer = null;
+  menubar.querySelectorAll('.menu > button').forEach(b => {
+    const m = b.parentElement;
+    b.addEventListener('click', e => { clearTimeout(menuTimer); if (!m.classList.contains('open')) { closeMenus(); m.classList.add('open'); } e.stopPropagation(); });
+    m.addEventListener('mouseenter', () => { clearTimeout(menuTimer); if (m.classList.contains('open')) return; closeMenus(); m.classList.add('open'); });
+    m.addEventListener('mouseleave', () => { clearTimeout(menuTimer); menuTimer = setTimeout(() => m.classList.remove('open'), 350); });
+  });
   document.addEventListener('click', () => closeMenus());
 
   const actions = {

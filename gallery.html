@@ -39,11 +39,15 @@
   <h1>Higher Ed: Age of Conquest II · Art Sheet</h1>
   <p>Every picture drawn for the game, in one place. The small id under each one is how to point at it when asking for a change.</p>
 </header>
-<nav><a href="#eras">Eras</a><a href="#wonders">Wonders of Higher Ed</a><a href="#capital">Capital Projects</a><a href="#advancements">Advancements</a><a href="#personnel">Personnel</a><a href="#raiders">Raiders</a><a href="#map">Map pieces</a><a href="#seals">System seals</a></nav>
+<nav><a href="#eras">Eras</a><a href="#history">History events</a><a href="#wonders">Wonders of Higher Ed</a><a href="#capital">Capital Projects</a><a href="#advancements">Advancements</a><a href="#personnel">Personnel</a><a href="#raiders">Raiders</a><a href="#map">Map pieces</a><a href="#seals">System seals</a></nav>
 <main>
   <h2 id="eras">Eras</h2>
   <p class="note">Shown when a new era begins and at the start of a game.</p>
   <div class="grid wonders" id="g-eras"></div>
+
+  <h2 id="history">History events</h2>
+  <p class="note">Shown at the top of history bulletins (Summer Melt, COVID-19, the 2008 Recession…).</p>
+  <div class="grid wonders" id="g-history"></div>
 
   <h2 id="wonders">Wonders of Higher Ed</h2>
   <p class="note">Shown in the bulletin when a Wonder is finished and as thumbnails in World → Wonders. Drawn at 160×90 pixels.</p>
@@ -74,7 +78,7 @@
   import { WONDERS, TECHS } from './js/rules.js';
   import { UNITS, CIVS, PLAYABLE, BARB, BARB_UNITS } from './js/game.js';
   import { BUILDINGS } from './js/rules.js';
-  import { drawWonderArt, drawEraArt, ERA_NAMES } from './js/wonderart.js';
+  import { drawWonderArt, drawEraArt, ERA_NAMES, drawHistArt, HIST_NAMES } from './js/wonderart.js';
   import { drawBuildingArt } from './js/buildingart.js';
   import { drawTechArt, TECH_MOTIFS } from './js/techart.js';
   import { loadSprites } from './js/sprites.js';
@@ -83,6 +87,8 @@
   const card = (host, html) => { const d = document.createElement('div'); d.className = 'card'; d.innerHTML = html; host.appendChild(d); return d; };
   const civName = id => (CIVS[id] && (CIVS[id].label || CIVS[id].name)) || id;
 
+  const HIST_TITLES = {"sputnik": "Sputnik (1958)", "civilrights": "Civil Rights Act (1964)", "kentstate": "Kent State and the Student Strike (1970)", "titleix": "Title IX (1972)", "prop13": "The Tax Revolt (1978)", "tvrights": "NCAA v. Board of Regents (1984)", "statecut2": "The Great Recession Cuts (2009)", "promise": "Free Community College (2014)", "nil": "NIL Money (2021)", "sffa": "The Affirmative Action Ruling (2023)", "encampments": "The Campus Encampments (2024)", "researchcut": "The Research Funding Fight (2025)", "forgiveness": "Loan Forgiveness (2024)", "aigov": "Private Equity discovers higher ed (1982)", "loans": "Federal Student Loans (1982)", "intl": "The international student boom (2000)", "recession": "The 2008 Recession", "bear7374": "The 1973–74 Bear Market", "dotcom": "The Dot-Com Crash (2000)", "summermelt": "Summer Melt (2014)", "moocwave": "The MOOC Wave (2012)", "crackdown": "For-Profit Crackdown (2016)", "boom2021": "The Endowment Boom (2020)", "endowtax1": "The Endowment Tax", "endowtax2": "The Endowment Tax Goes Up", "varsityblues": "Varsity Blues (2019)", "covid": "COVID-19 (2020)", "relief": "Federal Relief Funds (2022)", "aicred": "The AI Credibility Crisis (2026)", "cliff": "The Enrollment Cliff (2026)"};
+  HIST_NAMES.forEach(id => { const d = card(document.getElementById('g-history'), `<canvas></canvas><b style="margin-top:8px">${esc(HIST_TITLES[id] || id)}</b><div class="id">${id}</div>`); drawHistArt(d.querySelector('canvas'), id); });
   ERA_NAMES.forEach(e => { const d = card(document.getElementById('g-eras'), `<canvas></canvas><b style="margin-top:8px">${esc(e)}</b>`); drawEraArt(d.querySelector('canvas'), e); });
   Object.entries(BUILDINGS).forEach(([id, b]) => { const d = card(document.getElementById('g-capital'), `<canvas></canvas><div><b>${esc(b.name)}</b><div class="id">${id}</div></div>`); drawBuildingArt(d.querySelector('canvas'), id); });
   Object.entries(WONDERS).forEach(([id, w]) => {

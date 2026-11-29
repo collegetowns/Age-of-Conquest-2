@@ -324,6 +324,7 @@ html.small-note, html.small-note body { overflow: auto; }
 .dlg-ico { width: 24px; height: 24px; image-rendering: pixelated; vertical-align: middle; margin-right: 4px; background: #ece7d6; border: 1px solid #999; }
 /* Wonder bulletin */
 .wonder-bulletin { text-align: center; }
+.hist-art { width: 400px; max-width: 100%; height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; border: 3px solid #2b2b2b; box-shadow: 0 0 0 2px #c9a227; display: block; margin: 0 auto 8px; }
 .wonder-bulletin .wonder-art { width: 480px; max-width: 100%; height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; border: 3px solid #2b2b2b; box-shadow: 0 0 0 2px #c9a227; display: block; margin: 0 auto 8px; }
 .wonder-bulletin h3 { margin: 6px 0; font-family: Versa, Tahoma, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
 .note-list { list-style: none; padding: 0; margin: 0; }

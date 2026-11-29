@@ -280,3 +280,91 @@ export function drawWonderArt(canvas, id) {
   // a thin frame
   g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.strokeRect(0.5, 0.5, W - 1, H - 1);
 }
+
+// ----- history bulletins (Summer Melt, COVID, the 2008 Recession…): one small scene per event -----
+const hall = (g, x, y, w, h, c = '#c9b48a', roof = '#7a4a2a') => { R(g, c, x, y, w, h); poly(g, roof, [[x - 3, y], [x + w / 2, y - 10], [x + w + 3, y]]); windows(g, '#3d4a5a', x + 4, y + 5, Math.floor((w - 6) / 7), Math.floor((h - 8) / 9), 7, 9, 3, 4); };
+const person = (g, x, y, shirt, skin = '#e8c29a', hair = '#3a2a1e') => { circ(g, skin, x, y, 2.2); R(g, hair, x - 2, y - 2.5, 4, 1.5); R(g, shirt, x - 2.5, y + 2, 5, 7); R(g, '#2b2b3a', x - 2, y + 9, 1.6, 4); R(g, '#2b2b3a', x + 0.4, y + 9, 1.6, 4); };
+const sign = (g, x, y, w, text, bg = '#f5f0e0', fg = '#222') => { R(g, '#6a4a2a', x + w / 2 - 0.5, y + 7, 1, 8); R(g, bg, x, y, w, 8); g.fillStyle = fg; g.font = 'bold 5px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x + w / 2, y + 4.5); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; };
+const label = (g, text, x, y, c = '#fff', size = 6) => { g.fillStyle = c; g.font = `bold ${size}px monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; };
+const chart = (g, x, y, w, h, pts, c) => { R(g, '#10161e', x, y, w, h); g.globalAlpha = .25; for (let i = 1; i < 4; i++) R(g, '#8fa', x, y + i * h / 4, w, 1); g.globalAlpha = 1; line(g, c, 2, pts.map((v, i) => [x + 3 + i * (w - 6) / (pts.length - 1), y + h - 3 - v * (h - 6)])); };
+const coin = (g, x, y, r = 4) => { circ(g, '#b8860b', x, y + 1, r); circ(g, '#f2c94c', x, y, r); label(g, '$', x, y + 0.5, '#8a6a10', r + 2); };
+const courthouse = (g, x, y, w) => { poly(g, '#e8e4da', [[x - 4, y + 12], [x + w / 2, y], [x + w + 4, y + 12]]); R(g, '#d6d1c4', x - 4, y + 12, w + 8, 3); for (let i = 0; i < 6; i++) R(g, '#f2efe8', x + 2 + i * (w - 6) / 5, y + 16, 3, 28); R(g, '#c9c3b4', x - 6, y + 44, w + 12, 4); };
+const screen = (g, x, y, w, h) => { R(g, '#333', x - 2, y - 2, w + 4, h + 4); R(g, '#1c2733', x, y, w, h); R(g, '#555', x + w / 2 - 6, y + h + 2, 12, 3); };
+
+const HIST_ART = {
+  sputnik(g) { night(g, 66); circ(g, '#cfd6dd', 112, 22, 5); circ(g, '#fff', 110, 20, 1.5); line(g, '#cfd6dd', 1, [[108, 25], [96, 36]]); line(g, '#cfd6dd', 1, [[116, 26], [128, 38]]); line(g, '#cfd6dd', 1, [[110, 27], [104, 40]]);
+    g.globalAlpha = .4; line(g, '#9ab', 1, [[20, 40], [60, 28], [108, 22]]); g.globalAlpha = 1; hall(g, 14, 44, 60, 22, '#a89a80', '#5a3a2a'); R(g, '#8a8a8a', 96, 52, 6, 14); circ(g, '#bbb', 99, 50, 6); R(g, '#666', 98, 40, 2, 10); // a lab with a dish
+    person(g, 120, 66, '#c8c8c8'); person(g, 132, 66, '#5a6a8a'); label(g, 'NDEA 1958', 40, 84, '#e8e0b0'); },
+  civilrights(g) { sky(g, '#8fb8e0', '#e8f0f5', '#6a9a4a', 60); hall(g, 50, 26, 60, 34); R(g, '#e8e4d8', 74, 46, 12, 14);
+    for (let i = 0; i < 8; i++) person(g, 12 + i * 18, 66, ['#f5f5f0', '#2a3a6a', '#7a2a2a', '#f5f5f0'][i % 4], ['#e8c29a', '#8a5a3a', '#5a3a22', '#c8946a'][i % 4]);
+    sign(g, 22, 54, 30, 'EQUAL'); sign(g, 64, 54, 30, 'ACCESS'); sign(g, 106, 54, 34, 'ADMIT US'); },
+  kentstate(g) { sky(g, '#7a8aa0', '#c8cdd4', '#5a7a44', 62); hall(g, 20, 30, 50, 32, '#b0a08a'); R(g, '#7a6a5a', 100, 40, 2, 22); R(g, '#e8e4d8', 102, 40, 14, 9); // half-mast flag
+    for (let i = 0; i < 4; i++) { R(g, '#f5f0e0', 82 + i * 14, 72, 3, 6); circ(g, '#ffd060', 83.5 + i * 14, 70, 1.8); } circ(g, '#fff', 60, 80, 1); label(g, 'MAY 1970', 120, 82, '#f0ead8'); },
+  titleix(g) { sky(g, '#7ec0ee', '#d8eef8', '#4f9a3a', 58); R(g, '#c25a3a', 0, 58, W, 32); for (let i = 0; i < 5; i++) R(g, '#f5f0e0', 0, 62 + i * 6, W, 1);
+    for (let i = 0; i < 4; i++) { const x = 30 + i * 30; person(g, x, 64 - (i % 2) * 2, ['#2a5aa0', '#c9a227', '#7a2a5a', '#2a7a5a'][i], ['#e8c29a', '#8a5a3a', '#c8946a', '#5a3a22'][i], '#5a3a1e'); R(g, '#5a3a1e', x + 1, 60 - (i % 2) * 2, 3, 6); }
+    R(g, '#f5f0e0', 136, 30, 2, 28); R(g, '#f5f0e0', 136, 30, 14, 2); label(g, 'TITLE IX', 30, 20, '#1a3a6a', 8); },
+  prop13(g) { sky(g, '#f0c070', '#fae8c0', '#c9a860', 64); for (let i = 0; i < 3; i++) { const x = 10 + i * 34; R(g, '#e8d8b8', x, 44, 26, 20); poly(g, '#a85a3a', [[x - 2, 44], [x + 13, 34], [x + 28, 44]]); R(g, '#6a4a2a', x + 10, 54, 6, 10); }
+    R(g, '#f5f0e0', 112, 16, 40, 52); label(g, 'PROP', 132, 26, '#222', 6); label(g, '13', 132, 38, '#b02a2a', 12); line(g, '#b02a2a', 2, [[116, 50], [124, 60], [148, 46]]); label(g, 'YES', 132, 64, '#222', 5); },
+  tvrights(g) { R(g, '#3a2a1e', 0, 0, W, H); R(g, '#5a4030', 0, 70, W, 20); R(g, '#6a6a6a', 30, 10, 100, 64); R(g, '#222', 34, 14, 92, 52); R(g, '#3a8a3a', 36, 30, 88, 34); R(g, '#7ec0ee', 36, 16, 88, 14);
+    for (let i = 0; i < 6; i++) R(g, '#f5f0e0', 40 + i * 14, 30, 1, 34); circ(g, '#a0522d', 80, 46, 3); R(g, '#ddd', 116, 18, 8, 6); label(g, 'LIVE', 120, 21, '#c22', 4); R(g, '#888', 60, 74, 6, 6); R(g, '#888', 94, 74, 6, 6); },
+  statecut2(g) { sky(g, '#8a9aaa', '#d0d4d8', '#6a8a4a', 66); R(g, '#e8e4d8', 30, 26, 100, 40); poly(g, '#c8c2b0', [[24, 26], [80, 8], [136, 26]]); circ(g, '#d6c070', 80, 10, 8); R(g, '#e8e4d8', 70, 10, 20, 16);
+    for (let i = 0; i < 6; i++) R(g, '#f5f0e0', 36 + i * 17, 30, 4, 34); poly(g, '#b02a2a', [[60, 70], [100, 70], [80, 86]]); R(g, '#b02a2a', 74, 62, 12, 10); label(g, '−25%', 80, 74, '#fff', 6); },
+  promise(g) { sky(g, '#7ec0ee', '#e8f4fa', '#5a9a44', 62); R(g, '#d9d0b8', 20, 30, 120, 32); windows(g, '#4d6a8a', 26, 36, 15, 2, 7.5, 12, 4, 6); R(g, '#2a6a4a', 50, 24, 60, 8); label(g, 'COMMUNITY COLLEGE', 80, 28, '#fff', 5);
+    for (let i = 0; i < 7; i++) person(g, 18 + i * 20, 68, ['#c9a227', '#2a5aa0', '#7a2a5a', '#2a7a5a'][i % 4], ['#e8c29a', '#8a5a3a', '#c8946a', '#5a3a22'][i % 4]); sign(g, 112, 6, 40, 'TUITION $0', '#fff6c0'); },
+  nil(g) { sky(g, '#2a3a6a', '#5a7ab0', '#3a8a3a', 56); for (let i = 0; i < 10; i++) R(g, '#f5f0e0', i * 16, 56, 1, 34); person(g, 60, 52, '#c22a2a', '#8a5a3a'); R(g, '#f5f0e0', 58, 55, 5, 2); label(g, '7', 60, 57, '#fff', 4);
+    R(g, '#fff', 84, 14, 64, 30); R(g, '#f2c94c', 84, 14, 64, 8); label(g, 'SPONSORED', 116, 18, '#5a3a10', 5); label(g, 'DEAL $$$', 116, 32, '#2a7a3a', 8); for (let i = 0; i < 4; i++) coin(g, 20 + i * 8, 76 - i * 4, 3.5); },
+  sffa(g) { sky(g, '#8fb3d4', '#e9eef0', '#9aa0a6', 72); courthouse(g, 40, 14, 80); label(g, 'EQUAL JUSTICE UNDER LAW', 80, 30, '#555', 4); R(g, '#6a4a2a', 120, 74, 22, 5); R(g, '#6a4a2a', 128, 64, 6, 10); R(g, '#8a6a3a', 122, 60, 18, 6); label(g, '2023', 30, 82, '#333', 6); },
+  encampments(g) { sky(g, '#c8d4e0', '#eef2f5', '#5a8a3a', 58); hall(g, 50, 18, 60, 40);
+    for (let i = 0; i < 7; i++) { const x = 6 + i * 22, y = 66 + (i % 2) * 6; poly(g, ['#2a7a5a', '#c9a227', '#2a5aa0', '#a03a3a'][i % 4], [[x, y + 10], [x + 9, y], [x + 18, y + 10]]); R(g, '#222', x + 8, y + 4, 2, 6); }
+    sign(g, 6, 50, 34, 'TEACH-IN'); },
+  researchcut(g) { R(g, '#e8ecef', 0, 0, W, H); R(g, '#cfd6dc', 0, 64, W, 26); R(g, '#f5f7f8', 10, 50, 140, 14); for (let i = 0; i < 4; i++) { R(g, '#bfe0f5', 18 + i * 34, 30, 8, 20); R(g, '#7ab0d0', 18 + i * 34, 40, 8, 10); }
+    R(g, '#f5f0e0', 40, 4, 80, 22); label(g, 'GRANT TERMINATED', 80, 11, '#b02a2a', 5); R(g, '#b02a2a', 52, 16, 56, 6); label(g, 'NIH · NSF', 80, 19.5, '#fff', 4); person(g, 136, 66, '#f5f5f5'); },
+  forgiveness(g) { R(g, '#f5f0e0', 0, 0, W, H); for (let i = 0; i < 5; i++) { R(g, '#fff', 14 + i * 26, 18 + (i % 2) * 6, 22, 30); for (let j = 0; j < 4; j++) R(g, '#bbb', 17 + i * 26, 24 + j * 5 + (i % 2) * 6, 16, 1); }
+    g.save(); g.translate(80, 52); g.rotate(-0.2); R(g, '#b02a2a', -40, -9, 80, 18); R(g, '#f5f0e0', -38, -7, 76, 14); label(g, 'FORGIVEN', 0, 0, '#b02a2a', 10); g.restore(); },
+  aigov(g) { R(g, '#1a2230', 0, 0, W, H); for (let i = 0; i < 6; i++) windows(g, '#f2d27a', 6 + i * 26, 10, 3, 6, 6, 9, 3, 4); R(g, '#3a3a40', 0, 66, W, 24); R(g, '#5a3a22', 30, 60, 100, 10);
+    person(g, 50, 46, '#222'); R(g, '#c22', 49.5, 48, 1, 5); person(g, 110, 46, '#222'); R(g, '#c22', 109.5, 48, 1, 5); R(g, '#f5f0e0', 66, 56, 28, 6); label(g, 'TERM SHEET', 80, 59, '#222', 4); coin(g, 80, 74); },
+  loans(g) { R(g, '#e8e0c8', 0, 0, W, H); R(g, '#fff', 30, 8, 100, 74); R(g, '#2a4a7a', 30, 8, 100, 12); label(g, 'PROMISSORY NOTE', 80, 14, '#fff', 6); for (let j = 0; j < 6; j++) R(g, '#bbb', 38, 28 + j * 7, 84, 1);
+    line(g, '#1a2a6a', 1.5, [[80, 72], [88, 66], [94, 72], [102, 66], [112, 70]]); R(g, '#999', 78, 74, 40, 1); label(g, 'SIGN HERE', 98, 78, '#888', 4); },
+  intl(g) { sky(g, '#7ec0ee', '#e8f4fa', '#8a8a8a', 68); R(g, '#d8dce0', 0, 50, W, 18); for (let i = 0; i < 8; i++) R(g, '#bfe0f5', 6 + i * 20, 54, 14, 10);
+    R(g, '#f5f5f5', 30, 22, 80, 8); poly(g, '#f5f5f5', [[60, 26], [76, 10], [84, 10], [76, 26]]); poly(g, '#f5f5f5', [[100, 24], [112, 16], [114, 24]]); R(g, '#2a5aa0', 34, 25, 70, 1);
+    for (let i = 0; i < 6; i++) { person(g, 16 + i * 24, 70, ['#c22', '#2a7a5a', '#c9a227', '#2a5aa0'][i % 4], ['#e8c29a', '#8a5a3a', '#c8946a', '#5a3a22'][i % 4]); R(g, '#5a4a3a', 20 + i * 24, 76, 5, 6); } },
+  recession(g) { R(g, '#1a1e26', 0, 0, W, H); chart(g, 10, 10, 90, 60, [.8, .85, .9, .7, .4, .2, .15, .25], '#e04a3a'); label(g, 'DOW', 55, 78, '#e04a3a', 7);
+    R(g, '#d8d0bc', 110, 30, 40, 50); R(g, '#8a8a8a', 110, 24, 40, 6); label(g, 'BANK', 130, 27, '#fff', 5); R(g, '#3a3a3a', 124, 60, 12, 20); sign(g, 112, 40, 36, 'CLOSED', '#fff', '#b02a2a'); },
+  bear7374(g) { R(g, '#3a2e22', 0, 0, W, H); chart(g, 10, 10, 100, 56, [.85, .8, .7, .55, .4, .35, .3, .38], '#e8a040'); R(g, '#7a5a3a', 118, 40, 34, 26); circ(g, '#6a4a2a', 125, 38, 5); circ(g, '#6a4a2a', 145, 38, 5); circ(g, '#8a6a4a', 135, 46, 10); circ(g, '#111', 131, 44, 1.2); circ(g, '#111', 139, 44, 1.2); R(g, '#3a2a1e', 133, 50, 4, 2); label(g, '1973–74', 60, 78, '#e8d0a0', 7); },
+  dotcom(g) { R(g, '#14202c', 0, 0, W, H); screen(g, 20, 12, 70, 46); label(g, '404', 55, 30, '#e04a3a', 12); label(g, '.COM', 55, 46, '#7ab0d0', 7); chart(g, 100, 12, 52, 46, [.2, .5, .95, .6, .25, .15], '#e04a3a');
+    for (let i = 0; i < 3; i++) { R(g, '#8a6a3a', 24 + i * 22, 70, 16, 12); R(g, '#a0804a', 24 + i * 22, 68, 16, 3); } label(g, '2000', 126, 76, '#cfe', 7); },
+  summermelt(g) { // a dorm and an ice-cream cone melting under the August sun: students admitted in spring who never show
+    sky(g, '#f0a040', '#fbe6a8', '#8aa04a', 66); circ(g, '#ffe070', 140, 16, 10); circ(g, '#fff4b0', 140, 16, 6);
+    hall(g, 10, 30, 56, 36, '#c9a07a', '#8a3a2a'); sign(g, 68, 50, 22, 'FALL');
+    poly(g, '#d8a060', [[94, 52], [110, 52], [102, 80]]); for (let i = 0; i < 3; i++) line(g, '#a87040', 1, [[96 + i * 4, 54], [102, 76]]); circ(g, '#f5c0d0', 102, 46, 9); circ(g, '#f8d4e0', 99, 43, 3);
+    for (let i = 0; i < 3; i++) R(g, '#f5c0d0', 96 + i * 5, 52, 3, 6 + i * 3); g.fillStyle = '#f5c0d0'; g.beginPath(); g.ellipse(104, 84, 12, 3, 0, 0, Math.PI * 2); g.fill();
+    for (let i = 0; i < 3; i++) { g.globalAlpha = .35 + i * .15; person(g, 124 + i * 8, 66, '#2a5aa0'); } g.globalAlpha = 1; label(g, 'NO-SHOWS', 132, 84, '#5a2a10', 5); },
+  moocwave(g) { R(g, '#1a2a3a', 0, 0, W, H); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { screen(g, 10 + i * 50, 8 + j * 40, 40, 26); R(g, '#3a5a7a', 12 + i * 50, 10 + j * 40, 36, 3); person(g, 30 + i * 50, 20 + j * 40, '#c8c8c8'); }
+    label(g, 'ENROLL FREE', 80, 86, '#7ae0a0', 6); },
+  crackdown(g) { sky(g, '#8a9aaa', '#d0d4d8', '#7a7a6a', 66); R(g, '#d0c8b4', 20, 26, 70, 40); R(g, '#a89a80', 20, 20, 70, 6); label(g, 'CAREER INST.', 55, 23, '#fff', 5); windows(g, '#3a4a5a', 26, 32, 8, 3, 8, 10, 4, 5);
+    R(g, '#d8d0bc', 22, 44, 66, 10); label(g, 'CLOSED', 55, 49.5, '#b02a2a', 8); R(g, '#f5f0e0', 104, 14, 46, 56); label(g, 'DEPT OF', 127, 22, '#2a4a7a', 5); label(g, 'EDUCATION', 127, 29, '#2a4a7a', 5); for (let j = 0; j < 4; j++) R(g, '#bbb', 110, 38 + j * 6, 34, 1); circ(g, '#c9a227', 127, 64, 4); },
+  boom2021(g) { R(g, '#14201a', 0, 0, W, H); chart(g, 10, 10, 96, 60, [.2, .25, .2, .35, .5, .7, .95], '#4ae07a'); for (let i = 0; i < 7; i++) coin(g, 124 + (i % 2) * 12, 74 - i * 9, 5); label(g, 'ENDOWMENT +', 58, 80, '#4ae07a', 6); },
+  endowtax1(g) { R(g, '#e8e0c8', 0, 0, W, H); R(g, '#fff', 20, 8, 72, 74); R(g, '#2a4a7a', 20, 8, 72, 10); label(g, 'IRS · EXCISE', 56, 13, '#fff', 5); for (let j = 0; j < 7; j++) R(g, '#bbb', 26, 24 + j * 7, 60, 1); label(g, '1.4%', 56, 74, '#b02a2a', 9);
+    for (let i = 0; i < 5; i++) coin(g, 116 + (i % 2) * 12, 74 - i * 9, 5); },
+  endowtax2(g) { R(g, '#e8e0c8', 0, 0, W, H); R(g, '#fff', 20, 8, 72, 74); R(g, '#2a4a7a', 20, 8, 72, 10); label(g, 'IRS · EXCISE', 56, 13, '#fff', 5); for (let j = 0; j < 7; j++) R(g, '#bbb', 26, 24 + j * 7, 60, 1); label(g, 'RAISED', 56, 74, '#b02a2a', 9);
+    for (let i = 0; i < 3; i++) coin(g, 116 + (i % 2) * 12, 74 - i * 9, 5); poly(g, '#b02a2a', [[132, 20], [140, 8], [148, 20]]); R(g, '#b02a2a', 137, 20, 6, 10); },
+  varsityblues(g) { sky(g, '#2a3a6a', '#6a8ab0', '#3a5a3a', 66); hall(g, 14, 32, 58, 34, '#a8906a', '#3a2a5a'); R(g, '#1a1a1a', 96, 46, 50, 20); R(g, '#3a3a3a', 104, 38, 30, 10); R(g, '#bfe0f5', 108, 40, 8, 6); R(g, '#bfe0f5', 120, 40, 8, 6); circ(g, '#111', 104, 67, 4); circ(g, '#111', 138, 67, 4);
+    R(g, '#f5f0e0', 80, 70, 30, 14); label(g, 'ROWING', 95, 74, '#222', 4); label(g, 'RECRUIT?', 95, 80, '#b02a2a', 4); circ(g, '#ffd060', 148, 12, 3); },
+  covid(g) { sky(g, '#9ab0c0', '#d8e0e4', '#6a8a4a', 58); hall(g, 50, 20, 60, 38); for (let i = 0; i < 4; i++) { R(g, '#6a4a2a', 12 + i * 40, 66, 18, 2); R(g, '#6a4a2a', 13 + i * 40, 68, 2, 4); R(g, '#6a4a2a', 27 + i * 40, 68, 2, 4); }
+    screen(g, 104, 62, 50, 22); for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { R(g, '#3a5a7a', 106 + i * 16, 64 + j * 10, 14, 8); circ(g, '#e8c29a', 113 + i * 16, 68 + j * 10, 2); } sign(g, 10, 44, 34, 'CLOSED'); },
+  relief(g) { R(g, '#e8ecef', 0, 0, W, H); courthouse(g, 20, 14, 60); R(g, '#2a7a3a', 96, 26, 54, 28); R(g, '#3a9a4a', 98, 28, 50, 24); circ(g, '#2a7a3a', 123, 40, 8); label(g, '$', 123, 40.5, '#cfe8c0', 10); for (let i = 0; i < 4; i++) coin(g, 104 + i * 12, 70, 5); label(g, 'HEERF', 50, 84, '#2a4a7a', 6); },
+  aicred(g) { R(g, '#1a1a2a', 0, 0, W, H); screen(g, 14, 10, 64, 44); R(g, '#7ab0d0', 18, 14, 56, 6); for (let j = 0; j < 5; j++) R(g, '#9ab', 18, 24 + j * 5, 40 + (j % 3) * 6, 2); label(g, 'AI', 46, 50, '#e0e0ff', 6);
+    R(g, '#f5f0e0', 96, 14, 54, 40); label(g, 'DIPLOMA', 123, 22, '#3a2a10', 6); for (let j = 0; j < 3; j++) R(g, '#c8b890', 102, 30 + j * 5, 42, 1); label(g, '?', 123, 72, '#e04a3a', 18); },
+  cliff(g) { // a line of 18-year-olds walks off the edge of a cliff: fewer high-school graduates after 2025
+    sky(g, '#8fb3d4', '#e9eef0', '#6a8a4a', 90); R(g, '#3a6a9a', 0, 78, W, 12); for (let i = 0; i < 8; i++) R(g, '#5a8aba', i * 22, 82, 10, 1);
+    poly(g, '#6a8a4a', [[0, 36], [92, 36], [92, 90], [0, 90]]); poly(g, '#8a7458', [[92, 36], [100, 50], [96, 64], [104, 78], [92, 78]]); R(g, '#4f7a3a', 0, 36, 92, 3);
+    for (let i = 0; i < 7; i++) person(g, 12 + i * 11, 25, ['#2a5aa0', '#c9a227', '#7a2a5a'][i % 3], ['#e8c29a', '#8a5a3a', '#c8946a', '#5a3a22'][i % 4]);
+    chart(g, 112, 8, 42, 30, [.9, .95, 1, .7, .45, .35], '#e04a3a'); label(g, '18-YEAR-OLDS', 46, 58, '#e8f0d8', 6); label(g, '2026', 133, 46, '#2a3a5a', 7); }
+};
+export const HIST_NAMES = Object.keys(HIST_ART);
+export const hasHistArt = id => !!HIST_ART[id];
+export function drawHistArt(canvas, id) {
+  const g = ctxOf(canvas);
+  (HIST_ART[id] || HIST_ART.summermelt)(g);
+  g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.strokeRect(0.5, 0.5, W - 1, H - 1);
+}
