@@ -313,7 +313,10 @@ const HIST_ART = {
     for (let i = 0; i < 7; i++) person(g, 18 + i * 20, 68, ['#c9a227', '#2a5aa0', '#7a2a5a', '#2a7a5a'][i % 4], ['#e8c29a', '#8a5a3a', '#c8946a', '#5a3a22'][i % 4]); sign(g, 112, 6, 40, 'TUITION $0', '#fff6c0'); },
   nil(g) { sky(g, '#2a3a6a', '#5a7ab0', '#3a8a3a', 56); for (let i = 0; i < 10; i++) R(g, '#f5f0e0', i * 16, 56, 1, 34); person(g, 60, 52, '#c22a2a', '#8a5a3a'); R(g, '#f5f0e0', 58, 55, 5, 2); label(g, '7', 60, 57, '#fff', 4);
     R(g, '#fff', 84, 14, 64, 30); R(g, '#f2c94c', 84, 14, 64, 8); label(g, 'SPONSORED', 116, 18, '#5a3a10', 5); label(g, 'DEAL $$$', 116, 32, '#2a7a3a', 8); for (let i = 0; i < 4; i++) coin(g, 20 + i * 8, 76 - i * 4, 3.5); },
-  sffa(g) { sky(g, '#8fb3d4', '#e9eef0', '#9aa0a6', 72); courthouse(g, 40, 14, 80); label(g, 'EQUAL JUSTICE UNDER LAW', 80, 30, '#555', 4); R(g, '#6a4a2a', 120, 74, 22, 5); R(g, '#6a4a2a', 128, 64, 6, 10); R(g, '#8a6a3a', 122, 60, 18, 6); label(g, '2023', 30, 82, '#333', 6); },
+  sffa(g) { sky(g, '#8fb3d4', '#e9eef0', '#9aa0a6', 72); courthouse(g, 40, 14, 80); label(g, 'EQUAL JUSTICE UNDER LAW', 80, 30, '#555', 4); // a gavel resting on its sound block in front of the Court
+    g.fillStyle = '#3a2414'; g.beginPath(); g.ellipse(80, 82, 22, 4, 0, 0, Math.PI * 2); g.fill(); R(g, '#5a3a22', 58, 78, 44, 4); g.fillStyle = '#7a5032'; g.beginPath(); g.ellipse(80, 78, 22, 4, 0, 0, Math.PI * 2); g.fill();
+    g.save(); g.translate(86, 68); g.rotate(-0.35); R(g, '#8a5a32', -2, -2, 40, 4); R(g, '#a8743f', -2, -2, 40, 1); R(g, '#c9a227', -4, -3, 2, 6);
+    R(g, '#5a3418', -16, -7, 14, 14); R(g, '#7a4a26', -16, -7, 14, 3); R(g, '#c9a227', -18, -7, 2, 14); R(g, '#c9a227', -2, -7, 2, 14); g.restore(); },
   encampments(g) { sky(g, '#c8d4e0', '#eef2f5', '#5a8a3a', 58); hall(g, 50, 18, 60, 40);
     for (let i = 0; i < 7; i++) { const x = 6 + i * 22, y = 66 + (i % 2) * 6; poly(g, ['#2a7a5a', '#c9a227', '#2a5aa0', '#a03a3a'][i % 4], [[x, y + 10], [x + 9, y], [x + 18, y + 10]]); R(g, '#222', x + 8, y + 4, 2, 6); }
     sign(g, 6, 50, 34, 'TEACH-IN'); },
