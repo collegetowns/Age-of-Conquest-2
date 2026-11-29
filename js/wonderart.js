@@ -194,14 +194,15 @@ const ART = {
     for (let i = 0; i < 4; i++) R(g, '#5a5650', 50 + i * 18, 34, 4, 36);
     [[24, 26], [32, 20], [138, 36]].forEach(([x, y]) => { poly(g, '#111', [[x - 4, y], [x, y - 2], [x + 4, y], [x, y + 1]]); });
   },
-  researchtriangle(g) { // three campuses around one research park
-    sky(g, '#7cb4e6', '#e6f2fb', '#5f9a43', 50);
-    for (let i = 0; i < 18; i++) tree(g, 6 + (i * 37) % 150, 60 + (i * 13) % 26, 0.9);
-    [[22, 40, '#8b3a2b'], [124, 36, '#c9b48a'], [72, 18, '#3f5f8f']].forEach(([x, y, c]) => { R(g, c, x, y, 26, 18); poly(g, shade(c, -30), [[x - 2, y], [x + 13, y - 9], [x + 28, y]]); windows(g, '#f3e3b0', x + 3, y + 4, 4, 2, 6, 6, 3, 3); });
-    g.strokeStyle = '#d8cfb6'; g.lineWidth = 3; g.beginPath(); g.moveTo(35, 58); g.lineTo(82, 68); g.lineTo(137, 54); g.moveTo(85, 36); g.lineTo(82, 68); g.stroke();
-    R(g, '#e6e8ec', 66, 62, 34, 16); windows(g, '#4d6a8a', 69, 65, 6, 2, 5, 6, 3, 3); R(g, '#9fd3f4', 100, 66, 14, 12);
-    g.strokeStyle = '#f2c230'; g.lineWidth = 1; g.setLineDash([3, 2]); g.beginPath(); g.moveTo(35, 46); g.lineTo(137, 42); g.lineTo(85, 24); g.closePath(); g.stroke(); g.setLineDash([]); // the triangle
-    [[35, 46], [137, 42], [85, 24]].forEach(([x, y]) => circ(g, '#f2c230', x, y, 2));
+  researchtriangle(g) { // three universities at the corners of a triangle, the research park in the middle
+    sky(g, '#7cb4e6', '#e6f2fb', '#5f9a43', 34);
+    for (let i = 0; i < 16; i++) tree(g, 8 + (i * 41) % 146, 44 + (i * 17) % 42, 0.8);
+    const A = [80, 22], B = [26, 72], C = [134, 72];
+    g.strokeStyle = '#e6dcc2'; g.lineWidth = 4; g.beginPath(); g.moveTo(...A); g.lineTo(...B); g.lineTo(...C); g.closePath(); g.stroke(); // roads between them
+    g.strokeStyle = '#c9bd9c'; g.lineWidth = 1; g.beginPath(); g.moveTo(...A); g.lineTo(...B); g.lineTo(...C); g.closePath(); g.stroke();
+    R(g, '#e6e8ec', 66, 50, 28, 12); windows(g, '#4d6a8a', 69, 53, 5, 2, 5, 4, 3, 2); R(g, '#9fd3f4', 94, 54, 8, 8); // the research park
+    [[...A, '#3f5f8f'], [...B, '#8b3a2b'], [...C, '#c9b48a']].forEach(([x, y, c]) => { const bx = x - 14, by = y - 14;
+      R(g, c, bx, by, 28, 16); poly(g, shade(c, -30), [[bx - 2, by], [x, by - 9], [bx + 30, by]]); windows(g, '#f3e3b0', bx + 3, by + 4, 4, 2, 6, 6, 3, 3); R(g, shade(c, -40), x - 2, by + 10, 4, 6); });
   },
   regionalhub(g) {
     sky(g, '#7cb4e6', '#e6f2fb', '#6f9a4e', 70);

@@ -724,12 +724,6 @@ async function start() {
         const show = mode === 'all' || (mode === 'mine' && (!e.who || e.who.includes(P)));
         if (!show) { text.unshift(e.brief || e.title); events.splice(i, 1); }
       }
-      if (mode !== 'all') for (let i = events.length - 1; i >= 0; i--) { // rankings: the full table only when one of your campuses made the top 10 (or the very first one)
-        const e = events[i]; if (!e.ranking) continue;
-        const first = !ui.seenRanking || !ui.seenRanking[e.ranking]; (ui.seenRanking = ui.seenRanking || {})[e.ranking] = true;
-        const best = e.top.findIndex(r => r.civ === P);
-        if (!first && best < 0 && !(e.scandals || []).includes(P)) { text.unshift(`${e.ranking === 'global' ? 'World' : 'National'} rankings ${game.state.year}: none of your campuses made the top 10 (#1 is ${e.top[0] ? e.top[0].name : 'n/a'}). See World → Rankings.`); events.splice(i, 1); }
-      }
     }
     const techs = notes.filter(n => n.tech).map(n => techById(n.tech));
     if (text.length) setStatus(text.join(' '));
