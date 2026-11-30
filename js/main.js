@@ -125,7 +125,7 @@ async function start() {
       // keep the title screen up (with a notice over it) while history plays out, so the old map never flashes by
       setTimeout(() => {
         layer.innerHTML = `<div class="dialog"><div class="wtitle">Writing the history books…</div><div class="dbody"><p>Playing out ${pick.startYear - 1946} years of higher ed history. This takes a few seconds.</p></div></div>`;
-        setTimeout(() => { layer.innerHTML = ''; boot(null, pick); closeTitle(); }, 80);
+        setTimeout(() => { layer.innerHTML = ''; boot(null, pick); closeTitle(); }, 1100); // let the notice breathe before history plays out
       }, 0);
     } else { closeTitle(); boot(null, pick); }
   }
@@ -900,7 +900,7 @@ async function start() {
     const civ = game.state.civs[game.state.player];
     const rows = Object.entries(GOVS).map(([k, g]) => {
       const locked = g.year && game.state.year < g.year;
-      return `<label class="radio${locked ? ' muted' : ''}"><input type="radio" name="gov" value="${k}" ${civ.gov === k ? 'checked' : ''} ${locked ? 'disabled' : ''}> <b>${esc(g.name)}</b> <span class="small muted">(Civ II's ${g.civ2})${locked ? ` · from ${g.year}` : ''}</span><br><span class="small">${esc(g.about)}</span></label>`;
+      return `<label class="radio${locked ? ' muted' : ''}"><input type="radio" name="gov" value="${k}" ${civ.gov === k ? 'checked' : ''} ${locked ? 'disabled' : ''}> <b>${esc(g.name)}</b> ${locked ? `<span class="small muted">(from ${g.year})</span>` : ''}<br><span class="small">${esc(g.about)}</span></label>`;
     }).join('');
     showEvents([{ title: 'Administration: governance', wide: true, text: `<p class="small muted">Changing governance means one turn under an <b>Interim President</b>: no research and half tuition.</p>${rows}`, buttons: [{ label: 'Close' }], onOpen: el => {
       el.querySelectorAll('input[name="gov"]').forEach(r => r.addEventListener('change', () => {
@@ -1040,12 +1040,12 @@ async function start() {
 
   // ----- player preferences (kept between games) -----
   const PREFS_KEY = 'aoc2-prefs';
-  let prefs = { battleReports: true, moveHints: 'hover', sfx: true, music: false, advice: true };
+  let prefs = { battleReports: true, moveHints: 'always', sfx: true, music: false, advice: true };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch (e) {}
-  if (!['hover', 'compass', 'letters', 'off'].includes(prefs.moveHints) || prefs.hintsV !== 2) { prefs.moveHints = 'hover'; prefs.hintsV = 2; }
-  const HINT_NAMES = { hover: 'point at your staffer to see its six directions', compass: 'a compass in the map corner', letters: 'small letters around the staffer', off: 'off' };
+  if (!['always', 'hover', 'compass', 'letters', 'off'].includes(prefs.moveHints) || prefs.hintsV !== 3) { prefs.moveHints = 'always'; prefs.hintsV = 3; } // new players see the six directions until they switch them off (K)
+  const HINT_NAMES = { always: 'six directions always shown around your selected staffer', hover: 'point at your staffer to see its six directions', compass: 'a compass in the map corner', letters: 'small letters around the staffer', off: 'off' };
   function cycleHints() {
-    const order = ['hover', 'compass', 'letters', 'off'];
+    const order = ['always', 'hover', 'compass', 'letters', 'off'];
     prefs.moveHints = order[(order.indexOf(prefs.moveHints) + 1) % order.length]; ui.hints = prefs.moveHints; savePrefs();
     setStatus(`Movement key hints: ${HINT_NAMES[prefs.moveHints]}. Press K to switch.`); R.draw();
   }
@@ -1329,7 +1329,7 @@ async function start() {
     help: () => dialog('How to play', `<table>
       <tr><th>Select</th><td>Click a staffer to select it. Click your campus to open its campus screen, even with personnel inside; they are listed there with an Activate button. Personnel waiting for orders blink.</td></tr>
       <tr><th>Move</th><td>Click any hex to send the active staffer there (right-click to move onto your own campus), use the <kbd>arrow keys</kbd> (Shift + arrows scrolls the map), or the keys: <kbd>W</kbd>/<kbd>E</kbd> up-left/up-right, <kbd>A</kbd>/<kbd>D</kbd> left/right, <kbd>Z</kbd>/<kbd>X</kbd> down-left/down-right.</td></tr>
-      <tr><th>Six directions</th><td>Hexes have six neighbors. With a staffer selected, point at your staffer and lines light up to its six neighbors with their keys, red where an enemy is (<kbd>K</kbd> switches to a corner compass, small letters, or off): <kbd>W</kbd> <kbd>E</kbd> up-left/up-right, <kbd>A</kbd> <kbd>D</kbd> left/right, <kbd>Z</kbd> <kbd>X</kbd> down-left/down-right. Arrow keys work too: press <kbd>↑</kbd>+<kbd>←</kbd> together for up-left, and so on; <kbd>↑</kbd> alone zigzags straight up. The number pad works like Civ II (7 9 4 6 1 3).</td></tr>
+      <tr><th>Six directions</th><td>Hexes have six neighbors. With a staffer selected, lines light up to its six neighbors with their keys, red where an enemy is (<kbd>K</kbd> switches to showing them only when you point at the staffer, a corner compass, small letters, or off): <kbd>W</kbd> <kbd>E</kbd> up-left/up-right, <kbd>A</kbd> <kbd>D</kbd> left/right, <kbd>Z</kbd> <kbd>X</kbd> down-left/down-right. Arrow keys work too: press <kbd>↑</kbd>+<kbd>←</kbd> together for up-left, and so on; <kbd>↑</kbd> alone zigzags straight up. The number pad works like Civ II (7 9 4 6 1 3).</td></tr>
       <tr><th>Go To</th><td>Press <kbd>G</kbd> (or Orders → Go to), then click anywhere on the map. A yellow line shows the route and how many turns it takes. The staffer walks there by itself over the next turns, rerouting around anything in the way. <kbd>H</kbd> picks one of your campuses from a list. <kbd>Esc</kbd> cancels.</td></tr>
       <tr><th>Orders</th><td><kbd>B</kbd> found campus, <kbd>L</kbd> landscape (Groundskeepers), <kbd>Space</kbd> done for this turn, <kbd>F</kbd> office hours (stay and defend), <kbd>N</kbd> or <kbd>Tab</kbd> next staffer, <kbd>A</kbd> (with nothing selected) go to a staffer in the field that can still move. Press <kbd>?</kbd> for every key.</td></tr>
       <tr><th>Turn</th><td><kbd>Enter</kbd> ends the turn (two years pass).</td></tr>

@@ -499,7 +499,7 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
         : (game.campusAt(...h) && game.campusAt(...h).civ !== ui.active.civ) || state.units.some(o => o.civ !== ui.active.civ && o.hex[0] === h[0] && o.hex[1] === h[1] && fog[h[1]][h[0]] === 2) ? 'enemy' : 'ok';
       const color = k => k === 'enemy' ? '#ff6b5b' : k === 'water' ? 'rgba(255,255,255,.3)' : '#fff';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      if (ui.hints === 'hover' && ui.hoverUnit) {
+      if (ui.hints === 'always' || (ui.hints === 'hover' && ui.hoverUnit)) {
         // point at your unit: glowing spokes to its six neighbors, each tagged with its key
         const [ux, uy] = toScreen(...world.uv(c, r));
         ctx.font = `bold ${Math.max(11, Math.round(hw * 0.28))}px Tahoma, sans-serif`;
