@@ -121,13 +121,13 @@ async function start() {
   function startGame(pick) {
     try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
     ui.tutWanted = !prefs.tutorialDone; // a player's first game gets the guided first turns
-    closeTitle();
     if (pick.startYear > 1946) {
+      // keep the title screen up (with a notice over it) while history plays out, so the old map never flashes by
       setTimeout(() => {
         layer.innerHTML = `<div class="dialog"><div class="wtitle">Writing the history books…</div><div class="dbody"><p>Playing out ${pick.startYear - 1946} years of higher ed history. This takes a few seconds.</p></div></div>`;
-        setTimeout(() => { layer.innerHTML = ''; boot(null, pick); }, 80);
+        setTimeout(() => { layer.innerHTML = ''; boot(null, pick); closeTitle(); }, 80);
       }, 0);
-    } else boot(null, pick);
+    } else { closeTitle(); boot(null, pick); }
   }
   // Quick Game: pick a system (or be surprised) and start in 2020 at the easiest level: about 10 turns, one class period
   const QUICK = { startYear: 2000, level: 'adjunct' };
