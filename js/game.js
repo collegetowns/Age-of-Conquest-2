@@ -766,7 +766,10 @@ export function createGame(world, opts = {}) {
     const c = state.civs[civ];
     return TECHS.filter(t => !c.techs.includes(t.id) && state.year >= t.year && t.req.every(r => c.techs.includes(r)) && (!t.civ || t.civ === civ) && (!t.civs || t.civs.includes(civ)) && !(t.lockedBy && c.techs.includes(t.lockedBy)));
   }
+  const LOCKERS = new Set(TECHS.map(t => t.lockedBy).filter(Boolean)); // Advancements that close off others: only ever chosen on purpose
   function setResearch(civ, id) { state.civs[civ].research = id; }
+  // Grant Writing: research that never runs out (Civ II's Future Technology). Each round brings in a federal grant.
+  const grantInfo = civ => { const n = state.civs[civ].grants || 0; return { id: 'grants', name: 'Grant Writing', cost: 30 + 5 * n, rounds: n, money: 1.5, prestige: 2 }; };
   function learn(civ, id, notes) {
     const c = state.civs[civ];
     if (c.techs.includes(id)) return;
@@ -895,7 +898,7 @@ export function createGame(world, opts = {}) {
       return { title: 'A bequest', text: `${name}'s dwindling alumni fund is left to you: <b>+$0.5M</b>.` };
     }
     if (roll < 0.8) {
-      const t = availableTechs(u.civ)[0];
+      const t = availableTechs(u.civ).find(x => !LOCKERS.has(x.id)); // never a deliberate choice like Quietly Drop the Denomination
       if (t) { learn(u.civ, t.id, []); return { title: 'Library sale', text: `${name} sells off its library, and your faculty learn something. You gain <b>${t.name}</b>.` }; }
     }
     if (roll < 0.9) {
@@ -1496,8 +1499,13 @@ export function createGame(world, opts = {}) {
       {
         c.rp += econ.rp;
         if (c.research) {
+          if (c.research === 'grants') { // keeps going round after round until you pick an Advancement
+            const gi = grantInfo(id);
+            if (c.rp >= gi.cost) { c.rp -= gi.cost; c.grants = gi.rounds + 1; c.treasury += gi.money; c.prestige += gi.prestige; if (id === state.player) notes.push(`Grant Writing pays off: a federal grant brings in +$${gi.money}M and +${gi.prestige} Prestige.`); }
+          } else {
           const t = techById(c.research);
           if (t && c.rp >= t.cost) { c.rp -= t.cost; learn(id, t.id, notes); c.research = null; }
+          }
         }
       }
       state.campuses.filter(cp => cp.civ === id).forEach(cp => processCampus(cp, notes, econ));
@@ -1777,7 +1785,7 @@ export function createGame(world, opts = {}) {
   updateFog();
   const api = { barredOptions, hire, canHire, hireCost, personnelOptions, campusSecurity, firstProject, giftAmount, summerMelt, hasRetention, atWar, relOf, declare, propose, proposals, answer, checkContact, strengthOf, repWord, attitudeWord, STATUS,
     state, world, siteOk, ring: ringHexes, moodOf, setGov, senateVote, rankScores, adjacentRivals, attack, canAttack, attackOdds, enemyUnitsAt, defenseOf, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
-    campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, interstateLinks, findPath, advance, setGoto, pathTurns, passable, canFound, found, longName, startRoad, startLandscape, landscapeWhy, isLandscaped, landSet,
+    campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, interstateLinks, findPath, advance, setGoto, pathTurns, passable, canFound, found, longName, grantInfo, startRoad, startLandscape, landscapeWhy, isLandscaped, landSet,
     endTurn, startTurnUnits, updateFog, moveCost, buildOptions, buildInfo, buyPrice, sellBuilding, availableTechs, setResearch, knows, ownsWonder
   };
   if (!opts.saved && state.startYear > 1946) fastForward(state.startYear);

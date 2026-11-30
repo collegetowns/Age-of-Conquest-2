@@ -248,7 +248,7 @@ async function start() {
     $('st-donations').title = s.endowment ? `Market this turn ${pct(s.endowment.market)}, your returns ${pct(s.endowment.rate)}, payout ${s.endowment.payoutPct}%${s.endowment.tax > 0 ? `, endowment tax ${(s.endowment.taxRate * 100).toFixed(1)}%` : ''}. Change the payout in Administration → Budget.` : '';
     $('st-donations').innerHTML = `${money(s.treasury)} <small style="color:${s.income >= 0 ? '#1d6b2a' : '#9b1c1c'}">${s.income >= 0 ? '+' : ''}${s.income.toFixed(2)}</small>`;
     $('st-prestige').innerHTML = `${s.prestige} <small style="color:${s.prestigeRate >= 0 ? '#1d6b2a' : '#9b1c1c'}">${s.prestigeRate >= 0 ? '+' : ''}${s.prestigeRate.toFixed(1)}</small>`;
-    const civ = st.civs[st.player], t = civ.research ? techById(civ.research) : null;
+    const civ = st.civs[st.player], t = civ.research === 'grants' ? game.grantInfo(st.player) : civ.research ? techById(civ.research) : null;
     $('st-research').innerHTML = t
       ? `<div class="bar-label"><span>Researching <b>${esc(t.name)}</b></span><span>${(n => n === 1 ? '1 turn' : n + ' turns')(Math.max(1, Math.ceil((t.cost - civ.rp) / Math.max(0.1, s.rp))))}</span></div><div class="bar"><i style="width:${Math.min(100, civ.rp / t.cost * 100)}%;background:#5b5fa8"></i></div>`
       : `<div class="bar-label"><span><b>No research chosen.</b></span><button class="btn tiny" data-act="research">Choose</button></div>`;
@@ -399,7 +399,7 @@ async function start() {
   const wonderArtHTML = id => `<canvas class="wonder-thumb" data-wonder-art="${id}"></canvas>`;
   const tileIconHTML = (color, sprite) => `<canvas class="tile-ico" data-tile-color="${color}" data-tile-sprite="${sprite || ''}" width="40" height="40"></canvas>`;
   const paintArt = el => { // every small picture inside a dialog: Advancements, Wonders, tiles, personnel
-    el.querySelectorAll('canvas[data-tech-art]').forEach(c => drawTechArt(c, techById(c.dataset.techArt)));
+    el.querySelectorAll('canvas[data-tech-art]').forEach(c => drawTechArt(c, techById(c.dataset.techArt) || { id: c.dataset.techArt, year: game.state.year }));
     el.querySelectorAll('canvas[data-wonder-art]').forEach(c => drawWonderArt(c, c.dataset.wonderArt));
     el.querySelectorAll('canvas[data-bart]').forEach(c => drawBuildingArt(c, c.dataset.bart));
     el.querySelectorAll('canvas[data-tile-color]').forEach(c => {
@@ -418,7 +418,7 @@ async function start() {
     const st = game.state, P = st.player, civ = st.civs[P], mine = myCampuses(), s = game.civSummary(P);
     const name = cp => `<b>${esc(cp.name)}</b>`;
     if (kind === 'research') {
-      const avail = game.availableTechs(P); if (!avail.length) return 'Nothing new to study right now. Put more of the budget into Tuition or Financial Aid until the next era opens new Advancements.';
+      const avail = game.availableTechs(P); if (!avail.length) return 'Nothing new to study right now. Choose Grant Writing to turn research into grant money and Prestige until the next era opens new Advancements.';
       if (civ.budget.research === 0) return 'Your Research share is 0%, so only Funding and Libraries produce research. Even 10–20% in the budget speeds this up a lot.';
       const own = avail.find(t => t.civ === P); if (own) return `<b>${esc(own.name)}</b> is one only your system can learn. Exclusive Advancements are usually worth getting early.`;
       const unlock = avail.find(t => Object.values(BUILDINGS).some(b => b.tech === t.id) || Object.values(WONDERS).some(w => w.tech === t.id && !st.wonders[Object.keys(WONDERS).find(k => WONDERS[k] === w)]));
@@ -925,7 +925,8 @@ async function start() {
     const upcoming = TECHS.filter(t => !civ.techs.includes(t.id) && !avail.includes(t) && (!t.civ || t.civ === game.state.player));
     const turnsFor = t => Math.max(1, Math.ceil(Math.max(0, t.cost - civ.rp) / Math.max(0.1, s.rp)));
     const html = `<p class="small muted">Research comes from the Research share of your budget, plus Funding and Libraries: <b>${s.rp.toFixed(1)}</b> points a turn. Pick what your faculty work on next.</p>
-      <div class="tech-list">${avail.map(t => `<button class="tech ${civ.research === t.id ? 'on' : ''}" data-tech="${t.id}">${techArtHTML(t.id)}<b>${esc(t.name)}</b><span class="small">${t.cost} points · ${turnsFor(t)} turn${turnsFor(t) > 1 ? 's' : ''}${t.civ ? ` · ${esc(sysLabel(t.civ))} only` : ''}</span><span class="small muted">${esc(t.text)}</span></button>`).join('') || '<p>Nothing new to research until the next era.</p>'}</div>
+      <div class="tech-list">${avail.map(t => `<button class="tech ${civ.research === t.id ? 'on' : ''}" data-tech="${t.id}">${techArtHTML(t.id)}<b>${esc(t.name)}</b><span class="small">${t.cost} points · ${turnsFor(t)} turn${turnsFor(t) > 1 ? 's' : ''}${t.civ ? ` · ${esc(sysLabel(t.civ))} only` : ''}</span><span class="small muted">${esc(t.text)}</span></button>`).join('') || '<p>Nothing new to research until the next era. Grant Writing keeps your faculty busy.</p>'}
+      <button class="tech grants ${civ.research === 'grants' ? 'on' : ''}" data-tech="grants">${techArtHTML('grants')}<b>Grant Writing</b><span class="small">${game.grantInfo(game.state.player).cost} points · repeats until you pick an Advancement</span><span class="small">No new Advancement. Your faculty write grant proposals instead: each round brings in +$${game.grantInfo(game.state.player).money}M and +${game.grantInfo(game.state.player).prestige} Prestige${civ.grants ? ` (${civ.grants} so far)` : ''}.</span></button></div>
       <details><summary>Known (${known.length}) and later advancements</summary>
       <p class="small"><b>Known:</b> ${known.map(t => esc(t.name)).join(', ') || 'none yet'}</p>
       <p class="small"><b>Later:</b> ${upcoming.map(t => `${esc(t.name)} <span class="muted">(${t.year > game.state.year ? eras[Math.min(5, ['1946', '1966', '1982', '2000', '2020', '2026'].indexOf(String(t.year)))] || t.year : 'needs ' + t.req.map(r => techById(r).name).join(' + ')})</span>`).join(', ')}</p></details>`;

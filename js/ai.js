@@ -82,7 +82,7 @@ export function runAI(api, civId, notes) {
     const av = api.availableTechs(civId);
     const fav = pers.research.map(id => av.find(t => t.id === id)).find(Boolean);
     const pick = fav || av.sort((a, b) => a.cost - b.cost)[0];
-    if (pick) civ.research = pick.id;
+    if (pick) civ.research = pick.id; else civ.research = 'grants';
   }
 
   // budget: answer protests with Financial Aid, otherwise drift back toward tuition

@@ -100,7 +100,7 @@ const TECH_MOTIF = {
   progprior: 'checklist', hedgefund: 'stocks', regional: 'puzzle', legacy: 'crest', earlydecision: 'envelope', workforce: 'gear',
   dualenroll: 'bus', realignment: 'arrows', stadiumbubble: 'stadium', unified: 'network', transferguarantee: 'exchange', flagship: 'flag',
   extension: 'barn', jesuit: 'cross', sistermerger: 'merge', nationallab: 'atom', outofstate: 'pin', football: 'football',
-  dropdenom: 'nocross', denomfunding: 'crosscoins', onlineministry: 'steeple', defenselab: 'rocket', incubator: 'bulb', superbowl: 'tvball', ndea: 'satellite', urbanrenewal: 'bulldozer', researchpark: 'labpark', global: 'plane', promise: 'freecc',
+  dropdenom: 'nocross', grants: 'envelope', denomfunding: 'crosscoins', onlineministry: 'steeple', defenselab: 'rocket', incubator: 'bulb', superbowl: 'tvball', ndea: 'satellite', urbanrenewal: 'bulldozer', researchpark: 'labpark', global: 'plane', promise: 'freecc',
   windfall: 'coinsmed', leadgen: 'phone', ninetyten: 'ninety', ivycovered: 'ivy', alumnirescue: 'lifebuoy', title3: 'scroll', megadonor: 'gift'
 };
 export const TECH_MOTIFS = TECH_MOTIF;
