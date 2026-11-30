@@ -72,6 +72,13 @@ async function start() {
     [2020, 'COVID Era', 'Zoom University, relief funds and generative AI. About 10 turns.'],
     [2026, 'The Cliff', 'Fewer high school graduates every year. A short game: about 7 turns.']
   ];
+  // "Starting you in 1982, at the Loan Era…": what a later start skips, in plain words
+  function quickIntro(year) {
+    const here = START_ERAS.find(e => e[0] === year), before = START_ERAS.filter(e => e[0] < year).map(e => `the ${e[1].replace(/^The /, '')}`);
+    const list = before.length > 1 ? `${before.slice(0, -1).join(', ')} and ${before[before.length - 1]}` : before[0];
+    return `<p>Starting you in <b>${year}</b>, at the beginning of the <b>${esc(here ? here[1].replace(/^The /, '') : '')}</b>.</p>
+      <p>The full game begins in 1946, after World War II. The game is playing out ${esc(list)} for you, so you take over a system with ${year - 1946} years of history behind it: campuses already built, rivals already grown.</p>`;
+  }
   function boot(savedState, setup = {}, quiet) {
     world.computeDevelopment(savedState ? savedState.year : setup.startYear || 1946);
     game = createGame(world, { saved: savedState, level: setup.level, civ: setup.civ, startYear: setup.startYear });
@@ -124,7 +131,7 @@ async function start() {
     if (pick.startYear > 1946) {
       // keep the title screen up (with a notice over it) while history plays out, so the old map never flashes by
       setTimeout(() => {
-        layer.innerHTML = `<div class="dialog"><div class="wtitle">Writing the history books…</div><div class="dbody"><p>Playing out ${pick.startYear - 1946} years of higher ed history, from 1946 to ${pick.startYear}. Your predecessors are making the decisions, and you take over in ${pick.startYear}.</p></div></div>`;
+        layer.innerHTML = `<div class="dialog"><div class="wtitle">Writing the history books…</div><div class="dbody">${quickIntro(pick.startYear)}</div></div>`;
         setTimeout(() => { layer.innerHTML = ''; boot(null, pick); closeTitle(); }, 3200); // let the notice be read before history plays out
       }, 0);
     } else { closeTitle(); boot(null, pick); }
