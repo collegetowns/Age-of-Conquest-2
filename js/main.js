@@ -124,7 +124,7 @@ async function start() {
     if (pick.startYear > 1946) {
       // keep the title screen up (with a notice over it) while history plays out, so the old map never flashes by
       setTimeout(() => {
-        layer.innerHTML = `<div class="dialog"><div class="wtitle">Writing the history books…</div><div class="dbody"><p>Playing out ${pick.startYear - 1946} years of higher ed history. This takes a few seconds.</p></div></div>`;
+        layer.innerHTML = `<div class="dialog"><div class="wtitle">Writing the history books…</div><div class="dbody"><p>Playing out ${pick.startYear - 1946} years of higher ed history, from 1946 to ${pick.startYear}. Your predecessors are making the decisions, and you take over in ${pick.startYear}.</p></div></div>`;
         setTimeout(() => { layer.innerHTML = ''; boot(null, pick); closeTitle(); }, 3200); // let the notice be read before history plays out
       }, 0);
     } else { closeTitle(); boot(null, pick); }
