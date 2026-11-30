@@ -27,11 +27,11 @@ export const CIVS = {
     pitch: 'Two state colleges in the Deep South that are really football teams. Philanthropy, aggression and game-day Prestige: +1 a turn for every campus of size 5+, +2 more for each Football Stadium.',
     intro: 'You run <b>{home}</b>, a sleepy state college with a very loud football coach, and its conference rival down the road. Game day is your reputation: every campus of size 5 or more adds +1 Prestige a turn, and every Football Stadium +2 more.' },
   uc: { name: 'California Collective', color: '#2563eb',
-    campusNames: ['Barstow', 'Needles', 'Palm Springs', 'Lodi', 'Orange County', 'Bay Area', 'Southern California', 'Sierra Nevada', 'Temecula', 'Sonoma', 'Napa Valley', 'Solvang', 'Weed', 'Blythe', 'Truckee', 'Eureka', 'Coalinga', 'Yreka'], namesThen: 'beach',
+    campusNames: ['Barstow', 'Needles', 'Palm Springs', 'Lodi', 'Orange County', 'Bay Area', 'Southern California', 'Sierra Nevada', 'Temecula', 'Sonoma', 'Napa Valley', 'Solvang', 'Weed', 'Blythe', 'Truckee', 'Eureka', 'Coalinga', 'Yreka'], namesThen: 'beach', namePlaces: { 'Barstow': [34.9, -117.02], 'Needles': [34.85, -114.61], 'Palm Springs': [33.83, -116.55], 'Lodi': [38.13, -121.27], 'Orange County': [33.72, -117.83], 'Bay Area': [37.8, -122.27], 'Southern California': [34.07, -118.44], 'Sierra Nevada': [38.6, -120.4], 'Temecula': [33.49, -117.15], 'Sonoma': [38.29, -122.46], 'Napa Valley': [38.3, -122.29], 'Solvang': [34.6, -120.14], 'Weed': [41.42, -122.39], 'Blythe': [33.61, -114.6], 'Truckee': [39.33, -120.18], 'Eureka': [40.8, -124.16], 'Coalinga': [36.14, -120.36], 'Yreka': [41.73, -122.63] },
     pitch: 'California public higher ed. Grows fast with the Master Plan; the name changes as it goes.',
     intro: 'You run <b>{home}</b>, one of California\'s small state colleges, and a sister campus in the south. A Master Plan is coming.' },
   landgrant: { name: 'Land-Grant Flagships', color: '#a16207',
-    campusNames: ['Prairie State', 'Sooner State', 'Hoosier State', 'Sunflower State', 'Cornhusker State', 'Show-Me State', 'Badger State', 'Gopher State', 'Peace Garden State', 'Hawkeye State', 'Buckeye State', 'Great Lakes State', 'Mount Rushmore State', 'Treasure State', 'Centennial State', 'Equality State', 'Lone Star State', 'Bluegrass State', 'Volunteer State', 'Natural State', 'Pelican State', 'Magnolia State', 'Yellowhammer State', 'Peach State', 'Sunshine State', 'Palmetto State', 'Tar Heel State', 'Old Dominion', 'Mountain State', 'Keystone State', 'Empire State', 'Garden State', 'First State', 'Old Line State', 'Constitution State', 'Ocean State', 'Bay State', 'Green Mountain State', 'Granite State', 'Pine Tree State', 'Gem State', 'Beaver State', 'Evergreen State', 'Silver State', 'Beehive State', 'Grand Canyon State', 'Land of Enchantment', 'Golden State', 'Aloha State', 'Last Frontier'],
+    campusNames: ['Prairie State', 'Sooner State', 'Hoosier State', 'Sunflower State', 'Cornhusker State', 'Show-Me State', 'Badger State', 'Gopher State', 'Peace Garden State', 'Hawkeye State', 'Buckeye State', 'Great Lakes State', 'Mount Rushmore State', 'Treasure State', 'Centennial State', 'Equality State', 'Lone Star State', 'Bluegrass State', 'Volunteer State', 'Natural State', 'Pelican State', 'Magnolia State', 'Yellowhammer State', 'Peach State', 'Sunshine State', 'Palmetto State', 'Tar Heel State', 'Old Dominion', 'Mountain State', 'Keystone State', 'Empire State', 'Garden State', 'First State', 'Old Line State', 'Constitution State', 'Ocean State', 'Bay State', 'Green Mountain State', 'Granite State', 'Pine Tree State', 'Gem State', 'Beaver State', 'Evergreen State', 'Silver State', 'Beehive State', 'Grand Canyon State', 'Land of Enchantment', 'Golden State', 'Aloha State', 'Last Frontier'], namePlaces: { 'Prairie State': [40.0, -89.2], 'Sooner State': [35.6, -97.5], 'Hoosier State': [39.9, -86.3], 'Sunflower State': [38.5, -98.4], 'Cornhusker State': [41.5, -99.8], 'Show-Me State': [38.4, -92.5], 'Badger State': [44.6, -89.9], 'Gopher State': [46.3, -94.3], 'Peace Garden State': [47.5, -100.5], 'Hawkeye State': [42.0, -93.5], 'Buckeye State': [40.3, -82.8], 'Great Lakes State': [43.6, -84.7], 'Mount Rushmore State': [44.4, -100.2], 'Treasure State': [47.0, -109.6], 'Centennial State': [39.0, -105.5], 'Equality State': [43.0, -107.5], 'Lone Star State': [31.0, -99.3], 'Bluegrass State': [37.5, -85.3], 'Volunteer State': [35.8, -86.3], 'Natural State': [34.9, -92.4], 'Pelican State': [31.0, -92.0], 'Magnolia State': [32.7, -89.7], 'Yellowhammer State': [32.8, -86.8], 'Peach State': [32.7, -83.4], 'Sunshine State': [28.6, -82.4], 'Palmetto State': [33.9, -80.9], 'Tar Heel State': [35.5, -79.4], 'Old Dominion': [37.5, -78.8], 'Mountain State': [38.6, -80.6], 'Keystone State': [40.9, -77.8], 'Empire State': [42.9, -75.5], 'Garden State': [40.2, -74.6], 'First State': [39.0, -75.5], 'Old Line State': [39.0, -76.8], 'Constitution State': [41.6, -72.7], 'Ocean State': [41.7, -71.5], 'Bay State': [42.3, -71.8], 'Green Mountain State': [44.0, -72.7], 'Granite State': [43.7, -71.6], 'Pine Tree State': [45.4, -69.2], 'Gem State': [44.4, -114.6], 'Beaver State': [43.9, -120.6], 'Evergreen State': [47.4, -120.5], 'Silver State': [39.3, -116.6], 'Beehive State': [39.3, -111.7], 'Grand Canyon State': [34.3, -111.7], 'Land of Enchantment': [34.4, -106.1], 'Golden State': [37.2, -119.5] },
     pitch: 'Agricultural and mechanical colleges on the Great Plains that become state flagships. Start with two campuses; each Science Building adds +2 Prestige a turn and each Tech Transfer Office +1.',
     intro: 'You run <b>{home}</b>, an agricultural and mechanical college on the Great Plains, and a second A&M campus to the south. Federal research is your reputation: every Science Building adds +2 Prestige a turn, every Tech Transfer Office +1.' },
   catholic: { name: 'Catholic Colleges', color: '#6d28d9',
@@ -47,7 +47,7 @@ export const CIVS = {
     pitch: 'Small Christian colleges on hopeful Texas hilltops. Capped at size 16 unless they start a football program.',
     intro: 'You run <b>{home}</b>, a small Bible college on a Texas hilltop.' },
   tech: { name: 'Tech Institutes', color: '#dc2626',
-    campusNames: ['Three Rivers', 'Steel Valley', 'Ohio Valley', 'Iron Range', 'Rust Belt', 'Allegheny Plateau', 'Great Lakes', 'Coal Hollow', 'Monongahela', 'Cuyahoga', 'Kanawha', 'Wabash', 'Lackawanna', 'Susquehanna', 'Erie', 'Genesee'], namesThen: 'place',
+    campusNames: ['Three Rivers', 'Steel Valley', 'Ohio Valley', 'Iron Range', 'Rust Belt', 'Allegheny Plateau', 'Great Lakes', 'Coal Hollow', 'Monongahela', 'Cuyahoga', 'Kanawha', 'Wabash', 'Lackawanna', 'Susquehanna', 'Erie', 'Genesee'], namesThen: 'place', namePlaces: { 'Three Rivers': [40.44, -80.0], 'Steel Valley': [40.4, -79.9], 'Ohio Valley': [40.06, -80.72], 'Iron Range': [47.5, -92.5], 'Rust Belt': [41.5, -81.69], 'Allegheny Plateau': [41.0, -78.5], 'Great Lakes': [42.89, -78.88], 'Coal Hollow': [37.8, -81.5], 'Monongahela': [39.63, -79.95], 'Cuyahoga': [41.3, -81.6], 'Kanawha': [38.35, -81.63], 'Wabash': [40.42, -86.91], 'Lackawanna': [41.41, -75.66], 'Susquehanna': [40.27, -76.88], 'Erie': [42.13, -80.08], 'Genesee': [43.16, -77.61] },
     pitch: 'Engineering schools that start as polytechnics and end as three- and four-letter brands. Start with two campuses; each Science Building adds +2 Prestige a turn.',
     intro: 'You run <b>{home}</b>, a polytechnic in Pittsburgh where the steel mills still smoke, and a second campus in the hills to the south. Your labs are your reputation: every Science Building adds +2 Prestige a turn.' },
   online: { name: 'Online Mega U', label: 'Online Mega U', color: '#06b6d4',
@@ -318,12 +318,25 @@ export function createGame(world, opts = {}) {
   }
   // Campus names never repeat: after the list runs out, new names mix the words of the old ones
   // ("The Nittany Buckeyes", "Cedar Ridge"), then add a place word ("Ravenscroft Glen").
-  function nextCampusName(civ) {
+  // latitude/longitude → map u,v (fitted to the map's metros; within about a hex across the continent)
+  const LL_U = [232.182541, 1.989135, -1.800442, -0.017826, 0.000458, 0.001026], LL_V = [31.205951, -1.22299, -1.812213, -0.000573, -0.00642, 0.002442];
+  const llToUV = (lat, lon) => { const t = [1, lon, lat, lon * lat, lon * lon, lat * lat]; return [t.reduce((a, x, i) => a + x * LL_U[i], 0), t.reduce((a, x, i) => a + x * LL_V[i], 0)]; };
+  // the unused name whose real place is nearest this hex (Bay Area in the north, Temecula in the south…)
+  function nearestName(names, places, hex, used) {
+    if (!places || !hex) return null;
+    const [u, v] = world.uv(...hex); let best = null, bd = Infinity;
+    names.forEach(n => { const p = places[n.replace(/ Beach$/, '')]; if (!p || used.has(n)) return; const [pu, pv] = llToUV(...p); const d = Math.hypot(pu - u, pv - v); if (d < bd) { bd = d; best = n; } });
+    return best;
+  }
+  function nextCampusName(civ, hex) {
     const list = CIVS[civ].campusNames, c = state.civs[civ];
     const used = new Set(state.campuses.map(x => x.base).concat(state.usedNames || []));
     const take = n => { (state.usedNames = state.usedNames || []).push(n); return n; };
+    const places = CIVS[civ].namePlaces;
+    { const n = nearestName(list, places, hex, used); if (n) return take(n); }
     while (c.named < list.length) { const n = list[c.named++]; if (!used.has(n)) return take(n); }
     const then = CIVS[civ].namesThen;
+    if (then === 'beach') { const n = nearestName(list.map(x => x + ' Beach'), places, hex, used); if (n) return take(n); }
     if (then === 'beach') for (const n0 of list) { const n = n0 + ' Beach'; if (!used.has(n)) return take(n); } // Barstow Beach, Needles Beach…
     if (then === 'catholic') { // mix the saints, the places and the titles: St. Brendan of the Prairie, Our Lady of the Lakes, The Catholic College of the Prairie
       const saints = ['Brendan', 'Expeditus', 'Isidore', 'Cuthbert', 'Scholastica'], places = ['the Prairie', 'the Lakes'];
@@ -343,7 +356,7 @@ export function createGame(world, opts = {}) {
   const addCampus = (civ, hex, size = 1, fixedName) => {
     const c = state.civs[civ];
     let base = null;
-    if (!fixedName) base = civ === 'directional' ? directionalBase(hex) : nextCampusName(civ);
+    if (!fixedName) base = civ === 'directional' ? directionalBase(hex) : nextCampusName(civ, hex);
     const cp = { id: state.nextId++, civ, base, name: fixedName || '', hex, size, growth: 0, store: 0, build: 'u:recruiter', buildings: [], founded: state.year, drained: {}, distress: 0, integrate: 0 };
     cp.build = INDEPENDENT.includes(civ) ? 'u:adjuncts' : 'b:library';
     cp.name = fixedName || fullName(cp);
@@ -898,7 +911,7 @@ export function createGame(world, opts = {}) {
     if (u.type !== 'committee') return { ok: false, why: 'Only a Founding Committee can found a campus.' };
     if (world.isWater(...u.hex)) return { ok: false, why: 'Not on water.' };
     const close = state.campuses.find(c => world.distHex(c.hex, u.hex) < MIN_CAMPUS_GAP);
-    if (close) return { ok: false, why: `Too close to ${close.name}. Campuses need some room.` };
+    if (close) return { ok: false, why: `Too close to ${close.name}. Campuses need room: move the Founding Committee at least ${Math.ceil(MIN_CAMPUS_GAP)} hexes away from any campus.` };
     const cap = CIVS[u.civ] && CIVS[u.civ].campusCap;
     if (cap && state.campuses.filter(c => c.civ === u.civ).length >= cap) return { ok: false, why: `The ${CIVS[u.civ].name} never grows past ${cap} campuses. Exclusivity is the point.` };
     return { ok: true };

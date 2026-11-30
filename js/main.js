@@ -18,7 +18,7 @@ import { BASE } from './render.js';
 const SAVE_KEY = 'aoc2-save-v1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const CONCEPTS = `<table>
+const CONCEPTS = `<p class="homage"><b>An homage to Civilization II.</b> Higher Ed: Age of Conquest II borrows its bones from Sid Meier's <i>Civilization II</i> (MicroProse, 1996): the hex map, the city screen, the advisors and the Wonders. Where a rule works like Civ II, this page says so.</p><table>
   <tr><th>Students, Funding, Philanthropy, Prestige</th><td>Civ II's food, shields, trade and culture. Students grow campuses, Funding builds things, Philanthropy pay the bills, Prestige multiplies everything and wins rankings.</td></tr>
   <tr><th>Recruitment Territory</th><td>The hexes a campus draws from (Civ II's city radius). It works one extra hex per size. The Recruitment Office and Parking Structure enlarge it.</td></tr>
   <tr><th>City, Suburbs, Rural, No Man's Land</th><td>The development layer. It sprawls each era, as metros grew after the war, and the Enrollment Cliff thins it in the Northeast and Midwest.</td></tr>
@@ -125,7 +125,7 @@ async function start() {
       // keep the title screen up (with a notice over it) while history plays out, so the old map never flashes by
       setTimeout(() => {
         layer.innerHTML = `<div class="dialog"><div class="wtitle">Writing the history books…</div><div class="dbody"><p>Playing out ${pick.startYear - 1946} years of higher ed history. This takes a few seconds.</p></div></div>`;
-        setTimeout(() => { layer.innerHTML = ''; boot(null, pick); closeTitle(); }, 1100); // let the notice breathe before history plays out
+        setTimeout(() => { layer.innerHTML = ''; boot(null, pick); closeTitle(); }, 3200); // let the notice be read before history plays out
       }, 0);
     } else { closeTitle(); boot(null, pick); }
   }
@@ -161,6 +161,7 @@ async function start() {
         else if (v === 'feedback') feedbackDialog();
       } });
     $('title-info').textContent = '';
+    document.documentElement.classList.remove('booting');
   }
   // ----- beta feedback: like the Urbanism Tool Trophy Case suggestion box, it opens the player's Gmail or email app with the note filled in -----
   const FEEDBACK_TO = 'bW9jLmxpYW1nQHJla2NvbHBwYSs1NTVuZWxsYW1uYXly'; // the College Towns inbox, lightly encoded
@@ -352,22 +353,22 @@ async function start() {
     const u = ui.active; if (!u) return;
     if (kind === 'found') {
       const res = game.found(u);
-      if (!res.ok) { setStatus(res.why); return; }
+      if (!res.ok) { notice(res.why); return; }
       sfx('found');
       showEvents([{ sound: 'none', title: 'A new campus', text: `<p><b>${esc(res.campus.name)}</b> opens its doors (${game.campusType(res.campus)}).</p>` }]);
       ui.active = null; afterAction();
     } else if (kind === 'landscape' || kind === 'road') {
-      if (u.type !== 'groundskeepers') { setStatus('Only Groundskeepers landscape.'); return; }
-      const res = game.startLandscape(u); if (!res.ok) { setStatus(res.why); return; }
+      if (u.type !== 'groundskeepers') { notice('Only Groundskeepers landscape.'); return; }
+      const res = game.startLandscape(u); if (!res.ok) { notice(res.why); return; }
       setStatus(`Groundskeepers start landscaping (${u.taskLeft} turns). The tile will give +1 Students when a campus works it.`);
       ui.active = null; afterAction();
     } else if (kind === 'poach') {
-      if (u.type !== 'recruiter') { setStatus('Only Admissions Recruiters poach students.'); return; }
+      if (u.type !== 'recruiter') { notice('Only Admissions Recruiters poach students.'); return; }
       const t = game.adjacentRivals(u)[0];
       if (!t) { setStatus('Move next to a rival campus first.'); return; }
       const res = game.poach(u, t);
       if (!res.ok && res.needsWar) { askDeclare(res.needsWar, () => order('poach')); return; }
-      if (!res.ok) { setStatus(res.why); return; }
+      if (!res.ok) { notice(res.why); return; }
       setStatus(`Your recruiters poach ${res.amt} students' worth of growth from ${t.name}${res.home ? `; ${res.home.name} gains ${Math.ceil(res.amt / 2)}` : ''}. Keep it up and it will become Distressed.`);
       ui.active = null;
       if (res.distressed) { delete t._new; showEvents([distressEvent(t)], () => afterAction()); return; }
@@ -474,7 +475,7 @@ async function start() {
         <p>${mine ? `Your campus <b>${esc(cp ? cp.name : '')}</b> completes` : `<b>${esc(cp ? cp.name : 'A rival campus')}</b> (${esc(sysLabel(e.civ))}) completes`} <b>${esc(w.name)}</b>.</p>
         <p class="small">${esc(w.about)}</p></div>`,
       onOpen: el => { const c = el.querySelector('canvas[data-wonder]'); if (c) drawWonderArt(c, c.dataset.wonder); if (cp) { R.centerOn(...cp.hex); R.draw(); } },
-      buttons: [{ label: 'Splendid' }] };
+      buttons: [{ label: mine ? 'Wondrous' : 'Good for them' }] };
   }
   function eraEvent(e) {
     return { ...e, wide: true, sound: 'era', text: `<div class="wonder-bulletin"><canvas class="wonder-art" data-era-art="${esc(e.era)}"></canvas><h3>${esc(e.era)}</h3></div>${e.text}`,
@@ -546,7 +547,7 @@ async function start() {
     const u = ui.active; endGotoMode(); if (!u || !hex) return;
     if (u.hex[0] === hex[0] && u.hex[1] === hex[1]) { setStatus('Already there.'); renderSelection(); R.draw(); return; }
     const res = game.setGoto(u, hex);
-    if (!res.ok) { setStatus(res.why); renderSelection(); R.draw(); return; }
+    if (!res.ok) { notice(res.why); renderSelection(); R.draw(); return; }
     const name = UNITS[u.type].name;
     const evs = game.advance(u);
     refreshStatus(); save();
@@ -558,14 +559,14 @@ async function start() {
   function moveActive(target) {
     target = [...target];
     const u = ui.active; if (!u) return;
-    if (u.task) { setStatus(u.task === 'landscape' ? 'These Groundskeepers are busy landscaping.' : 'These Groundskeepers are busy building a road.'); return; }
+    if (u.task) { notice(u.task === 'landscape' ? 'These Groundskeepers are busy landscaping.' : 'These Groundskeepers are busy building a road.'); return; }
     u.goal = null;
     const rival = game.campusAt(...target), foes = game.enemyUnitsAt(u.civ, ...target);
     if ((rival && rival.civ !== u.civ) || foes.length) {
       if (world.distHex(u.hex, target) <= 1.05) {
         const chk = game.canAttack(u, target);
         if (!chk.ok && chk.needsWar) { askDeclare(chk.needsWar, () => moveActive(target)); return; }
-        if (!chk.ok) { setStatus(chk.why); return; }
+        if (!chk.ok) { notice(chk.why); return; }
         if (ui.busy) return;
         const pre = battleInfo(u, target);
         if (pre.odds < 0.35) advise('long-odds', `Those are long odds: <b>${Math.round(pre.odds * 100)}%</b>. Attack with several personnel in a row; every fight leaves the defenders Shaken, so later attackers do better.`);
@@ -725,6 +726,10 @@ async function start() {
     ui.campus = null;
     refreshStatus(); save();
     const text = notes.filter(n => typeof n === 'string');
+    { // a history event on the same turn as a new era goes inside the era bulletin (one picture, one popup)
+      const eraEv = events.find(e => e.era);
+      if (eraEv) for (let i = events.length - 1; i >= 0; i--) { const e = events[i]; if (e.history && e.text && e !== eraEv) { eraEv.text += `<h4 class="era-sub">${esc(e.title)}</h4>${e.text}`; events.splice(i, 1); } }
+    }
     { // history bulletins: full popups only for events that touch your system (View menu: all / mine / off); the rest are one line
       const mode = prefs.bulletins || 'mine', P = game.state.player;
       for (let i = events.length - 1; i >= 0; i--) {
@@ -906,7 +911,7 @@ async function start() {
       el.querySelectorAll('input[name="gov"]').forEach(r => r.addEventListener('change', () => {
         const res = game.setGov(game.state.player, r.value);
         if (res.ok) { setStatus(`The board names an Interim President while you move to ${GOVS[r.value].name}.`); refreshStatus(); save(); }
-        else if (res.why) setStatus(res.why);
+        else if (res.why) notice(res.why);
       }));
     } }]);
   }
@@ -990,7 +995,7 @@ async function start() {
       onChange: () => { refreshStatus(); save(); renderSelection(); R.draw(); },
       onClose: closeCampus,
       onPick: (c, key) => { tutFlag('picked'); productionAdvice(c, key); },
-      onHire: (c, r) => { if (!r.ok) { setStatus(r.why); return; } setStatus(`${c.name} hires a ${UNITS[r.type].name} for $${r.cost.toFixed(2)}M. Waiting for HR paperwork to clear: they report for work next turn.`); hireAdvice(c, r.type); },
+      onHire: (c, r) => { if (!r.ok) { notice(r.why); return; } setStatus(`${c.name} hires a ${UNITS[r.type].name} for $${r.cost.toFixed(2)}M. Waiting for HR paperwork to clear: they report for work next turn.`); hireAdvice(c, r.type); },
       onActivate: u => { closeCampus(); u.sentry = false; u._skipOnce = false; ui.active = u; ui.campus = null; setStatus(`${UNITS[u.type].name} awaiting orders.`); renderSelection(); R.draw(); },
       onSwitch: d => { const mine = myCampuses(); const i = mine.indexOf(cp); closeCampus(); openCampus(mine[(i + d + mine.length) % mine.length]); } });
   }
@@ -1342,7 +1347,7 @@ async function start() {
     resign: () => resignDialog(),
     tutorial: () => { if (ui.title) return; prefs.tutorialDone = false; savePrefs(); tutStart(); },
     credits: () => dialog('About and credits', `
-      <p><b>Higher Ed: Age of Conquest II</b>, a Civ II–inspired strategy game about American higher education, from <a href="https://www.collegetowns.org" target="_blank" rel="noopener">College Towns</a>.</p>
+      <p><b>Higher Ed: Age of Conquest II</b> is a strategy game about American higher education from <a href="https://www.collegetowns.org" target="_blank" rel="noopener">College Towns</a>, made as an homage to Sid Meier's <i>Civilization II</i> (MicroProse, 1996).</p>
       <p><b>The articles behind the game</b></p><div class="reading-list ts-reading-inline">${readingLinks()}</div>
       <p>Title type: <b>Versa</b> by James Lewis, used under its license.</p>
       <p>Map built from US Census boundaries (us-atlas) and Natural Earth (world-atlas). All pixel art and names are original parody.</p>
@@ -1363,6 +1368,15 @@ async function start() {
     const h = ui.statusHold;
     const full = h && h.until > Date.now() && t !== h.text ? `${h.text}   ·   ${t}` : t;
     $('statusbar').textContent = full; $('statusbar').title = full;
+  }
+  // Why something didn't happen: a notice at the top of the map for a few seconds (and in the status bar)
+  function notice(t) {
+    if (!t) return;
+    let el = document.getElementById('notice');
+    if (!el) { el = document.createElement('div'); el.id = 'notice'; el.setAttribute('role', 'status'); $('map-pane').appendChild(el); }
+    el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    clearTimeout(notice._t); notice._t = setTimeout(() => el.classList.remove('show'), 4500);
+    flashStatus(t, false); sfx('click');
   }
   function flashStatus(t, good) {
     ui.statusHold = { text: t, until: Date.now() + 6000 };
