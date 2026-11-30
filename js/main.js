@@ -18,7 +18,7 @@ import { BASE } from './render.js';
 const SAVE_KEY = 'aoc2-save-v1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const CONCEPTS = `<p class="homage"><b>An homage to Civilization II.</b> Higher Ed: Age of Conquest II borrows its bones from Sid Meier's <i>Civilization II</i> (MicroProse, 1996): the hex map, the city screen, the advisors and the Wonders. Where a rule works like Civ II, this page says so.</p><table>
+const CONCEPTS = `<p class="homage"><b>An homage to Civilization II.</b> Higher Ed: Age of Conquest II is an homage and an ode to Sid Meier's <i>Civilization II</i> (MicroProse, 1996). It parodies that game's windows, menus, advisors and Wonders, with higher ed in place of empires. Where a rule works like Civ II, this page says so.</p><table>
   <tr><th>Students, Funding, Philanthropy, Prestige</th><td>Civ II's food, shields, trade and culture. Students grow campuses, Funding builds things, Philanthropy pay the bills, Prestige multiplies everything and wins rankings.</td></tr>
   <tr><th>Recruitment Territory</th><td>The hexes a campus draws from (Civ II's city radius). It works one extra hex per size. The Recruitment Office and Parking Structure enlarge it.</td></tr>
   <tr><th>City, Suburbs, Rural, No Man's Land</th><td>The development layer. It sprawls each era, as metros grew after the war, and the Enrollment Cliff thins it in the Northeast and Midwest.</td></tr>
