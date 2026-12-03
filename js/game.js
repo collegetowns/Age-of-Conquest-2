@@ -1279,7 +1279,7 @@ export function createGame(world, opts = {}) {
   // Status with each rival: unmet → neutral (no treaty) / competition (war) / ceasefire / peace.
   // AI-to-AI rivalry is unchanged: rivals compete with each other as before.
   const DIPLO_FREE = ['barb', 'ivyplus', 'megau']; // raiders and Ivy Plus independents have no diplomats
-  const STATUS = { unmet: 'Not met', neutral: 'No treaty', competition: 'Competition', ceasefire: 'Ceasefire', peace: 'Peace Accord' };
+  const STATUS = { unmet: 'Not met', neutral: 'No agreement', competition: 'Competition', ceasefire: 'No-Poach Agreement', peace: 'Consortium Agreement' };
   function relOf(civ) {
     state.diplo = state.diplo || {};
     if (!state.diplo[civ]) {
@@ -1340,35 +1340,35 @@ export function createGame(world, opts = {}) {
     const P = state.player, r = relOf(civ), me = state.civs[P], them = state.civs[civ], name = sysLabel(civ);
     const rep = state.reputation ?? 100, theirStr = strengthOf(civ), myStr = strengthOf(P);
     r.lastTalk = state.year;
-    if (kind === 'declare') { const d = declare(civ); return { ok: true, text: `You declare Competition with ${name}.${d.broke ? ` Breaking the treaty costs you reputation: other presidents will remember.` : ''}` }; }
+    if (kind === 'declare') { const d = declare(civ); return { ok: true, text: `You declare Competition with ${name}.${d.broke ? ` Breaking the agreement costs you reputation: other presidents will remember.` : ''}` }; }
     if (kind === 'ceasefire') {
       const yes = r.attitude > -45 && (theirStr < myStr * 1.3 || state.year - r.since >= 8) && rep >= 20;
-      if (yes) { setStatus(civ, 'ceasefire'); r.attitude += 5; return { ok: true, text: `${name} agrees to a Ceasefire for 8 years (4 turns). Sign a Peace Accord before it runs out, or Competition resumes.` }; }
+      if (yes) { setStatus(civ, 'ceasefire'); r.attitude += 5; return { ok: true, text: `${name} agrees to a No-Poach Agreement for 8 years (4 turns). Sign a Consortium Agreement before it runs out, or Competition resumes.` }; }
       return { ok: false, text: `${name} refuses. "We like our chances."` };
     }
     if (kind === 'peace') {
       const yes = r.attitude >= 10 && rep >= 40;
-      if (yes) { setStatus(civ, 'peace'); r.attitude += 10; return { ok: true, text: `${name} signs a Peace Accord. Neither of you will poach or attack the other, unless someone breaks the treaty.` }; }
-      return { ok: false, text: `${name} isn't ready for peace${rep < 40 ? ': your reputation for breaking treaties precedes you' : ' yet. Try a gift or a research exchange first'}.` };
+      if (yes) { setStatus(civ, 'peace'); r.attitude += 10; return { ok: true, text: `${name} signs a Consortium Agreement. Neither of you will poach or attack the other, unless someone breaks the agreement.` }; }
+      return { ok: false, text: `${name} isn't ready for a Consortium Agreement${rep < 40 ? ': your reputation for breaking agreements precedes you' : ' yet. Try a joint grant or a faculty exchange first'}.` };
     }
     if (kind === 'gift') {
       const amt = giftAmount();
-      if (me.treasury < amt) return { ok: false, text: 'You can\'t spare a gift right now.' };
+      if (me.treasury < amt) return { ok: false, text: 'You can\'t spare a joint grant right now.' };
       me.treasury = +(me.treasury - amt).toFixed(2); them.treasury = +(them.treasury + amt).toFixed(2);
       r.attitude += 12;
-      return { ok: true, text: `You send ${name} $${amt.toFixed(2)}M. Their president is pleased.` };
+      return { ok: true, text: `You fund a $${amt.toFixed(2)}M joint grant with ${name}. Their president is pleased.` };
     }
     if (kind === 'techswap') {
       const give = techsOnlyIn(P, civ), get = techsOnlyIn(civ, P);
       if (!give.length || !get.length) return { ok: false, text: !get.length ? `${name} knows nothing you don't.` : `You have no research ${name} wants.` };
-      if (r.attitude < -10) return { ok: false, text: `${name} won't share research with you.` };
+      if (r.attitude < -10) return { ok: false, text: `${name} won't do a faculty exchange with you.` };
       const g = get[0], t = give[0];
       learn(P, g, []); learn(civ, t, []); r.attitude += 5;
-      return { ok: true, text: `Research exchange: you get <b>${techById(g).name}</b>; ${name} gets <b>${techById(t).name}</b>.` };
+      return { ok: true, text: `Faculty exchange: you get <b>${techById(g).name}</b>; ${name} gets <b>${techById(t).name}</b>.` };
     }
     if (kind === 'demand') {
       const amt = +(Math.max(0.2, them.treasury * 0.15)).toFixed(2);
-      if (myStr > theirStr * 1.5 && them.treasury >= amt) { them.treasury = +(them.treasury - amt).toFixed(2); me.treasury = +(me.treasury + amt).toFixed(2); r.attitude -= 20; return { ok: true, text: `${name} pays $${amt.toFixed(2)}M to keep the peace, and won't forget it.` }; }
+      if (myStr > theirStr * 1.5 && them.treasury >= amt) { them.treasury = +(them.treasury - amt).toFixed(2); me.treasury = +(me.treasury + amt).toFixed(2); r.attitude -= 20; return { ok: true, text: `${name} settles the trademark dispute for $${amt.toFixed(2)}M, and won't forget it.` }; }
       r.attitude -= 15;
       if (r.attitude < -30 && r.status !== 'competition') { setStatus(civ, 'competition'); return { ok: false, text: `"How dare you." ${name} declares Competition.` }; }
       return { ok: false, text: `${name} refuses to pay.` };
@@ -1390,16 +1390,16 @@ export function createGame(world, opts = {}) {
       const base = Math.round(20 - pers.aggression * 40);
       r.attitude += Math.sign(base - r.attitude) + (r.status === 'peace' ? 1 : 0);
       r.attitude = Math.max(-100, Math.min(100, r.attitude));
-      if (r.status === 'ceasefire' && --r.ceaseLeft <= 0) { setStatus(id, 'competition'); events.push({ title: `Ceasefire over: ${sysLabel(id)}`, text: `<p>The Ceasefire with <b>${sysLabel(id)}</b> has run out without a Peace Accord. You are back in Competition.</p>` }); return; }
+      if (r.status === 'ceasefire' && --r.ceaseLeft <= 0) { setStatus(id, 'competition'); events.push({ title: `No-Poach Agreement over: ${sysLabel(id)}`, text: `<p>The No-Poach Agreement with <b>${sysLabel(id)}</b> has run out without a Consortium Agreement. You are back in Competition.</p>` }); return; }
       if (talked || state.year - r.lastTalk < 8 || state.year < lv.safeUntil) return;
       const theirStr = strengthOf(id), myStr = strengthOf(P), years = state.year - r.since;
       const hungry = pers.aggression * lv.aggr;
       let talk = null;
-      if (r.status === 'competition' && years >= 6 && (r.attitude > -30 || theirStr < myStr)) talk = { kind: 'ceasefire', text: `"This competition is costing us both. A Ceasefire?"` };
-      else if ((r.status === 'neutral' || r.status === 'ceasefire') && r.attitude >= 25 && (state.reputation ?? 100) >= 50) talk = { kind: 'peace', text: `"We'd like a Peace Accord: no poaching, no takeovers, between friends."` };
+      if (r.status === 'competition' && years >= 6 && (r.attitude > -30 || theirStr < myStr)) talk = { kind: 'ceasefire', text: `"This competition is costing us both. A No-Poach Agreement?"` };
+      else if ((r.status === 'neutral' || r.status === 'ceasefire') && r.attitude >= 25 && (state.reputation ?? 100) >= 50) talk = { kind: 'peace', text: `"We'd like a Consortium Agreement: no poaching, no takeovers, between friends."` };
       else if (r.status === 'neutral' && state.year >= 1960 && hungry > 0.45 && theirStr > myStr * 1.2 && state.civs[P].treasury > 1 && state.year - r.demanded >= 16 && Math.random() < 0.5) {
         const amt = +(Math.max(0.3, state.civs[P].treasury * 0.15)).toFixed(2); r.demanded = state.year;
-        talk = { kind: 'tribute', amount: amt, text: `"Your campuses look... vulnerable. Pay us $${amt.toFixed(2)}M in consulting fees and we'll look elsewhere."` };
+        talk = { kind: 'tribute', amount: amt, text: `"Your new logo looks an awful lot like ours. Pay us $${amt.toFixed(2)}M to settle the trademark dispute, or we take this to court, and our recruiters come for your campuses."` };
       }
       else if (r.status === 'neutral' && state.year >= 1960 && Math.random() < hungry * 0.3 * (r.attitude < 0 ? 2 : 0.6) + (lv.aggr >= 1.1 ? 0.15 : 0) && theirStr > myStr * 0.8) talk = { kind: 'war', text: `"Your students would be happier with us." ${sysLabel(id)} declares Competition!` };
       if (!talk) return;
@@ -1411,10 +1411,10 @@ export function createGame(world, opts = {}) {
   // Your answer to a rival's approach.
   function answer(talk, yes) {
     const r = relOf(talk.civ), name = sysLabel(talk.civ), me = state.civs[state.player];
-    if (talk.kind === 'ceasefire') { if (yes) { setStatus(talk.civ, 'ceasefire'); r.attitude += 5; return `Ceasefire with ${name} for 8 years.`; } r.attitude -= 5; return `You keep competing with ${name}.`; }
-    if (talk.kind === 'peace') { if (yes) { setStatus(talk.civ, 'peace'); r.attitude += 10; return `Peace Accord with ${name}.`; } r.attitude -= 10; return `You turn down ${poss(name)} offer.`; }
+    if (talk.kind === 'ceasefire') { if (yes) { setStatus(talk.civ, 'ceasefire'); r.attitude += 5; return `No-Poach Agreement with ${name} for 8 years.`; } r.attitude -= 5; return `You keep competing with ${name}.`; }
+    if (talk.kind === 'peace') { if (yes) { setStatus(talk.civ, 'peace'); r.attitude += 10; return `Consortium Agreement with ${name}.`; } r.attitude -= 10; return `You turn down ${poss(name)} offer.`; }
     if (talk.kind === 'tribute') {
-      if (yes && me.treasury >= talk.amount) { me.treasury = +(me.treasury - talk.amount).toFixed(2); state.civs[talk.civ].treasury += talk.amount; r.attitude += 15; return `You pay ${name} $${talk.amount.toFixed(2)}M. They leave you alone, for now.`; }
+      if (yes && me.treasury >= talk.amount) { me.treasury = +(me.treasury - talk.amount).toFixed(2); state.civs[talk.civ].treasury += talk.amount; r.attitude += 15; return `You pay ${name} $${talk.amount.toFixed(2)}M to settle the trademark dispute. They leave you alone, for now.`; }
       setStatus(talk.civ, 'competition'); r.attitude -= 15; return `You refuse. ${name} declares Competition!`;
     }
     return '';

@@ -26,7 +26,7 @@ const CONCEPTS = `<p class="homage"><b>An homage to Civilization II.</b> Higher 
   <tr><th>Conquest</th><td>Attack like Civ II, or poach students until a campus is Distressed, then choose a Merger, a Teach-Out or letting it close. American higher ed has been consolidating this way since the 2010s.</td></tr>
   <tr><th>Ivy Plus</th><td>Elite independents that appear one per era: Midway University (1966), Leland Junior University (1982), Tobacco Road University (2000). Each opens big, well built and guarded by Tenured Faculty. Take one over for +6 Prestige, before the Ivy League does.</td></tr>
   <tr><th>Online Whale U</th><td>The white whale every system wants to land. In 2020 an independent online university, Lone Star Global University, opens near Houston at size 12 with no size cap. It never expands or attacks; take it over for +4 Prestige and its enrollment.</td></tr>
-  <tr><th>Diplomacy</th><td>Like Civ II. You meet a rival system when your personnel or campuses come near theirs. With each one you have No treaty, Competition, a Ceasefire (4 turns) or a Peace Accord. You can only attack or poach a system you're in Competition with; doing it otherwise means declaring Competition first, and breaking a Ceasefire or Peace Accord costs reputation with every president. Rival presidents may offer treaties, demand "consulting fees" or declare Competition on you. Press <kbd>3</kbd> (World → Diplomacy) to propose treaties, send gifts, exchange research or make demands. Rivals still compete with each other.</td></tr>
+  <tr><th>Presidents' Council</th><td>Civ II's diplomacy. You meet a rival system when your personnel or campuses come near theirs. With each one you have No agreement, Competition, a No-Poach Agreement (4 turns) or a Consortium Agreement. You can only attack or poach a system you're in Competition with; doing it otherwise means declaring Competition first, and breaking an agreement costs reputation with every president. Each rival's <b>Peer Reputation</b> of you (like the peer assessment survey) runs from Hostile to Friendly. Rival presidents may offer agreements, start a trademark dispute (pay to settle, or face Competition) or declare Competition on you. Press <kbd>3</kbd> (World → Presidents' Council) to propose agreements, fund joint grants, arrange faculty exchanges or sue over a trademark. Rivals still compete with each other.</td></tr>
   <tr><th>Funding</th><td>What a campus produces to build things (Civ II's shields): from Recruitment Territory tiles, Funding sources on the map, and the endowment payout.</td></tr>
   <tr><th>Campus Security</th><td>Every campus defends itself, even with no personnel on it: Retention Power 2, plus 0.3 per size, plus a little for each capital project. Attackers fight your personnel first (+50% on campus), then Campus Security. Each failed attack wears Security down for the rest of the turn. Raiders that beat it cost the campus a size.</td></tr>
   <tr><th>Capital projects and Personnel</th><td>Campuses build capital projects and Wonders with their Funding (capital projects); when there's nothing worth building, a Capital Campaign sends the Funding to the endowment. People are hired, not built: each campus can hire one staffer a turn, paid from the endowment, and it starts work right away. Open a campus and use Hire personnel.</td></tr>
@@ -450,10 +450,10 @@ async function start() {
     }
     if (kind === 'diplomacy') {
       const foes = st.systems.filter(id => id !== P && game.relOf(id).met && game.relOf(id).status === 'competition');
-      if (foes.length) { const strong = foes.sort((a, b) => game.strengthOf(b) - game.strengthOf(a))[0]; return `You're in Competition with ${foes.map(f => `<b>${esc(sysLabel(f))}</b>`).join(', ')}. A Ceasefire with ${esc(sysLabel(strong))}, the strongest, would protect your campuses while you build.`; }
+      if (foes.length) { const strong = foes.sort((a, b) => game.strengthOf(b) - game.strengthOf(a))[0]; return `You're in Competition with ${foes.map(f => `<b>${esc(sysLabel(f))}</b>`).join(', ')}. A No-Poach Agreement with ${esc(sysLabel(strong))}, the strongest, would protect your campuses while you build.`; }
       const met = st.systems.filter(id => id !== P && game.relOf(id).met);
       if (!met.length) return 'You haven\'t met anyone yet. Send an Admissions Recruiter out to explore.';
-      return 'No one is attacking you. Peace Accords lock that in; a small gift improves a rival\'s attitude before you ask for anything.';
+      return 'No one is attacking you. Consortium Agreements lock that in; a small joint grant improves a rival\'s Peer Reputation of you before you ask for anything.';
     }
     if (kind === 'wonders') {
       const can = mine.length && Object.entries(WONDERS).find(([id, w]) => !st.wonders[id] && game.buildOptions(mine[0]).some(o => (o.id || o) === 'w:' + id));
@@ -519,17 +519,17 @@ async function start() {
   const paintSeals = el => el.querySelectorAll('canvas[data-seal]').forEach(c => drawSeal(c, c.dataset.seal, { size: 56 }));
   function talkEvent(e) {
     const t = e.talk, base = { ...e, sound: t.kind === 'war' ? 'takeover' : 'event', text: `<div class="dip-talk">${DIPLO_SEAL(t.civ)}<div>${e.text}</div></div>`, onOpen: paintSeals };
-    if (t.kind === 'meet' || t.kind === 'war') return { ...base, buttons: [{ label: 'OK' }, { label: 'Diplomacy…', act: () => setTimeout(() => userAction(() => diplomacyDialog(t.civ)), 0) }] };
-    const labels = { ceasefire: ['Accept the Ceasefire', 'Keep competing'], peace: ['Sign the Peace Accord', 'Not now'], tribute: [`Pay $${(t.amount || 0).toFixed(2)}M`, 'Refuse'] }[t.kind];
+    if (t.kind === 'meet' || t.kind === 'war') return { ...base, buttons: [{ label: 'OK' }, { label: 'Presidents\' Council…', act: () => setTimeout(() => userAction(() => diplomacyDialog(t.civ)), 0) }] };
+    const labels = { ceasefire: ['Accept the No-Poach Agreement', 'Keep competing'], peace: ['Sign the Consortium Agreement', 'Not now'], tribute: [`Settle for $${(t.amount || 0).toFixed(2)}M`, 'See you in court'] }[t.kind];
     const reply = yes => { const msg = game.answer(t, yes); setStatus(msg); refreshStatus(); save(); };
     return { ...base, buttons: [{ label: labels[0], act: () => reply(true) }, { label: labels[1], act: () => reply(false) }] };
   }
   // Attacking or poaching a system you aren't competing with: declare first (Civ II's "Are you sure you want to declare war?").
   function askDeclare(civ, then) {
     const r = game.relOf(civ), name = sysLabel(civ);
-    const treaty = r.status === 'peace' ? 'Peace Accord' : r.status === 'ceasefire' ? 'Ceasefire' : null;
+    const treaty = r.status === 'peace' ? 'Consortium Agreement' : r.status === 'ceasefire' ? 'No-Poach Agreement' : null;
     showEvents([{ title: 'Declare Competition?', sound: 'chime', text: `<div class="dip-talk">${DIPLO_SEAL(civ)}<div>
-      <p>You have ${treaty ? `a <b>${treaty}</b>` : 'no treaty'} with <b>${esc(name)}</b>. Attacking or poaching means declaring <b>Competition</b>: their recruiters and task forces can then come after you too.</p>
+      <p>You have ${treaty ? `a <b>${treaty}</b>` : 'no agreement'} with <b>${esc(name)}</b>. Attacking or poaching means declaring <b>Competition</b>: their recruiters and task forces can then come after you too.</p>
       ${treaty ? `<p class="warn">Breaking a ${treaty} costs reputation (${r.status === 'peace' ? 30 : 15} points), and every other president will trust you less.</p>` : ''}</div></div>`,
       onOpen: paintSeals,
       buttons: [{ label: 'Declare Competition', act: () => { const d = game.declare(civ); setStatus(`You are now in Competition with ${name}.${d.broke ? ' Your reputation suffers.' : ''}`); refreshStatus(); save(); setTimeout(then, 0); } }, { label: 'Cancel' }] }]);
@@ -538,16 +538,16 @@ async function start() {
     const st = game.state, P = st.player;
     const rows = st.systems.filter(id => id !== P && (!only || id === only)).map(id => ({ id, r: game.relOf(id), alive: st.campuses.some(c => c.civ === id) })).filter(x => x.alive);
     const met = rows.filter(x => x.r.met), unmet = rows.filter(x => !x.r.met);
-    const LABEL = { ceasefire: 'Propose Ceasefire', peace: 'Propose Peace Accord', gift: `Send a gift ($${game.giftAmount().toFixed(2)}M)`, techswap: 'Exchange research', demand: 'Demand money', declare: 'Declare Competition' };
-    const html = `<p class="small">Your reputation: <b>${game.repWord()}</b>${(st.reputation ?? 100) < 85 ? ' (breaking treaties hurts it; it recovers slowly)' : ''}. Rivals compete with each other no matter what you sign.</p>
+    const LABEL = { ceasefire: 'Propose a No-Poach Agreement', peace: 'Propose a Consortium Agreement', gift: `Fund a joint grant ($${game.giftAmount().toFixed(2)}M)`, techswap: 'Faculty exchange', demand: 'Sue over a trademark', declare: 'Declare Competition' };
+    const html = `<p class="small">Your reputation: <b>${game.repWord()}</b>${(st.reputation ?? 100) < 85 ? ' (breaking agreements hurts it; it recovers slowly)' : ''}. Rivals compete with each other no matter what you sign.</p>
       <div id="dip-msg" class="small"></div>
       ${met.length ? met.map(({ id, r }) => `<div class="dip-row">${DIPLO_SEAL(id)}<div class="dip-info"><b>${esc(sysLabel(id))}</b>
-        <div class="small"><span class="dip-status ${r.status}">${game.STATUS[r.status]}</span>${r.status === 'ceasefire' ? ` (${r.ceaseLeft} turn${r.ceaseLeft === 1 ? '' : 's'} left)` : ''} · Attitude: <b>${game.attitudeWord(r.attitude)}</b> · Strength ${Math.round(game.strengthOf(id))} vs your ${Math.round(game.strengthOf(P))}</div>
+        <div class="small"><span class="dip-status ${r.status}">${game.STATUS[r.status]}</span>${r.status === 'ceasefire' ? ` (${r.ceaseLeft} turn${r.ceaseLeft === 1 ? '' : 's'} left)` : ''} · Peer Reputation: <b>${game.attitudeWord(r.attitude)}</b> · Strength ${Math.round(game.strengthOf(id))} vs your ${Math.round(game.strengthOf(P))}</div>
         <div class="dip-btns">${game.proposals(id).map(k => `<button class="btn small${k === 'declare' ? ' warnbtn' : ''}" data-dip="${id}:${k}">${LABEL[k]}</button>`).join('')}</div></div></div>`).join('')
         : '<p class="muted">You haven\'t met any rival systems yet. Explore with an Admissions Recruiter.</p>'}
       ${unmet.length ? `<p class="small muted">Not met yet: ${unmet.map(x => esc(sysLabel(x.id))).join(', ')}.</p>` : ''}
 `;
-    showEvents([{ title: only ? `Talks with ${sysLabel(only)}` : 'Diplomacy', tip: only ? '' : safeTip('diplomacy'), wide: true, text: html, buttons: only ? [{ label: 'Done' }, { label: 'All systems…', act: () => setTimeout(() => userAction(() => diplomacyDialog()), 0) }] : [{ label: 'Done' }], onOpen: el => {
+    showEvents([{ title: only ? `Talks with ${sysLabel(only)}` : 'Presidents\' Council', tip: only ? '' : safeTip('diplomacy'), wide: true, text: html, buttons: only ? [{ label: 'Done' }, { label: 'All systems…', act: () => setTimeout(() => userAction(() => diplomacyDialog()), 0) }] : [{ label: 'Done' }], onOpen: el => {
       paintSeals(el);
       el.querySelectorAll('[data-dip]').forEach(b => b.addEventListener('click', () => {
         const [civ, kind] = b.dataset.dip.split(':');
@@ -1094,7 +1094,7 @@ async function start() {
   const ATTACK_TYPES = ['transfer', 'mtf', 'pe'];
   function hireAdvice(cp, id) {
     const atWarWith = game.state.systems.filter(c => c !== game.state.player && game.relOf(c).status === 'competition');
-    if (ATTACK_TYPES.includes(id) && !atWarWith.length) advise('attack-peace', `You aren't in Competition with anyone. Attacking will mean declaring it first, and poaching with Admissions Recruiters is usually the cheaper way to grow at a rival's expense.`, { label: 'Open Diplomacy', run: () => diplomacyDialog() });
+    if (ATTACK_TYPES.includes(id) && !atWarWith.length) advise('attack-peace', `You aren't in Competition with anyone. Attacking will mean declaring it first, and poaching with Admissions Recruiters is usually the cheaper way to grow at a rival's expense.`, { label: 'Open the Presidents\' Council', run: () => diplomacyDialog() });
     else if (id === 'committee' && cp.size <= 2) advise('committee-small', `The Founding Committee took one size from ${esc(cp.name)}, now size ${cp.size}. Smaller campuses grow back slowly.`);
     else if (DEFENDER_TYPES.includes(id) && !atWarWith.length && id !== 'retention') advise('defender-peace', `Campus Security already defends every campus. Extra defenders matter most near a rival you're in Competition with.`);
   }
@@ -1125,7 +1125,7 @@ async function start() {
   function soundFor(e) {
     const t = (e.title || '') + ' ';
     if (e.sound) return e.sound;
-    if (/declares Competition|Ceasefire over/.test(t)) return 'ominous';
+    if (/declares Competition|No-Poach Agreement over/.test(t)) return 'ominous';
     if (/^A new era/.test(t)) return 'era';
     if (/breakthrough/i.test(t)) return 'tech';
     if (/joins you|bequest|Teach-Out Agreement|Ivy Plus|opens/.test(t)) return 'chime';
@@ -1308,7 +1308,7 @@ async function start() {
       <tr><th colspan="2">Advisors and reports</th></tr>
       <tr><td><kbd>1</kbd></td><td>Dean of Admissions (campus list)</td></tr>
       <tr><td><kbd>2</kbd> · <kbd>9</kbd></td><td>Fiscal Year Report</td></tr>
-      <tr><td><kbd>3</kbd></td><td>Diplomacy (treaties, gifts, research exchange)</td></tr>
+      <tr><td><kbd>3</kbd></td><td>Presidents' Council (agreements, joint grants, faculty exchanges)</td></tr>
       <tr><td><kbd>8</kbd></td><td>Rankings</td></tr>
       <tr><td><kbd>5</kbd></td><td>VP of Advancement (budget)</td></tr>
       <tr><td><kbd>6</kbd></td><td>Provost (research)</td></tr>
