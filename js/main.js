@@ -202,9 +202,9 @@ async function start() {
     } }]);
   }
   function closeTitle() { if (ui.title) { ui.title.close(); ui.title = null; refreshStatus(); } }
-  function hallDialog() {
+  function hallDialog(back) { // back: return to the page that opened it (Commencement, a victory certificate)
     showEvents([{ title: 'Hall of Fame', wide: true, sound: 'none', text: hallHTML(), onOpen: el => paintHallSeals(el),
-      buttons: [{ label: 'Close' }, { label: 'Reset…', act: () => dialog('Reset the Hall of Fame?', '<p>This erases every medal, seal and record saved in this browser.</p>', [{ label: 'Erase it', act: () => { try { localStorage.removeItem('aoc2-hall'); } catch (e) {} hallDialog(); } }, { label: 'Keep it' }]) }] }]);
+      buttons: [...(back ? [{ label: '‹ Back', act: back }] : []), { label: 'Close' }, { label: 'Reset…', act: () => dialog('Reset the Hall of Fame?', '<p>This erases every medal, seal and record saved in this browser.</p>', [{ label: 'Erase it', act: () => { try { localStorage.removeItem('aoc2-hall'); } catch (e) {} hallDialog(back); } }, { label: 'Keep it' }]) }] }]);
   }
 
   const myCampuses = () => game.state.campuses.filter(c => c.civ === game.state.player);
@@ -844,8 +844,9 @@ async function start() {
   }
   function victoryEvent(e) {
     recordVictory(game.state, e.victory);
-    return { title: e.title, wide: true, sound: 'takeover', text: diplomaHTML({ state: game.state, report: game.fiscalReport(), kind: 'victory', victory: e.victory }) + `<div class="dip-note">${e.text}</div><p class="small muted">Play continues to ${END_YEAR}. Screenshot this certificate to share it.</p>`,
-      onOpen: el => paintDiplomaSeals(el), buttons: [{ label: 'Keep playing' }, { label: 'Hall of Fame', act: () => hallDialog() }] };
+    const ev = { title: e.title, wide: true, sound: 'takeover', text: diplomaHTML({ state: game.state, report: game.fiscalReport(), kind: 'victory', victory: e.victory }) + `<div class="dip-note">${e.text}</div><p class="small muted">Play continues to ${END_YEAR}. Screenshot this certificate to share it.</p>`,
+      onOpen: el => paintDiplomaSeals(el), buttons: [{ label: 'Keep playing' }, { label: 'Hall of Fame', act: () => hallDialog(() => showEvents([{ ...ev, asked: true }])) }] };
+    return ev;
   }
   function endScreen() {
     audio.playMusic('end');
@@ -857,7 +858,7 @@ async function start() {
       text: diplomaHTML({ state: st, report, kind: quit ? 'resigned' : alive ? 'end' : 'closed' }) + `<details class="dip-details"><summary>Final standings</summary>${reportTable()}</details><details class="dip-details"><summary>Read the articles behind the game</summary><div class="reading-list">${readingLinks()}</div></details><p class="small muted">Screenshot this to share it. Your result is saved in the Hall of Fame.</p>`,
       onOpen: el => paintDiplomaSeals(el),
       buttons: quit ? [{ label: 'Share card', act: () => shareCardDialog() }, { label: 'Back to the title screen', act: () => openTitle() }]
-        : [{ label: 'Share card', act: () => shareCardDialog() }, { label: 'Hall of Fame', act: () => hallDialog() }, { label: 'New game', act: () => newGameDialog(true) }, { label: 'Title screen', act: () => openTitle() }, { label: 'Keep looking at the map' }] }]);
+        : [{ label: 'Share card', act: () => shareCardDialog() }, { label: 'Hall of Fame', act: () => hallDialog(() => endScreen()) }, { label: 'New game', act: () => newGameDialog(true) }, { label: 'Title screen', act: () => openTitle() }, { label: 'Keep looking at the map' }] }]);
 
   }
 
