@@ -189,6 +189,12 @@ export function createAudio(prefs, savePrefs) {
     whoosh: () => { noise(sfxBus, ctx.currentTime, 0.25, 0.12, 2500); },
     clash: () => { const t = ctx.currentTime; noise(sfxBus, t, 0.18, 0.35, 800); tone(sfxBus, 'square', 220, t, 0.12, 0.2, 110); tone(sfxBus, 'square', 330, t + 0.09, 0.1, 0.15, 160); },
     victory: () => arp([67, 72, 76, 79], 0.09, 'square', 0.16, 0.2),
+    // a rival declares Competition: low timpani rolls under a dark minor chord that swells and fades
+    ominous: () => { const t = ctx.currentTime;
+      [0, 0.18, 0.36, 0.9].forEach((at, i) => { tone(sfxBus, 'sine', hz(i === 3 ? 31 : 33), t + at, 0.5, 0.22); noise(sfxBus, t + at, 0.08, 0.05, 180); });
+      [[45, 0.07], [48, 0.06], [52, 0.05], [57, 0.04]].forEach(([m, v]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = hz(m); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700;
+        g.gain.setValueAtTime(0.0001, t + 0.2); g.gain.exponentialRampToValueAtTime(v, t + 1.0); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6); o.connect(f); f.connect(g); g.connect(sfxBus); o.start(t + 0.2); o.stop(t + 2.7); });
+    },
     defeat: () => arp([64, 60, 55, 48], 0.12, 'triangle', 0.25, 0.25),
     takeover: () => { arp([60, 64, 67, 72, 67, 72], 0.1, 'square', 0.16, 0.18); setTimeout(() => ctx && tone(sfxBus, 'square', hz(76), ctx.currentTime, 0.5, 0.14), 620); },
     found: () => { const t = ctx.currentTime; [72, 79, 84].forEach((m, i) => tone(sfxBus, 'sine', hz(m), t + i * 0.12, 0.9, 0.18)); },

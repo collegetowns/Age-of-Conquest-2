@@ -58,7 +58,7 @@ export const CIVS = {
     campusNames: ['Apex', 'Summit', 'Pinnacle', 'Horizon', 'Ascend', 'Zenith', 'Elevate', 'Paramount'],
     pitch: 'Strip-mall campuses that grow fast on federal aid. Peaks in the Loan Era, then the crackdown.',
     intro: 'You run <b>{home}</b>, a secretarial and trade school above a Phoenix strip mall.' },
-  darkacademia: { name: 'Dark Academia Liberal Arts', color: '#1f2937',
+  darkacademia: { name: 'Dark Academia', color: '#1f2937',
     campusNames: ['Ravenscroft', 'Blackthorn', 'Wexmoor', 'Hollowell', 'Thornfield', 'Ashgrove', 'Greymantle', 'Crowhurst', 'Vesperhall', 'Owlbrook', 'Larkspire', 'Fenwold', 'Mournecliff', 'Nethercombe', 'Inkwell'], campusCap: 15,
     pitch: 'Moody liberal arts colleges in rural New England. Always capped at size 16, never a "University," and proud of it.',
     intro: 'You run <b>{home}</b>, a college of ivy, fog and very long seminars in rural Vermont.' },
@@ -615,6 +615,14 @@ export function createGame(world, opts = {}) {
     megau: { 'u:faculty': 'Online Mega U doesn\'t do tenure.' }
   };
   const notFor = (civ, key) => (NOT_FOR[civ] || {})[key] || null;
+  // Advancements that make no sense for a system (shown greyed out in the Provost's list, like the campus screen's "Not for")
+  const TECH_NOT_FOR = {
+    darkacademia: { tvcontracts: 'Sports? There is a rowing club and a croquet lawn.' },
+    online: { tvcontracts: 'The team plays esports in a Discord server.' },
+    forprofit: { tvcontracts: 'Shareholders vetoed the football team.' },
+    megau: { tvcontracts: 'The team plays esports in a Discord server.' }
+  };
+  const barredTechs = civ => TECHS.filter(t => (TECH_NOT_FOR[civ] || {})[t.id] && !state.civs[civ].techs.includes(t.id) && state.year >= t.year).map(t => ({ ...t, why: TECH_NOT_FOR[civ][t.id] }));
   function barredOptions(cp) { return Object.entries(NOT_FOR[cp.civ] || {}).map(([key, why]) => ({ key, why, name: key.startsWith('u:') ? UNITS[key.slice(2)].name : BUILDINGS[key.slice(2)].name, kind: key.startsWith('u:') ? 'unit' : 'building' })).filter(o => !(o.kind === 'building' && cp.buildings.includes(o.key.slice(2)))); }
   function buildOptions(cp) {
     const civ = cp.civ, out = [];
@@ -764,7 +772,7 @@ export function createGame(world, opts = {}) {
   // ----- research -----
   function availableTechs(civ) {
     const c = state.civs[civ];
-    return TECHS.filter(t => !c.techs.includes(t.id) && state.year >= t.year && t.req.every(r => c.techs.includes(r)) && (!t.civ || t.civ === civ) && (!t.civs || t.civs.includes(civ)) && !(t.lockedBy && c.techs.includes(t.lockedBy)));
+    return TECHS.filter(t => !c.techs.includes(t.id) && state.year >= t.year && t.req.every(r => c.techs.includes(r)) && !(TECH_NOT_FOR[civ] || {})[t.id] && (!t.civ || t.civ === civ) && (!t.civs || t.civs.includes(civ)) && !(t.lockedBy && c.techs.includes(t.lockedBy)));
   }
   const LOCKERS = new Set(TECHS.map(t => t.lockedBy).filter(Boolean)); // Advancements that close off others: only ever chosen on purpose
   function setResearch(civ, id) { state.civs[civ].research = id; }
@@ -992,6 +1000,7 @@ export function createGame(world, opts = {}) {
     let distressedNow = false;
     if (cp.size <= 1 && cp.growth < 0 && !cp.distress && topDrainer(cp)) { cp.distress = 3; cp._new = true; distressedNow = true; }
     if (cp.civ === state.player && notes) notes.push(`${unitDef(u.type).name} (${u.civ === 'barb' ? 'barbarians' : CIVS[u.civ].name}) poached ${amt} students from ${cp.name}.`);
+    if (cp.civ === state.player && u.civ !== state.player) { state.battleLog = state.battleLog || []; state.battleLog.push({ uid: u.id, type: u.type, civ: u.civ, from: [...u.hex], to: [...cp.hex], attackerWon: true, poached: amt }); }
     return { ok: true, amt, home, distressed: distressedNow, campus: cp };
   }
   const topDrainer = cp => Object.entries(cp.drained || {}).filter(([k]) => k !== 'barb' && state.civs[k] && k !== cp.civ).sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -1527,12 +1536,12 @@ export function createGame(world, opts = {}) {
         const choice = c.treasury >= mergerCost(cp) ? 'merge' : c.treasury >= teachOutCost(cp) ? 'teachout' : 'die';
         const was = cp.civ;
         const res = resolveDistress(cp, top, choice);
-        if (res.ok && (was === state.player || top === state.player || state.fog[cp.hex[1]][cp.hex[0]])) events.push({ title: was === state.player ? 'You lost a campus' : 'Consolidation', text: `<p>${res.text}</p>` });
+        if (res.ok && (was === state.player || top === state.player || state.fog[cp.hex[1]][cp.hex[0]])) events.push({ title: was === state.player ? 'You lost a campus' : 'Consolidation', at: [...cp.hex], text: `${was === state.player ? `<p>No battle: rival Admissions Recruiters poached students from ${cp.name} turn after turn until it was Distressed, and ${CIVS[top].name} took it over.</p>` : ''}<p>${res.text}</p>` });
       } else if (cp.distress <= 0) {
         const res = resolveDistress(cp, top, 'die');
         events.push({ title: 'A campus closes', text: `<p>You never decided, so ${res.text}</p>` });
       }
-      if (cp.civ === state.player && distressed.includes(cp)) events.push({ title: `${cp.name} is Distressed`, text: `<p>Rival recruiters have drained ${cp.name} down to almost nothing. Grow it back, station Adjuncts there, or buy capital projects, or it will be absorbed.</p>` });
+      if (cp.civ === state.player && distressed.includes(cp)) events.push({ title: `${cp.name} is Distressed`, at: [...cp.hex], openCampus: cp.id, text: `<p>Rival recruiters have drained ${cp.name} down to almost nothing. Grow it back, station Adjuncts there, or buy capital projects, or it will be absorbed.</p>` });
     });
     Object.keys(state.civs).forEach(id => { const c = state.civs[id]; if (!c.dead && !civAlive(id)) { c.dead = true; state.units = state.units.filter(u => u.civ !== id); if (id !== state.player) events.push({ title: `${CIVS[id].name} is gone`, text: `<p>The last ${CIVS[id].name} campus has closed or been absorbed.</p>` }); } });
     state.units.forEach(u => {
@@ -1586,7 +1595,7 @@ export function createGame(world, opts = {}) {
       state.seenEvents.push('bayhdole');
       events.push({ title: 'The Bayh-Dole Act', text: '<p>Universities can now own patents from federally funded research. If you know Federal Research Contracts, campuses can build a <b>Tech Transfer Office</b>.</p>' });
     }
-    const once = (id, year, fn, who) => { if (state.year >= year && !state.seenEvents.includes(id)) { state.seenEvents.push(id); const e = fn(); if (e) { const w = who || WHO[id]; if (w) e.who = typeof w === 'function' ? w() : w; e.history = true; e.hist = id; events.push(e); } } };
+    const once = (id, year, fn, who) => { if (state.year >= year && !state.seenEvents.includes(id)) { state.seenEvents.push(id); const e = fn(); if (e) { const w = who || WHO[id]; if (w) e.who = typeof w === 'function' ? w() : w; e.history = true; e.hist = id; e.histYear = year; events.push(e); } } };
     const alive = ids => ids.filter(id => state.civs[id] && civAlive(id));
     const WHO = { // events that only touch some systems (everyone else gets a one-line note)
       crackdown: ['forprofit'], varsityblues: ['ivy'],
@@ -1785,7 +1794,7 @@ export function createGame(world, opts = {}) {
   updateFog();
   const api = { barredOptions, hire, canHire, hireCost, personnelOptions, campusSecurity, firstProject, giftAmount, summerMelt, hasRetention, atWar, relOf, declare, propose, proposals, answer, checkContact, strengthOf, repWord, attitudeWord, STATUS,
     state, world, siteOk, ring: ringHexes, moodOf, setGov, senateVote, rankScores, adjacentRivals, attack, canAttack, attackOdds, enemyUnitsAt, defenseOf, poach, poachAmount, resolveDistress, mergerCost, teachOutCost, topDrainer, defenders, fiscalReport, tileYield, campusYield, workedTiles, area, campusType, campusCap, campusRadius, civSummary, civEconomy,
-    campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, interstateLinks, findPath, advance, setGoto, pathTurns, passable, canFound, found, longName, grantInfo, startRoad, startLandscape, landscapeWhy, isLandscaped, landSet,
+    campusAt, unitsAt, hutAt, specialAt, hasRoad, roadSet, interstateSet, interstateLinks, findPath, advance, setGoto, pathTurns, passable, canFound, found, longName, grantInfo, barredTechs, startRoad, startLandscape, landscapeWhy, isLandscaped, landSet,
     endTurn, startTurnUnits, updateFog, moveCost, buildOptions, buildInfo, buyPrice, sellBuilding, availableTechs, setResearch, knows, ownsWonder
   };
   if (!opts.saved && state.startYear > 1946) fastForward(state.startYear);

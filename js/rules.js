@@ -8,7 +8,7 @@ export const TECHS = [
   { id: 'alumni', name: 'Alumni Association', year: 1946, cost: 10, req: [], text: 'Organize your graduates into a giving machine. Unlocks Alumni Hall.' },
   { id: 'greatbooks', name: 'Great Books Core', year: 1946, cost: 12, req: [], text: 'A shared canon. +1 Prestige every turn.' },
   { id: 'bridges', name: 'Bridge Programs', year: 1946, cost: 10, req: [], text: 'Summer bridge programs for incoming students (and, yes, actual bridges). +1 Students at every campus.' },
-  { id: 'masterplan', name: 'System Alignment', year: 1950, cost: 18, req: ['fedresearch'], text: 'A statewide plan for public higher ed. Unlocks the Master Plan Wonder (California Collective only).' },
+  { id: 'masterplan', name: 'System Alignment', year: 1950, cost: 18, req: ['fedresearch'], civ: 'uc', text: 'California Collective only. A statewide plan for public higher ed. Unlocks the Master Plan Wonder.' },
   { id: 'ndea', name: 'National Defense Education Act', year: 1958, cost: 16, req: ['fedresearch'], text: 'After Sputnik, Washington pays for science, math and languages, and lends to students for the first time. +1 research at every campus, and +1 Students at every campus with a Science Building.' },
   { id: 'urbanrenewal', name: 'Urban Renewal (Section 112)', year: 1959, cost: 18, req: [], text: 'Federal urban renewal money lets universities clear nearby neighborhoods and expand. Unlocks Urban Renewal Expansion for campuses next to a city.' },
   // Access Era

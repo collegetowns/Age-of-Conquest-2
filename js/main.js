@@ -36,7 +36,7 @@ const CONCEPTS = `<p class="homage"><b>An homage to Civilization II.</b> Higher 
   <tr><th>Battle</th><td>Odds are attack ÷ (attack + defense). Campuses give defenders +50%, standing guard +25%, hills +25%. Every fight leaves the whole garrison Shaken: −1 defense each for the rest of the turn, so attack in waves. Attackers: Transfer Recruiting Team (1960), Merger Task Force (1982), Private Equity Firm (2000).</td></tr>
   <tr><th>Raiders</th><td>Civ II's barbarians. <b>Diploma Mills</b> (from 1966) sell degrees with no classes and lure students away; <b>Coding Bootcamps</b> (from 2012) raid campuses near cities with promises of twelve-week tech jobs; in 2012 a <b>MOOC Wave</b> sweeps the whole map for two turns, skimming a few students everywhere; <b>Canadian Recruiters</b> cross the border with cheap tuition once international recruiting opens. All of them leave after a few turns. Keep defenders on your campuses.</td></tr>
   <tr><th>The articles</th><td>The game is a companion to Ryan M. Allen's "US Higher Ed is in the Age of Conquest" (College Towns, 2025) and "Welcome to Academe's Age of Cutthroat Competition" (The Chronicle of Higher Education, 2026). Links are on the title screen and in Game → About and credits.</td></tr>
-  <tr><th>University systems</th><td>Thirteen playable types of college, each with two exclusive advancements and its own naming arc. Every game has 8: yours, the Ivy League, the Community Colleges and five drawn at random. Directionals (Become a "University", Regional Consolidation), Ivy League (Legacy Admissions, Early Decision), Community Colleges (Workforce Contracts, Dual Enrollment), Football Factory (Conference Realignment, Stadium Bubble), California Collective (Unified System, Transfer Articulation Agreement), Land-Grant Flagships (Flagship Designation, Extension Offices), Catholic Colleges (Jesuit Network, Sister School Merger), HBCUs (Title III Funding, Mega-Donor Wave), Protestant Colleges (Denominational Funding, Online Ministry Megacampus), Tech Institutes (Defense Lab Contracts, Startup Incubator), Online Mega U (Super Bowl Ad, Pandemic Windfall), For-Profit U (Lead Generation, The 90/10 Loophole) and Dark Academia Liberal Arts (Ivy-Covered Aesthetic, Alumni Rescue Campaign). UC, Land-Grant and Tech share National Lab; UC and Land-Grant share Out-of-State Raiding. Catholic and Protestant colleges can Establish a Football Program (no more size cap) or Quietly Drop the Denomination. Dark Academia never grows past size 16 and never becomes a "University," but earns extra Prestige every turn. Online Mega U has no size cap from 2000. For-Profit U is hit by the 2016 Federal Crackdown.</td></tr>
+  <tr><th>University systems</th><td>Thirteen playable types of college, each with two exclusive advancements and its own naming arc. Every game has 8: yours, the Ivy League, the Community Colleges and five drawn at random. Directionals (Become a "University", Regional Consolidation), Ivy League (Legacy Admissions, Early Decision), Community Colleges (Workforce Contracts, Dual Enrollment), Football Factory (Conference Realignment, Stadium Bubble), California Collective (Unified System, Transfer Articulation Agreement), Land-Grant Flagships (Flagship Designation, Extension Offices), Catholic Colleges (Jesuit Network, Sister School Merger), HBCUs (Title III Funding, Mega-Donor Wave), Protestant Colleges (Denominational Funding, Online Ministry Megacampus), Tech Institutes (Defense Lab Contracts, Startup Incubator), Online Mega U (Super Bowl Ad, Pandemic Windfall), For-Profit U (Lead Generation, The 90/10 Loophole) and Dark Academia (Ivy-Covered Aesthetic, Alumni Rescue Campaign). UC, Land-Grant and Tech share National Lab; UC and Land-Grant share Out-of-State Raiding. Catholic and Protestant colleges can Establish a Football Program (no more size cap) or Quietly Drop the Denomination. Dark Academia never grows past size 16 and never becomes a "University," but earns extra Prestige every turn. Online Mega U has no size cap from 2000. For-Profit U is hit by the 2016 Federal Crackdown.</td></tr>
   <tr><th>Starting eras</th><td>Start in 1946 for the full game, or in a later era for a shorter one. History plays out to your start year with the AI running your system, so you inherit a grown system, and the map is already known.</td></tr>
   <tr><th>Endowment</th><td>Your system's invested money. Each turn it earns a market return (bonds and savings until you learn the Endowment Model, then stocks; an Investment Office adds private equity for bigger swings). Real crashes and booms hit by era: 1973–74, the dot-com crash, 2008, the 2021 boom. A payout of 0–8% (Administration → Budget) turns part of it into Funding for your campuses. From 2018 rich private systems pay a federal endowment tax on their returns (1.4%), raised in 2026 to tiers of 1.4%, 4% and 8%; public systems never pay. Reach $250M for an Endowment Victory.</td></tr>
   <tr><th>Difficulty</th><td>Six levels on the faculty ladder, like Civ II's Chieftain to Deity: ${LEVEL_ORDER.map(id => LEVELS[id].name).join(', ')}. Easier levels make the AI build and research slower, hold off its attacks, give you a bigger start and happier students, and soften ranking and debt penalties.</td></tr>
@@ -239,7 +239,7 @@ async function start() {
     box.hidden = false;
     box.innerHTML = `<div class="coach-head"><span class="coach-step">${tut.step === 0 ? 'Guided first turn' : tut.step >= TUT_STEPS.length - 1 ? 'Done' : `Step ${tut.step} of ${TUT_STEPS.length - 2}`}</span><button class="coach-x" data-coach="skip" title="Skip the guide">Skip guide ✕</button></div>
       <h4>${s.title}</h4><p>${s.text(st)}</p>
-      <div class="coach-btns">${s.manual ? `<button class="btn small" data-coach="next">${s.manual}</button>` : ''}${s.act ? `<button class="btn small" data-coach="act">${s.act[0]}</button>` : ''}</div>
+      <div class="coach-btns">${s.act ? `<button class="btn small" data-coach="act">${s.act[0]}</button>` : ''}<button class="btn small" data-coach="next">${s.manual || 'Next ›'}</button></div>
       <div class="coach-dots">${TUT_STEPS.slice(1, -1).map((_, i) => `<i class="${i + 1 < tut.step ? 'done' : i + 1 === tut.step ? 'now' : ''}"></i>`).join('')}</div>`;
     box.querySelector('[data-coach="skip"]').onclick = () => tutEnd(true);
     const nx = box.querySelector('[data-coach="next"]'); if (nx) nx.onclick = () => { if (tut.step >= TUT_STEPS.length - 1) tutEnd(true); else { tut.step++; tutTick(); } };
@@ -488,9 +488,19 @@ async function start() {
     return { ...e, wide: true, sound: 'era', text: `<div class="wonder-bulletin"><canvas class="wonder-art" data-era-art="${esc(e.era)}"></canvas><h3>${esc(e.era)}</h3></div>${e.text}`,
       onOpen: el => { const c = el.querySelector('canvas[data-era-art]'); if (c) drawEraArt(c, c.dataset.eraArt); } };
   }
+  // Real-world dates for history bulletins (the game year shows when there isn't one exact date)
+  const HIST_DATES = {
+    sputnik: 'October 4, 1957 (Sputnik launches) · September 2, 1958 (National Defense Education Act)',
+    civilrights: 'July 2, 1964', kentstate: 'May 4, 1970', titleix: 'June 23, 1972', bear7374: 'January 1973 – December 1974',
+    prop13: 'June 6, 1978 (California Proposition 13)', tvrights: 'June 27, 1984', dotcom: 'March 2000 – October 2002',
+    recession: 'December 2007 – June 2009', statecut2: '2008–2012', promise: '2014 (Tennessee Promise)', moocwave: '2012, "the year of the MOOC"',
+    varsityblues: 'March 12, 2019', boom2021: 'July 2020 – June 2021', covid: 'March 2020', nil: 'July 1, 2021', sffa: 'June 29, 2023',
+    encampments: 'April – May 2024', endowtax1: 'December 22, 2017 (Tax Cuts and Jobs Act)', endowtax2: 'July 4, 2025'
+  };
   function histEvent(e) { // a history bulletin gets its own picture above the text
     const open = e.onOpen;
-    return { ...e, text: `<canvas class="hist-art" data-hist-art="${esc(e.hist)}"></canvas>${e.text}`,
+    const when = HIST_DATES[e.hist] || (e.histYear ? String(e.histYear) : '');
+    return { ...e, text: `<canvas class="hist-art" data-hist-art="${esc(e.hist)}"></canvas>${when ? `<p class="hist-date">${esc(when)}</p>` : ''}${e.text}`,
       onOpen: el => { const c = el.querySelector('canvas[data-hist-art]'); if (c) drawHistArt(c, c.dataset.histArt); if (open) open(el); } };
   }
   function builtEvent(e) {
@@ -735,7 +745,7 @@ async function start() {
     const text = notes.filter(n => typeof n === 'string');
     { // a history event on the same turn as a new era goes inside the era bulletin (one picture, one popup)
       const eraEv = events.find(e => e.era);
-      if (eraEv) for (let i = events.length - 1; i >= 0; i--) { const e = events[i]; if (e.history && e.text && e !== eraEv) { eraEv.text += `<h4 class="era-sub">${esc(e.title)}</h4>${e.text}`; events.splice(i, 1); } }
+      if (eraEv) for (let i = events.length - 1; i >= 0; i--) { const e = events[i]; if (e.history && e.text && e !== eraEv) { eraEv.text += `<h4 class="era-sub">${esc(e.title)}</h4>${e.hist && (HIST_DATES[e.hist] || e.histYear) ? `<p class="hist-date" style="text-align:left">${esc(HIST_DATES[e.hist] || String(e.histYear))}</p>` : ''}${e.text}`; events.splice(i, 1); } }
     }
     { // history bulletins: full popups only for events that touch your system (View menu: all / mine / off); the rest are one line
       const mode = prefs.bulletins || 'mine', P = game.state.player;
@@ -757,14 +767,15 @@ async function start() {
       text: '<ul class="note-list">' + text.map(n => `<li>${noteIcon(n)}<span>${esc(n)}</span></li>`).join('') + '</ul>' }] : [];
     const found = techs.map(t => ({ title: 'Your Provost reports a breakthrough', onOpen: paintArt, text: `<div class="breakthrough">${techArtHTML(t.id, 'tech-art big')}<div><p>Your faculty have mastered <b>${esc(t.name)}</b>.</p><p>${esc(t.text)}</p></div></div>` }));
     const after = () => { if (!game.state.civs[game.state.player].research && game.availableTechs(game.state.player).length) researchDialog(() => nextUnit()); else nextUnit(); };
-    const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e.ranking ? rankingEvent(e) : e.victory ? victoryEvent(e) : e.talk ? talkEvent(e) : e.era ? eraEvent(e) : e.wonder ? wonderEvent(e) : e.built ? builtEvent(e) : e.hist && hasHistArt(e.hist) ? histEvent(e) : e).filter(Boolean);
+    const evs = events.map(e => e.distress ? distressEvent(game.state.campuses.find(c => c.id === e.distress)) : e.ranking ? rankingEvent(e) : e.victory ? victoryEvent(e) : e.talk ? talkEvent(e) : e.era ? eraEvent(e) : e.wonder ? wonderEvent(e) : e.built ? builtEvent(e) : e.hist && hasHistArt(e.hist) ? histEvent(e) : e.openCampus ? { ...e, buttons: [{ label: 'Open campus', act: () => { const c = game.state.campuses.find(x => x.id === e.openCampus); if (c && c.civ === game.state.player) openCampus(c); } }, { label: 'OK' }] } : e).filter(Boolean);
     const all = [...found, ...evs, ...report].map(e => ({ ...e, news: true })); // turn news: never jumps ahead, and waits while a campus is open
     const show = () => {
       if (game.state.over) { showEvents(all, () => endScreen()); if (!all.length) endScreen(); return; }
       if (all.length) showEvents(all, after); else after();
     };
     // replay the rivals' attacks on you first (up to four), then the reports
-    const fights = (game.state.battleLog || []).filter(f => game.state.fog[f.to[1]][f.to[0]] > 0).slice(-4);
+    const log = (game.state.battleLog || []).filter(f => game.state.fog[f.to[1]][f.to[0]] > 0);
+    const fights = [...log.filter(f => !f.poached).slice(-4), ...log.filter(f => f.poached).slice(-3)]; // attacks on you, then rival recruiters poaching your students
     if (fights.length) playFights(fights, show); else show();
   }
 
@@ -788,7 +799,7 @@ async function start() {
           if (!hit) {
             hit = true; ui.anim.shake = true; sfx('clash');
             setTimeout(() => sfx(lost ? 'defeat' : 'victory'), 300);
-            combatFx(f.to, f.takeover ? 'Campus lost!' : f.raided ? 'Raided!' : lost ? 'Lost!' : 'Held!', lost ? '#ff6b5b' : '#7CFC8A');
+            combatFx(f.to, f.takeover ? 'Campus lost!' : f.poached ? `−${f.poached} students poached!` : f.raided ? 'Raided!' : lost ? 'Lost!' : 'Held!', lost ? '#ff6b5b' : '#7CFC8A');
             const ms = 800, until = performance.now() + ms;
             ui.ghosts = (ui.ghosts || []).filter(g => g.until > performance.now());
             if (lost && f.defType && !f.takeover) ui.ghosts.push({ type: f.defType, civ: f.defCiv, hex: f.to, ms, until });
@@ -934,6 +945,7 @@ async function start() {
     const html = `<p class="small muted">Research comes from the Research share of your budget, plus Funding and Libraries: <b>${s.rp.toFixed(1)}</b> points a turn. Pick what your faculty work on next.</p>
       <div class="tech-list">${avail.map(t => `<button class="tech ${civ.research === t.id ? 'on' : ''}" data-tech="${t.id}">${techArtHTML(t.id)}<b>${esc(t.name)}</b><span class="small">${t.cost} points · ${turnsFor(t)} turn${turnsFor(t) > 1 ? 's' : ''}${t.civ ? ` · ${esc(sysLabel(t.civ))} only` : ''}</span><span class="small muted">${esc(t.text)}</span></button>`).join('') || '<p>Nothing new to research until the next era. Grant Writing keeps your faculty busy.</p>'}
       <button class="tech grants ${civ.research === 'grants' ? 'on' : ''}" data-tech="grants">${techArtHTML('grants')}<b>Grant Writing</b><span class="small">${game.grantInfo(game.state.player).cost} points · repeats until you pick an Advancement</span><span class="small">No new Advancement. Your faculty write grant proposals instead: each round brings in +$${game.grantInfo(game.state.player).money}M and +${game.grantInfo(game.state.player).prestige} Prestige${civ.grants ? ` (${civ.grants} so far)` : ''}.</span></button></div>
+      ${game.barredTechs(game.state.player).length ? `<p class="small muted" style="margin:10px 0 4px"><b>Not for the ${esc(CIVS[game.state.player].name)}</b></p><div class="tech-list">${game.barredTechs(game.state.player).map(t => `<div class="tech barred">${techArtHTML(t.id)}<b>${esc(t.name)}</b><span class="small muted">${esc(t.why)}</span></div>`).join('')}</div>` : ''}
       <details><summary>Known (${known.length}) and later advancements</summary>
       <p class="small"><b>Known:</b> ${known.map(t => esc(t.name)).join(', ') || 'none yet'}</p>
       <p class="small"><b>Later:</b> ${upcoming.map(t => `${esc(t.name)} <span class="muted">(${t.year > game.state.year ? eras[Math.min(5, ['1946', '1966', '1982', '2000', '2020', '2026'].indexOf(String(t.year)))] || t.year : 'needs ' + t.req.map(r => techById(r).name).join(' + ')})</span>`).join(', ')}</p></details>`;
@@ -1035,7 +1047,7 @@ async function start() {
     if (cs && ui.queue.length && !ui.queue[0].asked) { const i = ui.queue.findIndex(q => q.asked); if (i < 0) { layer.innerHTML = ''; return; } ui.queue.unshift(...ui.queue.splice(i, 1)); }
     const e = ui.queue[0];
     if (!e) { layer.innerHTML = ''; if (ui.pendingFocus) { const h = ui.pendingFocus; ui.pendingFocus = null; if (!R.isOnScreen(...h)) { R.centerOn(...h); R.draw(); } } return; }
-    if (!e._played) { e._played = true; const snd = soundFor(e); if (snd) sfx(snd); }
+    if (!e._played) { e._played = true; const snd = soundFor(e); if (snd) sfx(snd); if (e.at && game) { if (!R.isOnScreen(...e.at)) R.centerOn(...e.at); combatFx(e.at, '!', '#ffd34d'); R.draw(); } } // show where it's happening
     layer.innerHTML = `<div class="dialog${e.wide ? ' wide' : ''}" role="dialog" aria-label="${esc(e.title)}"><div class="wtitle">${esc(e.title)}</div><div class="dbody">${e.tip ? `<div class="adv-tip"><canvas class="dlg-ico" data-icon="consultant" data-color="#14286e" width="24" height="24"></canvas><span><b>Consultant:</b> ${e.tip}</span></div>` : ''}${e.text}</div><div class="dbtns">${(e.buttons || [{ label: 'OK' }]).map((b, i) => `<button class="btn" data-i="${i}">${esc(b.label)}</button>`).join('')}</div></div>`;
     layer.querySelectorAll('[data-i]').forEach(btn => btn.addEventListener('click', () => {
       const b = (e.buttons || [{}])[+btn.dataset.i];
@@ -1113,6 +1125,7 @@ async function start() {
   function soundFor(e) {
     const t = (e.title || '') + ' ';
     if (e.sound) return e.sound;
+    if (/declares Competition|Ceasefire over/.test(t)) return 'ominous';
     if (/^A new era/.test(t)) return 'era';
     if (/breakthrough/i.test(t)) return 'tech';
     if (/joins you|bequest|Teach-Out Agreement|Ivy Plus|opens/.test(t)) return 'chime';
