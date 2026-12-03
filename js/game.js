@@ -611,11 +611,11 @@ export function createGame(world, opts = {}) {
   const costOf = (civ, base) => Math.round(base * (knows(civ, 'genai') ? 0.85 : 1));
   // things a system will not build or hire, for its own (funny) reasons; shown greyed out in the campus picker
   const NOT_FOR = {
-    online: { 'u:faculty': 'Online Mega U doesn\'t do tenure. Courses are taught by whoever is logged in.', 'b:quonset': 'No dorms. The students live wherever their Wi-Fi is.', 'b:tower': 'No dorms. The students live wherever their Wi-Fi is.', 'b:stadium': 'The team plays esports in a Discord server.', 'b:parking': 'Nobody drives here. Nobody comes here.', 'b:recwall': 'The rec center is a fitness app with a 7-day free trial.' },
-    forprofit: { 'u:faculty': 'For-Profit U doesn\'t do tenure. Faculty are "learning facilitators" on one-term contracts.', 'b:stadium': 'Shareholders vetoed the football team.' },
+    online: { 'u:faculty': 'The Online Systems don\'t do tenure. Courses are taught by whoever is logged in.', 'b:quonset': 'No dorms. The students live wherever their Wi-Fi is.', 'b:tower': 'No dorms. The students live wherever their Wi-Fi is.', 'b:stadium': 'The team plays esports in a Discord server.', 'b:parking': 'Nobody drives here. Nobody comes here.', 'b:recwall': 'The rec center is a fitness app with a 7-day free trial.' },
+    forprofit: { 'u:faculty': 'The For-Profits don\'t do tenure. Faculty are "learning facilitators" on one-term contracts.', 'b:stadium': 'Shareholders vetoed the football team.' },
     darkacademia: { 'b:gradschool': 'Dark Academia is for undergraduates: candlelit seminars, no MBAs.', 'b:online': 'Dark Academia refuses to teach anything over Zoom.', 'b:parking': 'Bicycles and long, brooding walks only.', 'b:stadium': 'Sports? There is a rowing club and a croquet lawn.', 'b:tower': 'Brutalism is beneath us.' },
     catholic: { 'b:gradschool': 'The Catholic Colleges keep to the undergraduate liberal arts.' },
-    megau: { 'u:faculty': 'Online Mega U doesn\'t do tenure.' }
+    megau: { 'u:faculty': 'Online Whale U doesn\'t do tenure.' }
   };
   const notFor = (civ, key) => (NOT_FOR[civ] || {})[key] || null;
   // Advancements that make no sense for a system (shown greyed out in the Provost's list, like the campus screen's "Not for")
