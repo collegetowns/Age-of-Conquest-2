@@ -69,6 +69,9 @@ export const CIVS = {
 export const PLAYABLE = ['directional', 'ivy', 'cc', 'ff', 'uc', 'landgrant', 'catholic', 'hbcu', 'protestant', 'tech', 'online', 'forprofit', 'darkacademia'];
 // the name players see in menus (some systems are renamed as the game goes on)
 export const sysLabel = id => CIVS[id] ? (CIVS[id].label || CIVS[id].name) : id;
+// One stable name per system for the system picker, the Hall of Fame and the seals (era names like "UC System" still show in play)
+const STABLE_NAMES = { uc: 'California Collective', landgrant: 'Land-Grants', online: 'Online Systems', forprofit: 'For-Profits' };
+export const systemName = id => STABLE_NAMES[id] || sysLabel(id);
 // every game uses 8 systems: yours, the Ivy League, the Community Colleges and five others
 export const SYSTEMS_PER_GAME = 8;
 

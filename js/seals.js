@@ -1,6 +1,6 @@
 // Original seals drawn on canvas: the game's title seal and one per university system.
 // No real institution's seal is copied; emblems are simple generic symbols.
-import { CIVS, sysLabel } from './game.js';
+import { CIVS, sysLabel, systemName } from './game.js';
 
 const ROMAN_1946 = 'MCMXLVI';
 
@@ -185,7 +185,7 @@ export function drawSeal(canvas, kind, opts = {}) {
   } else {
     const c = (CIVS[kind] && CIVS[kind].color) || '#555';
     base = shade(c, 0.78); ink = shade(c, -0.25); light = shade(c, 0.9); rim = c;
-    topText = (opts.name || (CIVS[kind] && sysLabel(kind)) || '').toUpperCase(); bottomText = opts.motto || 'SIGILLUM · ' + ROMAN_1946;
+    topText = (opts.name || (CIVS[kind] && systemName(kind)) || '').toUpperCase(); bottomText = opts.motto || 'SIGILLUM · ' + ROMAN_1946;
   }
   if (opts.dim) { base = '#cfcfcf'; ink = '#9a9a9a'; light = '#e6e6e6'; rim = '#a8a8a8'; }
   // embossed disc
