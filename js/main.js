@@ -345,9 +345,12 @@ async function start() {
     const feature = d === 'W' ? (p === '~' ? 'Lake' : 'Ocean') : PHYS_NAMES[p];
     const y = game.tileYield(c, r), sp = game.specialAt(c, r);
     const cp = game.campusAt(c, r);
+    { const hc = cp && fog[r][c] > 0 ? cp : null; if (hc !== ui.hoverCampus) { ui.hoverCampus = hc; R.draw(); } } // outline its Recruitment Territory while hovered
+    const mine = cp && cp.civ === game.state.player ? (() => { const yy = game.campusYield(cp), econ = game.civEconomy(cp.civ), pc = econ.perCampus.find(p => p.cp === cp), net = yy.s - cp.size * 2 + (pc ? Math.round(pc.rev * econ.aidShare * 0.6) : 0) - game.summerMelt(cp), bi = game.buildInfo(cp), left = Math.max(0, (bi.cost || 0) - cp.store), turns = bi.cost ? Math.ceil(left / Math.max(1, yy.g)) : null, guards = game.unitsAt(c, r).filter(u => u.civ === cp.civ).length;
+      return `<div class="small">${net >= 0 ? '+' : ''}${net} Students (after upkeep) · +${yy.g} Funding · +${yy.d} Philanthropy a turn<br>Building <b>${esc(bi.name)}</b>${turns != null ? ` (${turns} turn${turns === 1 ? '' : 's'})` : ''} · ${guards ? `${guards} defender${guards === 1 ? '' : 's'}` : '<b>no defenders</b>'}</div>`; })() : '';
     const roadTxt = (game.hasRoad(c, r) && !cp ? (game.interstateSet.has(c + ',' + r) && game.state.year >= 1956 ? ' · Interstate' : ' · Feeder Road') : '') + (game.isLandscaped(c, r) ? ' · Landscaped' : '');
     box.innerHTML = `
-      ${cp ? `<b>${esc(cp.name)}</b>${game.longName(cp) ? ` <i>${esc(game.longName(cp))}</i>` : ''} <span class="muted">(${esc(CIVS[cp.civ].name)}, size ${cp.size})</span><br>${cp.civ !== game.state.player && fog[r][c] === 2 ? `<span class="small">${game.enemyUnitsAt(game.state.player, c, r).length ? `Defended by ${game.enemyUnitsAt(game.state.player, c, r).length} unit(s)` : '<b>Undefended</b>'}</span><br>` : ''}` : ''}
+      ${cp ? `<b>${esc(cp.name)}</b>${game.longName(cp) ? ` <i>${esc(game.longName(cp))}</i>` : ''} <span class="muted">(${esc(CIVS[cp.civ].name)}, size ${cp.size})</span><br>${mine}${cp.civ !== game.state.player && fog[r][c] === 2 ? `<span class="small">${game.enemyUnitsAt(game.state.player, c, r).length ? `Defended by ${game.enemyUnitsAt(game.state.player, c, r).length} unit(s)` : '<b>Undefended</b>'}</span><br>` : ''}` : ''}
       ${(() => { const i = game.hutAt(c, r); if (i < 0) return ''; const h = game.state.huts[i]; return `<b>${esc(h[2] || 'Independent College')}</b> <span class="muted">(${h[2] ? 'Independent College, ' : ''}move a staffer here)</span>${h[3] ? `<div class="small muted">From ${esc(h[3])}</div>` : ''}<br>`; })()}
       <b>${info.name}</b>${feature && d !== 'W' ? ` · ${feature}` : ''}${roadTxt}
       <div class="yields"><span>Students <b>${y.s}</b></span><span>Funding <b>${y.g}</b></span><span>Philanthropy <b>${y.d}</b></span></div>
@@ -1174,7 +1177,7 @@ async function start() {
       if (drag.moved) { R.pan(-dx, -dy); drag.x = e.clientX; drag.y = e.clientY; }
     } else describe(R.screenToHex(e.clientX - rect.left, e.clientY - rect.top));
   });
-  canvas.addEventListener('pointerleave', () => { $('tile-info').hidden = true; });
+  canvas.addEventListener('pointerleave', () => { $('tile-info').hidden = true; if (ui.hoverCampus) { ui.hoverCampus = null; R.draw(); } });
   canvas.addEventListener('pointerup', e => {
     const rect = canvas.getBoundingClientRect();
     const click = drag && !drag.moved && !ui.queue.length && e.button === 0;

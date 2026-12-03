@@ -400,6 +400,11 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
         placed.push(box); drawLabel(n.text, n.x, y, n.size);
       });
     }
+    // 4a. hovered campus: a quick outline of its Recruitment Territory (in its system's color)
+    if (ui.hoverCampus && ui.hoverCampus !== ui.campus && state.campuses.includes(ui.hoverCampus)) {
+      const hcp = ui.hoverCampus, col = (CIVS[hcp.civ] || {}).color || '#fff';
+      game.area(hcp).forEach(([c, r]) => { const [cx, cy] = toScreen(...world.uv(c, r)); hexPath(cx, cy, hw * 0.94); ctx.globalAlpha = 0.16; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); });
+    }
     // 4b. selected campus: Recruitment Area and worked tiles
     if (ui.campus) {
       const cp = ui.campus; const worked = new Set((cp._worked || []).map(h => h.join(',')));
