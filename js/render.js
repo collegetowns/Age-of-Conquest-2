@@ -403,7 +403,16 @@ export function createRenderer({ canvas, minimap, world, sprites, game, ui }) {
     // 4a. hovered campus: a quick outline of its Recruitment Territory (in its system's color)
     if (ui.hoverCampus && ui.hoverCampus !== ui.campus && state.campuses.includes(ui.hoverCampus)) {
       const hcp = ui.hoverCampus, col = (CIVS[hcp.civ] || {}).color || '#fff';
-      game.area(hcp).forEach(([c, r]) => { const [cx, cy] = toScreen(...world.uv(c, r)); hexPath(cx, cy, hw * 0.94); ctx.globalAlpha = 0.16; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); });
+      const pts = game.area(hcp).map(([c, r]) => toScreen(...world.uv(c, r))), Rr = hw / Math.sqrt(3), near = (x, y) => pts.some(([px, py]) => Math.abs(px - x) < hw * 0.3 && Math.abs(py - y) < hw * 0.3);
+      ctx.globalAlpha = 0.14; ctx.fillStyle = col; pts.forEach(([cx, cy]) => { hexPath(cx, cy, hw); ctx.fill(); }); ctx.globalAlpha = 1;
+      // only the outer border: an edge is drawn when the hex across it is outside the territory
+      ctx.beginPath();
+      pts.forEach(([cx, cy]) => { for (let i = 0; i < 6; i++) {
+        const a1 = Math.PI / 180 * (60 * i - 30), a2 = Math.PI / 180 * (60 * (i + 1) - 30);
+        const x1 = cx + Rr * Math.cos(a1), y1 = cy + Rr * Math.sin(a1), x2 = cx + Rr * Math.cos(a2), y2 = cy + Rr * Math.sin(a2);
+        if (!near(cx + (x1 + x2 - 2 * cx), cy + (y1 + y2 - 2 * cy))) { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); }
+      } });
+      ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
     }
     // 4b. selected campus: Recruitment Area and worked tiles
     if (ui.campus) {
